@@ -1,0 +1,113 @@
+import CraCore
+import SwiftUI
+
+/// W5 预览卡（docs/W5-DESIGN-2026-11-25 §二②）：一行一个散书签，AI 的建议夹 + 逐行
+/// 「不整理 / 归入某夹」。用户的每次选择在 Apply 时变成移动 + 训练信号（✓/✕/纠正）。
+struct W5OrganizeView: View {
+    struct Row: Identifiable {
+        let id: UUID
+        let title: String
+        let suggestion: String?
+    }
+
+    let rows: [Row]
+    let folderNames: [String]
+    /// 每行的结论：nil = ✕ 不整理；字符串 = 归入该夹（与建议相同 = ✓，不同 = 纠正）。
+    @State var choices: [UUID: String?]
+    let onApply: ([UUID: String?]) -> Void
+    let onCancel: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L10n.tr("Organize Favorites")).font(.system(size: 14, weight: .semibold))
+            Text(L10n.tr("AI only suggests — confirm row by row, then apply once. ⌘Z undoes."))
+                .font(.system(size: 11)).foregroundStyle(.secondary)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(rows) { row in
+                        rowView(row)
+                    }
+                }
+            }
+            .frame(maxHeight: .infinity)
+            HStack {
+                Text(L10n.tr("Folders the model invents end in / and are created on apply."))
+                    .font(.system(size: 10)).foregroundStyle(.tertiary)
+                Spacer()
+                Button(L10n.tr("Cancel")) { onCancel() }
+                    .keyboardShortcut(.cancelAction)
+                Button(L10n.tr("Apply")) { onApply(choices) }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(decisions.values.allSatisfy { $0 == nil })
+            }
+        }
+        .padding(16)
+        .frame(width: 430, height: 480)
+    }
+
+    /// 每行的最终决策：nil 选择 = ✕；与建议一致 = ✓；不同 = 纠正（用户的词进记忆）。
+    private var decisions: [UUID: W5FavoritesService.W5Decision] {
+        var out: [UUID: W5FavoritesService.W5Decision] = [:]
+        for row in rows {
+            guard let chosen = choices[row.id] ?? nil, !chosen.isEmpty else { out[row.id] = .reject; continue }
+            out[row.id] = chosen == row.suggestion ? .accept : .correct(chosen)
+        }
+        return out
+    }
+
+    @ViewBuilder private func rowView(_ row: Row) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "bookmark").font(.system(size: 10)).foregroundStyle(.secondary)
+                .frame(width: 14)
+            Text(row.title).font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
+            Spacer(minLength: 8)
+            if row.suggestion != nil {
+                Text(L10n.tr("AI suggests")).font(.system(size: 10)).foregroundStyle(.tertiary)
+            }
+            choiceMenu(row).frame(width: 150)
+        }
+        .padding(.vertical, 2)
+    }
+
+    /// 每行的选择器：不整理 / 建议夹 / 任何已有夹。选择与建议一致 = ✓，不同 = 纠正。
+    @ViewBuilder private func choiceMenu(_ row: Row) -> some View {
+        let chosen = choices[row.id] ?? nil
+        Menu {
+            Button(L10n.tr("Don't organize")) { choices[row.id] = nil }
+            if let suggestion = row.suggestion {
+                Button("\(L10n.tr("AI suggests")) \(suggestion)") { choices[row.id] = suggestion }
+            }
+            ForEach(folderNames, id: \.self) { name in
+                if name != row.suggestion {
+                    Button(name) { choices[row.id] = name }
+                }
+            }
+        } label: {
+            Text(chosen ?? L10n.tr("Don't organize"))
+                .font(.system(size: 11))
+                .lineLimit(1).truncationMode(.middle)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .foregroundStyle(chosen == nil ? Color.secondary : Color.primary)
+        }
+        .menuStyle(.borderedButton).fixedSize()
+    }
+}
+
+/// The sheet: an AppKit panel hosting the SwiftUI preview card, as the space editor does.
+@MainActor
+enum W5OrganizeSheet {
+    static func present(rows: [W5OrganizeView.Row], folderNames: [String], in window: NSWindow,
+                        onApply: @escaping ([UUID: String?]) -> Void, onCancel: @escaping () -> Void) -> NSPanel {
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 440, height: 500),
+                            styleMask: [.titled], backing: .buffered, defer: false)
+        panel.title = L10n.tr("Organize Favorites")
+        var choices: [UUID: String?] = [:]
+        for r in rows { choices[r.id] = r.suggestion }
+        let view = W5OrganizeView(rows: rows, folderNames: folderNames, choices: choices,
+                                  onApply: { window.endSheet(panel); onApply($0) },
+                                  onCancel: { window.endSheet(panel); onCancel() })
+        panel.contentView = NSHostingView(rootView: view)
+        window.beginSheet(panel)
+        return panel
+    }
+}

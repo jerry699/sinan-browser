@@ -284,6 +284,8 @@ final class SidebarActions {
     var runExtension: (String) -> Void = { _ in }
     /// Toolbar Extensions button: the extensions menu, under the pointer.
     var showExtensionsMenu: () -> Void = {}
+    /// W5：收藏夹智能整理，对这个 space 的收藏夹出预览卡（docs/W5-DESIGN-2026-11-25）。
+    var organizeFavorites: (UUID) -> Void = { _ in }
     /// Arc's translate popover for a tab (#310), hung under its button (screen rect).
     var showTranslate: (UUID, NSRect?) -> Void = { _, _ in }
     /// The blocked pop-ups menu for a tab, hung from the button's frame on screen (#357).

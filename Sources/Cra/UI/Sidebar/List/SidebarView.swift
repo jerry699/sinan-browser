@@ -825,6 +825,11 @@ final class SidebarTopBarView: NSView {
         let panel = SidebarMorePanel(items: [
             .init(symbol: "arrow.clockwise", title: "Reload", keys: keys("reload"), enabled: hasTab) { [weak self] in self?.actions.reload() },
             .init(symbol: store.settings.sidebarSide.toggleSymbol, title: "Toggle Sidebar", keys: keys("toggleSidebar"), enabled: true) { [weak self] in self?.actions.toggleSidebar() },
+            // W5 收藏夹智能整理（docs/W5-DESIGN-2026-11-25）：对聚焦 space 的收藏夹出预览卡。
+            .init(symbol: "sparkles", title: L10n.tr("Organize Favorites"), keys: [], enabled: !store.isIncognito(space: store.focusedSpaceID(window: ui.windowID))) { [weak self] in
+                guard let self else { return }
+                self.actions.organizeFavorites(store.focusedSpaceID(window: ui.windowID))
+            },
         ], colors: moreMenuColors())
         panel.onClose = { [weak self] in
             self?.morePanel = nil

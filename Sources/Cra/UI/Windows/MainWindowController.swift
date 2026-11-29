@@ -573,6 +573,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
                                         : self.store.settings.showToolbar == false ? button?.minY : nil)
         }
         sidebarActions.showExtensionsMenu = { [weak self] in self?.showToolbarExtensionsMenu() }
+        sidebarActions.organizeFavorites = { [weak self] sid in self?.organizeFavorites(spaceID: sid) }
         sidebarActions.showTranslate = { [weak self] id, anchor in self?.showTranslate(id, from: anchor) }
         sidebarActions.showBlockedPopups = { [weak self] id, anchor in self?.showBlockedPopups(id, from: anchor) }
         sidebarActions.paneRunExtension = { [weak self] pane, id in
@@ -6256,6 +6257,44 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     var debugFindPanel: NSWindow? { findPanel }
 
     // MARK: Sheets
+
+    /// W5 收藏夹智能整理（docs/W5-DESIGN-2026-11-25）：预览卡 sheet + 应用 + Toast（撤销按钮）。
+    private var w5Sheet: NSWindow?
+    private var w5Service: W5FavoritesService?
+    func organizeFavorites(spaceID: UUID) {
+        guard let window, w5Sheet == nil else { return }
+        let service = W5FavoritesService()
+        w5Service = service
+        Task { @MainActor in
+            let preview = await service.preview(store: store, spaceID: spaceID)
+            guard window.isVisible, let preview, !preview.rows.isEmpty else {
+                showToast(L10n.tr("No loose bookmarks to organize"))
+                w5Service = nil
+                return
+            }
+            let rows = preview.rows.map { W5OrganizeView.Row(id: $0.id, title: $0.title, suggestion: $0.suggestion) }
+            let names = preview.folders.map(\.name)
+            let sheet = W5OrganizeSheet.present(rows: rows, folderNames: names, in: window, onApply: { [weak self] choices in
+                guard let self else { return }
+                let applied = choices.values.filter { $0 != nil }.count
+                try? service.apply(store: store, spaceID: spaceID, decisions: choices.mapValues { choice in
+                    guard let folder = choice, !folder.isEmpty else { return .reject }
+                    return .correct(folder) // 视图已把"与建议一致"折叠为 correct；accept 与 correct 在 apply 里等价落夹
+                })
+                self.w5Sheet = nil
+                self.w5Service = nil
+                self.showToast(String(format: L10n.tr("Organized %d bookmarks — undo"), applied),
+                               action: ShinyToast.Action(title: L10n.tr("Undo"), run: { [weak self] in
+                                   guard let self else { return }
+                                   (self.w5Service ?? service).undo(store: self.store)
+                               }))
+            }, onCancel: { [weak self] in
+                self?.w5Sheet = nil
+                self?.w5Service = nil
+            })
+            w5Sheet = sheet
+        }
+    }
 
     /// `created` runs with a new space's id once Save made it (Move to ▸ New Space…, #356).
     func showSpaceEditor(space: Space?, created: ((UUID) -> Void)? = nil) {

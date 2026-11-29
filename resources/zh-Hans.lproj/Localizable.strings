@@ -1402,3 +1402,12 @@
 "%@ %% CPU · %@" = "%@ %% CPU · %@";
 "This plugin can load pages from these sites signed in as you, with the profile of the Space its folder is in, " = "此插件能以你的身份、用它所在分区的档案登录这些站点加载页面，";
 "and can send what it reads to any of them:\n\n" = "并把读到的内容发给其中任意站点：\n\n";
+
+// ── W5 收藏夹智能整理（2026-11-29）──
+"Organize Favorites" = "智能整理收藏夹";
+"AI only suggests — confirm row by row, then apply once. ⌘Z undoes." = "AI 只建议；逐行确认后一次应用。⌘Z 撤销。";
+"Folders the model invents end in / and are created on apply." = "模型新起的文件夹名以 / 结尾，应用时自动创建。";
+"AI suggests" = "AI 建议";
+"Don't organize" = "不整理";
+"No loose bookmarks to organize" = "收藏夹里没有待整理的散书签";
+"Organized %d bookmarks — undo" = "已整理 %d 条书签 —— 撤销";
