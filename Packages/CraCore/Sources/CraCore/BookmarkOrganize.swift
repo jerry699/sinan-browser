@@ -99,6 +99,10 @@ public enum BookmarkOrganize {
     public struct Assignment: Sendable {
         public let id: UUID
         public let folder: String
+        public init(id: UUID, folder: String) {
+            self.id = id
+            self.folder = folder
+        }
     }
 
     /// The accepted plan: joins into existing folders (id → tab ids, Today order) and the new

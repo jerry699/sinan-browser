@@ -1,0 +1,85 @@
+import AppKit
+import CraCore
+import Foundation
+
+/// W5 收藏夹智能整理的生命周期（真 store、桩生成器）：采集 → 预览 → 应用（移动/建夹/
+/// 记忆/信号）→ ⌘Z。设计稿 §二 的预览确认 UX 的数据层，训练信号（W5-c）一并验证。
+@main struct W5FavoritesTests {
+    static var checks = 0
+
+    static func expect(_ condition: @autoclosure () -> Bool, _ message: String) {
+        guard condition() else { FileHandle.standardError.write("FAIL: \(message)\n".data(using: .utf8)!); exit(1) }
+        checks += 1
+    }
+
+    @MainActor static func main() async {
+        // 书签收藏夹的整理吃本地 GGUF 或用户自己的服务商（中国版管线），测试桩保持确定性。
+        TidyTabsService.setAutoTidyEnabled(false)
+        let store = SidebarStore()
+        let sid = store.createSpace(title: "书签整理", emoji: "🗂").id
+        let fav = store.spaces[sid]!.favoritesContainerID
+        store.settings.newTabsAtTop = false // 收藏夹按加入顺序读，别让默认置顶打乱断言
+        for n in 0..<3 {
+            store.createTab(url: "https://example.org/\(n)", title: "Page \(n)", in: sid, select: false, parent: fav)
+        }
+        store.createTab(url: "https://movie.example/sonic", title: "刺猬索尼克3 观后感", in: sid, select: false, parent: fav)
+        let folder = store.createFolder(named: "影评/", in: fav)
+        expect(store.children(of: fav).count == 5, "4 个散书签 + 1 个已有文件夹")
+
+        let service = W5FavoritesService(generate: { _ in
+            // 罐头回答按请求顺序指派：0→影评、1→影评、2→工具、3→影评
+            #"{"items":[{"i":0,"folder":"影评/"},{"i":1,"folder":"影评/"},{"i":2,"folder":"工具/"},{"i":3,"folder":"影评/"}]}"#
+        })
+
+        let preview = await service.preview(store: store, spaceID: sid)
+        expect(preview != nil && preview!.rows.count == 4, "预览卡一行一个散书签")
+        let rows = preview!.rows
+        let byTitle = Dictionary(uniqueKeysWithValues: rows.map { ($0.title, $0) })
+        FileHandle.standardError.write("PREVIEW rows=\(rows.map { "\($0.title)|\($0.suggestion ?? "nil")" })\n".data(using: .utf8)!)
+
+        // 决策：✓（建议原样）、✕（否决）、纠正（改名）、✓ —— 设计稿 §二③ 的三类去向。
+        let urlOf = { (id: UUID) in store.items[id]?.tab?.url ?? "" }
+        var decisions: [UUID: W5FavoritesService.W5Decision] = [:]
+        for r in rows {
+            switch urlOf(r.id) {
+            case "https://example.org/0", "https://movie.example/sonic": decisions[r.id] = .accept
+            case "https://example.org/1": decisions[r.id] = .reject
+            case "https://example.org/2": decisions[r.id] = .correct("工具/剪辑/")
+            default: decisions[r.id] = .accept
+            }
+        }
+        try? service.apply(store: store, spaceID: sid, decisions: decisions)
+
+        let after = store.children(of: fav)
+        expect(after.filter(\.isTab).count == 1, "只有被否决的 Page 1 留在收藏夹根")
+        expect(after.filter(\.isFolder).count == 2, "已有影评夹 + 新建的工具/剪辑 夹")
+        let movieKids = store.children(of: folder.id).compactMap { $0.tab?.url }
+        expect(movieKids.contains("https://example.org/0") && movieKids.contains("https://movie.example/sonic"),
+               "两个 ✓ 的书签进了影评夹")
+        let newFolder = after.first { $0.isFolder && $0.id != folder.id }
+        expect(newFolder?.title == "工具/剪辑/" && store.children(of: newFolder!.id).count == 1,
+               "纠正后的名字建新夹，Page 2 在里面")
+
+        // 记忆：✓ 与纠正都记（用户认可的映射），✕ 不记（错的映射不能留）。
+        let memory = BookmarkMemory.load(directory: W5FavoritesService.preferencesDirectory)
+        expect(memory.entries.contains { $0.title == "刺猬索尼克3 观后感" && $0.folder == "影评/" }, "接受的正例进记忆")
+        expect(memory.entries.contains { $0.title == "Page 2" && $0.folder == "工具/剪辑/" }, "纠正的最强例进记忆")
+        expect(!memory.entries.contains { $0.title == "Page 1" }, "否决的不进记忆")
+
+        // 信号：三类各一条，JSONL 落盘（v6 训练管线从这里取数）。
+        let signals = (try? String(contentsOf: W5FavoritesService.signalsFile, encoding: .utf8)) ?? ""
+        expect(signals.contains("\"kind\":\"accepted\"") && signals.contains("\"kind\":\"corrected\"")
+               && signals.contains("\"kind\":\"rejected\""), "三类训练信号各落一条")
+
+        // ⌘Z：书签回收藏夹根、新建夹收走、这轮写的记忆收回。
+        service.undo(store: store)
+        expect(store.children(of: fav).filter(\.isTab).count == 4, "撤销后 4 个书签都回到收藏夹根")
+        expect(store.children(of: fav).filter(\.isFolder).count == 1, "新建的工具/剪辑 夹随撤销收走")
+        let afterUndo = BookmarkMemory.load(directory: W5FavoritesService.preferencesDirectory)
+        expect(!afterUndo.entries.contains { $0.title == "刺猬索尼克3 观后感" || $0.title == "Page 2" },
+               "这轮写进记忆的条目随撤销收回")
+        expect(!service.canUndo, "撤销只能一次")
+
+        print("W5 favorites lifecycle: \(checks) checks passed")
+    }
+}
