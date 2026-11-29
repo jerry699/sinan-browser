@@ -7,7 +7,7 @@
 # re-tags bundles after signing, which fails codesign verification.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-SRC="${1:-build/Cra.app}"
+SRC="${1:-}"; [ -n "$SRC" ] || { SRC="build/司南.app"; [ -d "$SRC" ] || SRC="build/Cra.app"; }
 APP="${CRA_DEV_APP:-$HOME/Applications/CraDev.app}"
 PB=/usr/libexec/PlistBuddy
 [ -d "$SRC" ] || { echo "No app at $SRC. Run scripts/build.sh first." >&2; exit 1; }

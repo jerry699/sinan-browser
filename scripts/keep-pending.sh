@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 OUT="$1"
 mkdir -p "$OUT"
 for ARCH in ${CRA_ARCHS:-arm64 x86_64}; do
-  if [ "$ARCH" = "$(uname -m)" ]; then APP="build/Cra.app"; else APP="build/$ARCH/Cra.app"; fi
+  if [ "$ARCH" = "$(uname -m)" ]; then APP="build/司南.app"; [ -d "$APP" ] || APP="build/Cra.app"; else APP="build/$ARCH/司南.app"; [ -d "$APP" ] || APP="build/$ARCH/Cra.app"; fi
   [ -d "$APP" ] || continue
   SUFFIX="$(scripts/asset-suffix.sh "$APP")"
   DMG="build/dist/Cra$SUFFIX.dmg"

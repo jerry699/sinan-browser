@@ -106,7 +106,9 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
-APP="${CRA_APP:-$ROOT/build/Cra.app}"
+# 司南（fork）产物是 司南.app；上游合并会带回 Cra.app 的默认值——两个名字都认。
+APP="${CRA_APP:-$ROOT/build/司南.app}"
+[ -d "$APP" ] || APP="$ROOT/build/Cra.app"
 FIXTURES="$ROOT/Tests/Fixtures"
 EXTENSION_ID="$(cat "$FIXTURES/Extension/ID")"
 SIDE_PANEL_EXTENSION_ID="$(cat "$FIXTURES/SidePanelExtension/ID")"
@@ -161,7 +163,7 @@ if [ "${1:-}" = "web-features" ]; then
     else passed+=("$n"); fi
   done < "$RESULTS"
   rm -f "$RESULTS"
-  APP_FOR_REPORT="${CRA_APP:-$ROOT/build/Cra.app}"
+  APP_FOR_REPORT="${CRA_APP:-$APP}"
   {
     echo "web features on $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_FOR_REPORT/Contents/Info.plist" 2>/dev/null || echo '?')" \
          "($(cat "$APP_FOR_REPORT/Contents/Frameworks/Cra Framework.framework/Versions/Current/Resources/Info.plist" 2>/dev/null | plutil -extract CFBundleShortVersionString raw - 2>/dev/null || echo 'engine ?'), $(uname -m))"
@@ -207,7 +209,7 @@ if [ "${1:-}" = "snapshots" ]; then
       if one "$n"; then passed+=("$n"); flaky+=("$n"); else failed+=("$n"); fi
     fi
   done
-  APP_FOR_REPORT="${CRA_APP:-$ROOT/build/Cra.app}"
+  APP_FOR_REPORT="${CRA_APP:-$APP}"
   {
     echo "snapshots on $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_FOR_REPORT/Contents/Info.plist" 2>/dev/null || echo '?')" \
          "($(uname -m), on \"$SCREEN\"$([ -n "$VDISPLAY" ] && echo ', virtual'))"
