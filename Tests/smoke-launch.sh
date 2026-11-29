@@ -5,7 +5,8 @@
 #   Tests/smoke-launch.sh [path/to/Cra.app]     (default build/Cra.app)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-APP="${1:-build/Cra.app}"
+APP="${1:-}"
+[ -n "$APP" ] || { APP="build/司南.app"; [ -d "$APP" ] || APP="build/Cra.app"; }
 EXE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")"
 TEST_DIR="$(mktemp -d /tmp/cra-smoke.XXXXXX)"
 DATA="$TEST_DIR/data"
