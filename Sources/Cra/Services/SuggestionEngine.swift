@@ -347,13 +347,13 @@ final class SuggestionEngine {
     }
 
     /// Built when the bar opens (prepareIndex) or on its first keystroke, kept until it closes.
+    /// 性能守则 §9：兜底不再在主线程同步构建 1241 行的 keys（首键慢动作的另一来源）——
+    /// prepareIndex 的后台构建未完成时返回空索引（只少历史/归档行，标签页与命令照常），
+    /// 后台完成后下一键命中缓存。
     private var searchIndex: SearchIndex {
         if let index, index.profile == barProfile { return index }
-        let rows = indexRows(profile: barProfile)
-        // The keys (lowercasing, words, bytes, the host) are built on every core at once (#617).
-        let i = Self.index(rows, keys: Self.rowKeys((text: rows.text, ids: rows.rowIDs)))
-        index = i
-        return i
+        prepareIndex()
+        return SearchIndex(tabs: [], archive: [], history: [], profile: barProfile)
     }
 
     /// Arc's Delete Suggestion (#779): a visited page's row leaves the bar's profile's history, Cra's and Chromium's.
