@@ -16,8 +16,15 @@ enum ChinaFeatures {
         guard NSApp.isActive else { return }
         accrueDwell(mainWindows: mainWindows, store: store)
         TidyTabsService.shared.autoTick(store: store)
-        EmbeddingService.shared.rebuildIfNeeded(history: Array(store.history.values))
-        EmbeddingService.shared.sync(with: Array(store.history.values))
+        // 打字卡顿修复（2026-11-30）：Array(store.history.values) 每 3 秒深拷贝 1241 条
+        // （665 KB）+ sync 里两个全量 Set + rebuild 的字典重建，主线程每 tick 十几 ms——
+        // 嵌入维护降频到每 20 个 tick（1 分钟）跑一次，语义索引是缓存，慢一分钟没关系；
+        // 命中判定本身（query 嵌入）走的是 helper 的 actor，不受影响。
+        if tickCount % 20 == 0 {
+            let history = Array(store.history.values)
+            EmbeddingService.shared.sync(with: history)
+            EmbeddingService.shared.rebuildIfNeeded(history: history)
+        }
         tickCount += 1
     }
 

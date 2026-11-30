@@ -47,8 +47,12 @@ final class EmbeddingService {
     }
 
     private func persist() {
-        if let data = try? JSONEncoder().encode(index) {
-            try? data.write(to: Self.indexURL, options: .atomic)
+        // 7 MB JSON 的编码+写盘不占主线程（重建批每 40 条一次，主线程写它就是打字掉帧）。
+        let snapshot = index
+        DispatchQueue.global(qos: .utility).async {
+            if let data = try? JSONEncoder().encode(snapshot) {
+                try? data.write(to: Self.indexURL, options: .atomic)
+            }
         }
     }
 
@@ -81,6 +85,13 @@ final class EmbeddingService {
     /// 历史条数的水位标记：sync/rebuild 只在它变化时才做判定（每 3 秒的 tick 在索引与
     /// 历史都没动时零成本返回——打字卡顿修复的另一半）。
     private var lastHistoryCount = -1
+    /// 重建去抖：textVersion 随每次浏览 bump（weibo 已被 bump 144 次），"追平"是无底洞
+    /// ——实测 882 条/轮 × 4-6 分钟、CraInferenceHelper 116% CPU 连轴转（用户 2026-11-30
+    /// 报告的持续卡顿）。两轮完整重建之间至少隔这个值；期间只攒版本，不跑模型。
+    private static let rebuildCooldown: TimeInterval = 30 * 60
+    private var lastRebuildAt: Date = .distantPast
+    /// 每轮嵌入条数上限：历史最新的优先（await 间隙让主线程喘息；"跟上"而不是"追平"）。
+    private static let batchLimit = 40
 
     func rebuildIfNeeded(history: [HistoryEntry]) {
         guard !building, let modelURL = Self.modelURL, let helperURL = Self.helperURL else { return }
@@ -91,8 +102,10 @@ final class EmbeddingService {
             return
         }
         lastHistoryCount = history.count
-        // W5 性能修复：预建字典 O(N) 判定，替代每条历史的 first(where:) 线性扫
-        // （原来主线程每 3 秒 ~82 万次比较——打字卡顿的元凶，用户 2026-11-29 报告）。
+        // 冷却门：距上轮完整重建不到 30 分钟就不再起轮（浏览会持续 bump textVersion，
+        // 立刻追只会把 CPU 永远占满——起轮时刻起算，攒到下一窗口一次跟上）。
+        guard Date().timeIntervalSince(lastRebuildAt) >= Self.rebuildCooldown else { return }
+        // W5 性能修复：预建字典 O(N) 判定，替代每条历史的 first(where:) 线性扫。
         let versions = index.versionsByURL
         let pending = history.filter { entry in
             guard !entry.title.isEmpty else { return false }
@@ -100,14 +113,18 @@ final class EmbeddingService {
             return (entry.textVersion ?? 0) > docVersion
         }
         guard !pending.isEmpty else { return }
+        // 最新优先 + 限量：一轮最多 40 条，剩下的下一冷却窗口跟上。
+        let batch = Array(pending.prefix(Self.batchLimit))
+        lastRebuildAt = Date()
         building = true
         Task { @MainActor in
             defer { building = false }
-            CraLog.note(String(format: "Embeddings: indexing %d history entries", pending.count))
+            CraLog.note(String(format: "Embeddings: indexing %d of %d stale entries (batch)",
+                               batch.count, pending.count))
             let started = Date()
             var embedded = 0
             var nilStreak = 0
-            for entry in pending.prefix(2000) {
+            for entry in batch {
                 if Task.isCancelled { return }
                 let host = URL(string: entry.url)?.host() ?? ""
                 var text = "\(entry.title) \(host)"
