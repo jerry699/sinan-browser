@@ -32,9 +32,9 @@ final class EmbeddingService {
     static var helperURL: URL? { MaxLocal.helperURL }
 
     private static var indexURL: URL {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Cra", isDirectory: true)
-        return dir.appendingPathComponent("semantic-index.json")
+        // AppPaths.supportDir：司南的数据目录（改名迁移后仍写 "Cra" 是漏网点，索引会
+        // 在旧目录越积越大且每 tick 全量扫的是旧文件）。
+        AppPaths.supportDir.appendingPathComponent("semantic-index.json")
     }
 
     private init() {
@@ -55,9 +55,12 @@ final class EmbeddingService {
     /// Settings ▸ Max "clear": drops the whole semantic index. It is a CACHE — the next
     /// rebuildIfNeeded re-embeds everything from history.json (~20 s for 400 pages). The
     /// history itself and the tidy preferences are the user's data and are never touched.
+    private var indexDirty = true
+
     func clearIndex() {
         building = false
         index = SemanticIndex(modelID: Self.modelID)
+        indexDirty = true
         persist()
         CraLog.note("Embeddings: index cleared (rebuilds from history on the next tick)")
     }
@@ -75,12 +78,25 @@ final class EmbeddingService {
     /// "+ meta description + body snippet", so recall works on what a page SAYS (content
     /// words like 董事长 never appear in a title). Called after launch and when the
     /// history grows; a run over a day's new entries takes seconds (0.01-0.05 s per title).
+    /// 历史条数的水位标记：sync/rebuild 只在它变化时才做判定（每 3 秒的 tick 在索引与
+    /// 历史都没动时零成本返回——打字卡顿修复的另一半）。
+    private var lastHistoryCount = -1
+
     func rebuildIfNeeded(history: [HistoryEntry]) {
         guard !building, let modelURL = Self.modelURL, let helperURL = Self.helperURL else { return }
+        // 索引无增删（sync 会改它）且历史条数没变 → 上次判定结果必然相同，直接返回。
+        // 每键一次的 tick 到这里就是一次整数比较。
+        guard history.count != lastHistoryCount || indexDirty else {
+            lastHistoryCount = history.count
+            return
+        }
+        lastHistoryCount = history.count
+        // W5 性能修复：预建字典 O(N) 判定，替代每条历史的 first(where:) 线性扫
+        // （原来主线程每 3 秒 ~82 万次比较——打字卡顿的元凶，用户 2026-11-29 报告）。
+        let versions = index.versionsByURL
         let pending = history.filter { entry in
             guard !entry.title.isEmpty else { return false }
-            if !index.urls.contains(entry.url) { return true }
-            let docVersion = index.documents.first(where: { $0.url == entry.url })?.textVersion ?? 0
+            guard let docVersion = versions[entry.url] ?? nil else { return true }
             return (entry.textVersion ?? 0) > docVersion
         }
         guard !pending.isEmpty else { return }
@@ -127,6 +143,7 @@ final class EmbeddingService {
         let stale = Set(index.documents.map(\.url)).subtracting(live)
         guard !stale.isEmpty else { return }
         index.remove(urls: stale)
+        indexDirty = true
         persist()
     }
 

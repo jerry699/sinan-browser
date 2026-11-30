@@ -33,6 +33,15 @@ public struct SemanticIndex: Codable, Equatable, Sendable {
 
     public var urls: Set<String> { Set(documents.map(\.url)) }
 
+    /// url → 该文档当前的文本版本。W5 性能修复：rebuildIfNeeded 原来对每条历史
+    /// `documents.first(where:)` 线性扫——669 索引 × 1230 历史 × 每 3 秒一 tick =
+    /// 主线程每 tick ~82 万次比较，打字全程掉帧（用户 2026-11-29 报告的"输入像慢动作"）。
+    /// 字典在文档变化时重建一次，查询 O(1)。
+    public var versionsByURL: [String: Int?] {
+        Dictionary(documents.map { ($0.url, $0.textVersion) },
+                   uniquingKeysWith: { a, _ in a })
+    }
+
     public mutating func upsert(_ document: SemanticDocument) {
         documents.removeAll { $0.url == document.url }
         documents.append(document)
