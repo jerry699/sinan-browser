@@ -2464,6 +2464,12 @@ final class InstantLinksRowView: SidebarRowView {
 final class NewTabRowView: SidebarRowView {
     private let plus = NSImageView()
     private let label = NSTextField.sidebarLabel(size: 14)
+    /// W5 收藏夹智能整理入口（单分区时分区头隐藏，这里是永远可见的位置——2026-12-01）。
+    private lazy var organize = SidebarGlyphButton(symbol: "sparkles", size: 22, height: 22, iconSize: 12,
+                                                   weight: .medium, help: "智能整理收藏夹", colors: colors) { [weak self] in
+        guard let self, let space = self.list?.store.focusedSpaceID(window: nil) else { return }
+        self.list?.actions.organizeFavorites(space)
+    }
     /// Zen's ⌘ + New Tab: the clipboard's text under "Paste and Search", in Arc's 11 pt second line.
     private let preview = NSTextField.sidebarLabel(size: 11)
     private var flagsMonitor: Any?
@@ -2484,6 +2490,7 @@ final class NewTabRowView: SidebarRowView {
         addSubview(plus)
         addSubview(label)
         addSubview(preview)
+        addSubview(organize)
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityLabel("New Tab")
@@ -2596,17 +2603,22 @@ final class NewTabRowView: SidebarRowView {
         super.layout()
         let h = bounds.height
         plus.frame = NSRect(x: CraMetrics.rowLeading, y: 0, width: CraMetrics.favicon, height: h)
+        // ✨ 整理入口固定在行右缘（不受 preview 两行布局影响）。
+        organize.colors = colors
+        organize.frame = NSRect(x: bounds.width - 26, y: (h - 22) / 2, width: 22, height: 22)
         let th = label.intrinsicContentSize.height
         let x = CraMetrics.rowLeading + CraMetrics.favicon + 9
-        let w = max(0, bounds.width - 10 - x) + 2 * SidebarText.inset
+        let w = max(0, bounds.width - 34 - x) + 2 * SidebarText.inset
         guard !preview.isHidden else {
             label.frame = NSRect(x: x - SidebarText.inset, y: (h - th) / 2, width: w, height: th)
+            organize.isHidden = false
             return
         }
         let ph = preview.intrinsicContentSize.height
         let top = (h - th - ph) / 2
         label.frame = NSRect(x: x - SidebarText.inset, y: top, width: w, height: th)
         preview.frame = NSRect(x: x - SidebarText.inset, y: top + th, width: w, height: ph)
+        organize.isHidden = true
     }
 
     override func click(_ event: NSEvent, at point: NSPoint) {
