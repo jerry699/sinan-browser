@@ -169,6 +169,7 @@ final class CommandBarController {
     /// Search suggestions or engines changed: list again, keeping the selected row where it still is.
     private func relist() {
         guard scope == nil else { return }
+        EmbeddingService.noteTyping()
         let selectedID = result.items.indices.contains(selectedIndex) ? result.items[selectedIndex].id : nil
         let t0 = DispatchTime.now()
         let suggestions = engine.suggestions(for: query, mode: mode, currentTabID: store.selectedTabID, spaceShown: spaceShown, folderSpace: window == .browser ? focusedSpaceID : nil)

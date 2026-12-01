@@ -93,6 +93,17 @@ final class EmbeddingService {
     /// 每轮嵌入条数上限：历史最新的优先（await 间隙让主线程喘息；"跟上"而不是"追平"）。
     private static let batchLimit = 40
 
+    // ── 批嵌入让路（流畅度铁律 §9：用户打字 > 一切后台批）──
+    // 实测：40 条批连续 34 秒占满 helper（4 线程 3+ 核），用户的查询在串行 actor 里
+    // 排队 +0.8s，WindowServer 被饿 → 字母逐个蹦（2026-12-01 探针+日志实锤）。
+    // 打字即让路：批循环每条之间查打字信号，活跃就停，剩余的下一窗口续跑（不受
+    // 30 分钟冷却限制——那道门只管"新开一轮"，不管"续跑被让路的半截"）。
+    /// 最近一次用户打字时刻；命令栏每键调用 noteTyping()。
+    private static var lastTypingAt = Date.distantPast
+    public static func noteTyping() { lastTypingAt = Date() }
+    private var lastBatchCompleted = true
+    private var typingActive: Bool { Date().timeIntervalSince(Self.lastTypingAt) < 3 }
+
     func rebuildIfNeeded(history: [HistoryEntry]) {
         guard !building, let modelURL = Self.modelURL, let helperURL = Self.helperURL else { return }
         // 索引无增删（sync 会改它）且历史条数没变 → 上次判定结果必然相同，直接返回。
@@ -102,9 +113,8 @@ final class EmbeddingService {
             return
         }
         lastHistoryCount = history.count
-        // 冷却门：距上轮完整重建不到 30 分钟就不再起轮（浏览会持续 bump textVersion，
-        // 立刻追只会把 CPU 永远占满——起轮时刻起算，攒到下一窗口一次跟上）。
-        guard Date().timeIntervalSince(lastRebuildAt) >= Self.rebuildCooldown else { return }
+        // 冷却门只管"新开一轮"；被让路打断的半截批在下一个 tick 续跑（不受冷却）。
+        guard Date().timeIntervalSince(lastRebuildAt) >= Self.rebuildCooldown || !lastBatchCompleted else { return }
         // W5 性能修复：预建字典 O(N) 判定，替代每条历史的 first(where:) 线性扫。
         let versions = index.versionsByURL
         let pending = history.filter { entry in
@@ -116,6 +126,7 @@ final class EmbeddingService {
         // 最新优先 + 限量：一轮最多 40 条，剩下的下一冷却窗口跟上。
         let batch = Array(pending.prefix(Self.batchLimit))
         lastRebuildAt = Date()
+        lastBatchCompleted = true
         building = true
         Task { @MainActor in
             defer { building = false }
@@ -125,6 +136,12 @@ final class EmbeddingService {
             var embedded = 0
             var nilStreak = 0
             for entry in batch {
+                if typingActive {
+                    lastBatchCompleted = false
+                    CraLog.note(String(format: "Embeddings: batch paused (user typing) at %d/%d — resumes next tick",
+                                       embedded, batch.count))
+                    return
+                }
                 if Task.isCancelled { return }
                 let host = URL(string: entry.url)?.host() ?? ""
                 var text = "\(entry.title) \(host)"
