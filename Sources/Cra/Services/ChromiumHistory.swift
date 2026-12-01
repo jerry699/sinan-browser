@@ -25,27 +25,38 @@ final class ChromiumHistory {
 
     /// Asks the engine about `query`; `done` runs when its answer is in, to list again. `known`: the
     /// addresses the bar already suggests from history.json.
+    /// Chromium 历史查询去抖（打字卡顿第六层，2026-12-01）：每次击键一个 DB 任务
+    /// （GetTextMatchesWithAlgorithm 扫多年历史库，100-300ms/键，历史线程连续满载）
+    /// ——是合并带来的每键成本（0.3.03 无此路径）。300ms 静默后的最终词才真正查库；
+    /// 中间键靠 answers 缓存 + 关键字行即时返回，不受影响。
+    private var fetchDebounce: DispatchWorkItem?
+
     func fetch(_ query: String, profile: UUID?, profilePath: String?, known: @escaping @MainActor () -> Set<String>,
                done: @escaping @MainActor () -> Void) {
         guard let q = ChromiumHistorySearch.query(for: query) else { return }
         let p = CommandBarProfileScope.key(profile)
         let key = "\(p)|\(q)"
         guard answers[key] == nil, pending != key else { return }
-        pending = key
-        CraCEFRuntime.searchHistory(q, profilePath: profilePath, maxCount: ChromiumHistorySearch.maxResults) { [weak self] found in
-            MainActor.assumeIsolated {
-                // A search the bar no longer waits for (a newer letter, or the bar closed) is dropped.
-                guard let self, self.pending == key else { return }
-                self.pending = nil
+        fetchDebounce?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            guard let self, self.pending == key else { return }
+            CraCEFRuntime.searchHistory(q, profilePath: profilePath, maxCount: ChromiumHistorySearch.maxResults) { [weak self] found in
+                MainActor.assumeIsolated {
+                    // A search the bar no longer waits for (a newer letter, or the bar closed) is dropped.
+                    guard let self, self.pending == key else { return }
+                    self.pending = nil
                 let pages = found.compactMap { ChromiumHistorySearch.Page(row: $0) }
                 let entries = ChromiumHistorySearch.entries(pages, known: known(), profile: profile)
                 let keys = SuggestionEngine.searchables(entries.map { ($0.title, $0.url) })
                 let rows = Array(zip(entries, keys)).map { Row(entry: $0.0, key: $0.1) }
-                self.answers[key] = rows
-                self.last = (p, rows)
-                done()
+                    self.answers[key] = rows
+                    self.last = (p, rows)
+                    done()
+                }
             }
         }
+        // 主线程队列执行（work item 里的回调已包 MainActor）：300ms 后仍是要查的词才动库。
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: item)
     }
 
     /// A page deleted from the bar (#779): it leaves the answers already in, so the rows don't bring it back
