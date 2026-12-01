@@ -431,10 +431,13 @@ final class SuggestionEngine {
     private var semantic: (query: String, rows: [Suggestion])?
 
     /// Asks the local embedding model about `rawQuery`; `done` runs when the matches are in.
+    /// 语义查询去抖：helper 的 embed 有真实开销（一次 GGUF 前向，Intel 上百毫秒级），
+    /// 'bai'→'baid'→'baidu' 逐键全发会把它排队打满。150ms 静默期后的最后一个词才真正
+    /// 发——打字速度内的中间键直接跳过（关键字行不等它，语义行晚一点追加）。
+    private var semanticDebounce: Task<Void, Never>?
+
     func fetchSemanticSuggestions(for rawQuery: String, done: @escaping @MainActor () -> Void) {
         let query = rawQuery.trimmingCharacters(in: .whitespaces)
-        CraLog.note(String(format: "Semantic: fetch '%@' (incognito=%d, docs=%d)",
-                           query, incognito ? 1 : 0, EmbeddingService.shared.documentURLs().count))
         guard !incognito, query.count >= 2, !query.contains("://") else {
             CraLog.note("Semantic: skipped (incognito or short query)")
             return
@@ -443,6 +446,17 @@ final class SuggestionEngine {
             CraLog.note("Semantic: cache hit, no refetch")
             return
         }
+        semanticDebounce?.cancel()
+        semanticDebounce = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled, let self else { return }
+            self.dispatchSemanticSuggestions(query: query, done: done)
+        }
+    }
+
+    private func dispatchSemanticSuggestions(query: String, done: @escaping @MainActor () -> Void) {
+        CraLog.note(String(format: "Semantic: fetch '%@' (incognito=%d, docs=%d)",
+                           query, incognito ? 1 : 0, EmbeddingService.shared.documentURLs().count))
         Task { @MainActor in
             let matches = await EmbeddingService.shared.search(query, limit: 4)
             CraLog.note(String(format: "Semantic: %d matches for '%@'", matches.count, query))

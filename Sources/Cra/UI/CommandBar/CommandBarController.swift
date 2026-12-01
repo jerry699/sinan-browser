@@ -91,6 +91,9 @@ final class CommandBarController {
         engine.resetIndex()
         // Its keys are built off the main thread while the bar comes up (#617).
         engine.prepareIndex()
+        // The embedding helper's GGUF cold-start (seconds) moves before the first keystroke:
+        // idle-exit is the memory design, prewarm is the latency answer (打字卡顿 2026-11-30).
+        EmbeddingService.shared.prewarm()
         searchEngineWatcher?.cancel()
         searchEngineWatcher = engine.watchSearchEngines { [weak self] in self?.relist() }
         self.mode = mode

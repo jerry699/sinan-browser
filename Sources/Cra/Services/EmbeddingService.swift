@@ -175,6 +175,19 @@ final class EmbeddingService {
     static let minimumScore: Float = 0.35
     static let weakAnchorScore: Float = 0.45
 
+    /// 命令栏打开时预热：把 helper 的 GGUF 冷加载（秒级）提到第一次按键之前。
+    /// 闲置 60 秒 helper 自动退出是省内存设计（不动它），代价是每次打字会话首查询
+    /// 撞上冷启动——预热把这笔成本移到开栏瞬间（用户还在组织要输入什么，无感）。
+    func prewarm() {
+        guard indexLoaded, !index.documents.isEmpty,
+              let modelURL = Self.modelURL, let helperURL = Self.helperURL else { return }
+        Task.detached(priority: .userInitiated) { [inference, modelURL, helperURL, pooling = Self.poolingType] in
+            _ = await inference.embed(text: "预热", model: modelURL, helper: helperURL,
+                                      threads: 4, pooling: pooling)
+            CraLog.note("Embeddings: helper prewarmed")
+        }
+    }
+
     func search(_ query: String, limit: Int = 5) async -> [(url: String, title: String, score: Float)] {
         guard indexLoaded, !index.documents.isEmpty, query.count >= 2,
               let modelURL = Self.modelURL, let helperURL = Self.helperURL else { return [] }
