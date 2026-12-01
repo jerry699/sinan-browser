@@ -181,6 +181,11 @@ final class CommandBarView: NSView {
     }
 
     private func applyResolved() {
+        let syncStart = DispatchTime.now()
+        defer {
+            let ms = Double(DispatchTime.now().uptimeNanoseconds - syncStart.uptimeNanoseconds) / 1e6
+            if ms > 30 { CraLog.note(String(format: "Perf: command bar rows sync %.0f ms (%d rows)", ms, controller.result.items.count)) }
+        }
         let c = controller
         let items = c.result.items
         let dark = self.dark

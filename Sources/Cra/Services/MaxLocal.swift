@@ -347,7 +347,11 @@ actor LocalInference {
         stop()
         let process = Process()
         process.executableURL = helper
-        process.arguments = [model.path, "60", String(context), String(threads), String(pooling)]
+        // 闲置 240 秒才退出（原 60）：打字会话常有 >60 秒的停顿（读结果、想下一步），
+        // 一停就退、一打就冷启动（GGUF 加载 4 线程打满数秒，全系统跟着顿——打字卡顿
+        // 第三层的实锤，cra.log 里一次会话 4 次 "started the model process"）。
+        // 16GB 机器 1.5GB 常驻换流畅，值；8GB 档位将来另配小模型。
+        process.arguments = [model.path, "240", String(context), String(threads), String(pooling)]
         let input = Pipe()
         let output = Pipe()
         process.standardInput = input

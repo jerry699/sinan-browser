@@ -170,7 +170,14 @@ final class CommandBarController {
     private func relist() {
         guard scope == nil else { return }
         let selectedID = result.items.indices.contains(selectedIndex) ? result.items[selectedIndex].id : nil
-        result = listed(engine.suggestions(for: query, mode: mode, currentTabID: store.selectedTabID, spaceShown: spaceShown, folderSpace: window == .browser ? focusedSpaceID : nil))
+        let t0 = DispatchTime.now()
+        let suggestions = engine.suggestions(for: query, mode: mode, currentTabID: store.selectedTabID, spaceShown: spaceShown, folderSpace: window == .browser ? focusedSpaceID : nil)
+        let engineMs = Double(DispatchTime.now().uptimeNanoseconds - t0.uptimeNanoseconds) / 1e6
+        if engineMs > 20 { CraLog.note(String(format: "Perf: engine.suggestions '%@' %.0f ms", query, engineMs)) }
+        let t1 = DispatchTime.now()
+        result = listed(suggestions)
+        let listMs = Double(DispatchTime.now().uptimeNanoseconds - t1.uptimeNanoseconds) / 1e6
+        if listMs > 20 { CraLog.note(String(format: "Perf: listed '%@' %.0f ms", query, listMs)) }
         if !allowCompletion { result.inlineCompletion = nil }
         if let i = result.items.firstIndex(where: { $0.id == selectedID }) {
             selectedIndex = i
