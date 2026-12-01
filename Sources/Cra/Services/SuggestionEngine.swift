@@ -511,7 +511,7 @@ final class SuggestionEngine {
         }
         semanticDebounce?.cancel()
         semanticDebounce = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(400))
+            try? await Task.sleep(for: .milliseconds(Double(HardwareTier.semanticDebounceMs)))
             guard !Task.isCancelled, let self else { return }
             self.dispatchSemanticSuggestions(query: query, done: done)
         }

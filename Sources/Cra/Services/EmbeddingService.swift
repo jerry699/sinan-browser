@@ -211,7 +211,9 @@ final class EmbeddingService {
         // 2 线程（非 4）：查询嵌入在用户可能正在打字的时刻跑，6 核机器上 4 线程 0.7s
         // 的突发会顶饿 WindowServer（字母逐个蹦）。2 线程单次 ~1.2s 但核有余量，
         // 语义行是补充、晚点没关系。
-        guard let vector = await inference.embed(text: query, model: modelURL, helper: helperURL, threads: 2, pooling: Self.poolingType) else {
+        // 线程数按硬件档位（老机上 1 线程：把核留给 UI，语义行是补充、晚到无妨）。
+        guard let vector = await inference.embed(text: query, model: modelURL, helper: helperURL,
+                                                 threads: HardwareTier.embedThreads, pooling: Self.poolingType) else {
             return []
         }
         let matches = index.search(query: vector, limit: limit)

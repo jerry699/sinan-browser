@@ -40,7 +40,7 @@ final class ChromiumHistory {
         fetchDebounce?.cancel()
         let item = DispatchWorkItem { [weak self] in
             guard let self, self.pending == key else { return }
-            CraCEFRuntime.searchHistory(q, profilePath: profilePath, maxCount: ChromiumHistorySearch.maxResults) { [weak self] found in
+            CraCEFRuntime.searchHistory(q, profilePath: profilePath, maxCount: HardwareTier.historyMaxResults) { [weak self] found in
                 MainActor.assumeIsolated {
                     // A search the bar no longer waits for (a newer letter, or the bar closed) is dropped.
                     guard let self, self.pending == key else { return }
@@ -55,8 +55,10 @@ final class ChromiumHistory {
                 }
             }
         }
-        // 主线程队列执行（work item 里的回调已包 MainActor）：300ms 后仍是要查的词才动库。
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: item)
+        // 主线程队列执行（work item 里的回调已包 MainActor）：按硬件档位的去抖后仍是要
+        // 查的词才动库（老 Intel Mac 上这是每键一个全库扫描任务，分档详见 HardwareTier）。
+        DispatchQueue.main.asyncAfter(deadline: .now() + Double(HardwareTier.historyDebounceMs) / 1000,
+                                      execute: item)
     }
 
     /// A page deleted from the bar (#779): it leaves the answers already in, so the rows don't bring it back

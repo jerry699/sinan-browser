@@ -156,9 +156,19 @@ final class CommandBarController {
             self.relist()
         }
         result = listed(engine.suggestions(for: newQuery, mode: mode, currentTabID: store.selectedTabID, spaceShown: spaceShown))
-        engine.fetchHistory(for: typed, spaceShown: spaceShown) { [weak self] in
-            guard let self, self.isOpen, self.query == typed else { return }
-            self.relist()
+        // 两级历史召回（流畅度铁律 §9 硬件维度）：L1 内存索引（1241 条预计算干草，
+        // 即时）先答；只有 L1 稀疏（<4 条历史/归档行）才动 L2——Chromium 历史库查询
+        // 在老 Intel Mac 上是每键一个全库扫描任务（HardwareTier 分档去抖兜底）。
+        let l1Rows = result.items.filter {
+            if case .history = $0.kind { return true }
+            if case .archived = $0.kind { return true }
+            return false
+        }.count
+        if l1Rows < HardwareTier.l1SufficientRows {
+            engine.fetchHistory(for: typed, spaceShown: spaceShown) { [weak self] in
+                guard let self, self.isOpen, self.query == typed else { return }
+                self.relist()
+            }
         }
         result = listed(engine.suggestions(for: newQuery, mode: mode, currentTabID: store.selectedTabID, spaceShown: spaceShown, folderSpace: window == .browser ? focusedSpaceID : nil))
         if !allowCompletion { result.inlineCompletion = nil }
