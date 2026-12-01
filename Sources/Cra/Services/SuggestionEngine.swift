@@ -95,6 +95,30 @@ final class SuggestionEngine {
         let typed = typedRow(query: query)
         // One clock reading for the keystroke, not two per matching row (#617).
         now = Date()
+        // 地址快车道（流畅度铁律 §9，2026-12-01）：地址形态的输入要的是 URL 补全——
+        // 标签页 + 已输地址 + 顶级域名三样就够；全量 1241 行历史的模糊评分扫描（每键
+        // 75-90ms，同步在 IME 送字链路里）对它纯属浪费，字母逐个蹦的元凶。
+        // Chromium 历史的 URL 行仍由 fetchHistory 异步补上（地址在史里就还能召回）。
+        let addressLike = q.contains(".") && !q.contains(" ")
+        if addressLike {
+            items.append(contentsOf: tabSuggestions(q, excluding: currentTabID))
+            if !incognito { items.append(contentsOf: topDomainSuggestions(q)) }
+            items.append(contentsOf: commandSuggestions(q, currentTabID: currentTabID, spaceShown: spaceShown))
+            items = dedupe(items)
+            // typedCompletion 返回 (text, candidateID)；inlineCompletion 只要 text。
+            let typedCompletionText: String?
+            if !incognito, let tc = typedCompletion(q, items: &items) {
+                typedCompletionText = tc.text
+                if let idx = items.firstIndex(where: { $0.id == tc.candidateID }) {
+                    let cand = items.remove(at: idx)
+                    items.insert(cand, at: 0)
+                    items.insert(typed, at: 1)
+                }
+            } else {
+                typedCompletionText = inlineCompletion(q, candidates: items)?.text
+            }
+            return SuggestionResult(items: items, inlineCompletion: typedCompletionText, query: query)
+        }
         items.append(contentsOf: tabSuggestions(q, excluding: currentTabID))
         // Incognito: the window's own tabs, search and commands; nothing from the normal profile.
         if !incognito {
