@@ -18,7 +18,7 @@ enum PageProbe {
           const tick = () => { if (counting) { frames++; requestAnimationFrame(tick); } };
           requestAnimationFrame(tick);
           setTimeout(() => { counting = false;
-            done(JSON.stringify({blank: location.href === 'about:blank', ready: document.readyState, visibility: document.visibilityState,
+            done(JSON.stringify({blank: location.href === 'about:blank', href: location.href.slice(0, 500), docTitle: (document.title || '').slice(0, 300), ready: document.readyState, visibility: document.visibilityState,
               viewport: innerWidth + 'x' + innerHeight + '@' + devicePixelRatio,
               scrollHeight: document.documentElement ? document.documentElement.scrollHeight : 0,
               elements: document.getElementsByTagName('*').length,
@@ -35,7 +35,8 @@ enum PageProbe {
     /// and a 500-char body-text snapshot when the probe found them (P3 索引增肥 — the
     /// snapshot carries content words like 董事长 that neither title nor description has;
     /// the TEXT itself never goes into the printed line, which is exported diagnostics).
-    static func run(_ browser: CraBrowser, completion: @escaping (String, String?, String?) -> Void) {
+    static func run(_ browser: CraBrowser, completion: @escaping (String, String?, String?) -> Void,
+                    onLocation: ((_ href: String, _ title: String) -> Void)? = nil) {
         guard browser.isCreated, !browser.isClosed else { completion("no browser yet", nil, nil); return }
         let body = try? JSONSerialization.data(withJSONObject: ["expression": script, "returnByValue": true, "awaitPromise": true])
         var answered = false
@@ -57,6 +58,10 @@ enum PageProbe {
                 }
                 let description = fields["desc"] as? String
                 let text = fields["text"] as? String
+                if let href = fields["href"] as? String, !href.isEmpty,
+                   let title = fields["docTitle"] as? String {
+                    onLocation?(href, title)
+                }
                 finish(["blank", "ready", "visibility", "viewport", "scrollHeight", "elements", "children", "painted", "frameRate", "video"]
                     .map { "\($0)=\(fields[$0].map { "\($0)" } ?? "?")" }.joined(separator: " "),
                        description?.isEmpty == false ? description : nil,

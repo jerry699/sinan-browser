@@ -171,6 +171,21 @@ final class EmbeddingService {
         }
     }
 
+    /// 任意文档进语义索引（W5-B：蒸馏笔记、后续 SPA 快照）。后台 actor 嵌入（2 线程，
+    /// 打字零干扰），文本裁剪同 rebuild 的 1500 字符上限。url 可为 file: 路径。
+    func indexDocument(url: String, title: String, text: String) {
+        guard indexLoaded, let modelURL = Self.modelURL, let helperURL = Self.helperURL,
+              !text.isEmpty else { return }
+        let clipped = String(text.prefix(1500))
+        Task { @MainActor in
+            guard let vector = await inference.embed(text: clipped, model: modelURL,
+                                                     helper: helperURL, threads: 2,
+                                                     pooling: Self.poolingType) else { return }
+            index.upsert(SemanticDocument(url: url, title: title, vector: vector, textVersion: 1))
+            persist()
+        }
+    }
+
     /// Drops documents whose URLs left the history (archive pruning, cleared browsing data).
     func sync(with history: [HistoryEntry]) {
         let live = Set(history.map(\.url))

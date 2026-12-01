@@ -558,6 +558,10 @@ enum MediaDistillService {
             n += 1
         }
         try note.write(to: url, atomically: true, encoding: .utf8)
+        // W5-B：蒸馏笔记自动进语义索引（title + 前 1000 字符），命令栏可召回。
+        // url 用 file: 路径（打开方式=默认 md 应用）。
+        EmbeddingService.shared.indexDocument(url: url.absoluteString, title: pageTitle,
+                                              text: "\(pageTitle)\n\(note)")
         return url
     }
 }

@@ -51,6 +51,11 @@ final class TabRuntime {
     var historyWork: ScheduledWork?
     /// The page probe for this time on screen, until it has run (BrowserManager.scheduleProbe).
     var probeWork: DispatchWorkItem?
+    /// W5 SPA 入史：这个 tab 最近一次软导航记录到的地址（探针发现 pushState 后的
+    /// location.href）。相同则不重复入史——feed 滚动的节流就是它。
+    var lastSoftNavURL: String?
+    /// 探针读到的页面当前位置与标题（SPA 软导航时与 currentURL 分叉）。
+    var lastProbedLocation: (href: String, title: String)?
     /// Cra votes to freeze the page (BrowserManager.freezeIdleTabs); Chromium decides.
     var freezeVoted = false
     /// When the page last went off screen (nil while shown); tab sleeping counts from here.
@@ -551,7 +556,7 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
             guard let self, let rt, self.runtimes[id] === rt else { return }
             rt.probeWork = nil
             guard self.visibleTabIDs.contains(id) else { return }
-            PageProbe.run(rt.browser) { [weak self] probe, description, text in
+            PageProbe.run(rt.browser, completion: { [weak self] probe, description, text in
                 guard let self, self.runtimes[id] === rt else { return }
                 self.log(id, "page \(self.site(rt.browser.currentURL, id, rt.browser))\(rt.browser.isLoading ? " still loading" : ""): \(probe) \(PageProbe.viewState(rt))")
                 // P3 索引增肥: description + body-text snapshot land in the history entry,
@@ -560,7 +565,27 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
                     self.store.updateHistoryText(url: rt.browser.currentURL,
                                                  description: description, snippet: text)
                 }
+                // W5 SPA 入史（2026-12-01）：pushState 弹层（小红书笔记等）不产生页面导航，
+                // 探针读到的 location.href 与引擎记录的 currentURL 分叉即软导航——按新地址
+                // 记一次访问（标题取 document.title），并把探到的正文快照记到新地址名下，
+                // 语义召回从此覆盖 SPA 内容。节流：同地址不重复；无痕不入史。
+                if let probed = rt.lastProbedLocation {
+                    let href = probed.href, title = probed.title
+                    if href != rt.browser.currentURL, href != rt.lastSoftNavURL,
+                       href.hasPrefix("https://") || href.hasPrefix("http://"), !rt.browser.isIncognito {
+                        rt.lastSoftNavURL = href
+                        let profile = self.store.profileID(item: id)
+                        self.store.recordVisit(url: href, title: title, profile: profile)
+                        if description != nil || text != nil {
+                            self.store.updateHistoryText(url: href, description: description, snippet: text)
+                        }
+                        self.log(id, "soft nav recorded: \(href)")
+                    }
+                }
             }
+            , onLocation: { [weak rt] href, title in
+                rt?.lastProbedLocation = (href, title)
+            })
         }
         rt.probeWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
