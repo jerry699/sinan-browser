@@ -134,6 +134,11 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
     private lazy var more = SidebarGlyphButton(symbol: "ellipsis", size: 24, height: 24, iconSize: 13, weight: .semibold, help: "", colors: colors) { [weak self] in
         self?.showMenu(NSApp.currentEvent)
     }
+    /// W5 收藏夹智能整理（入口直接可见——藏进菜单里用户找不到，2026-12-01 用户反馈）。
+    private lazy var organize = SidebarGlyphButton(symbol: "sparkles", size: 24, height: 24, iconSize: 13, weight: .semibold, help: "智能整理收藏夹", colors: colors) { [weak self] in
+        guard let self else { return }
+        self.actions.organizeFavorites(self.spaceID)
+    }
     /// Rename Space…: the name turns into a field and the ••• into Arc's "Done".
     private let done = NSTextField.sidebarLabel(size: 10, weight: .semibold)
     private var renameField: NSTextField?
@@ -258,6 +263,8 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         symbol.contentTintColor = colors.textSecondary
         more.colors = colors
         more.isHidden = !lit || renameField != nil || blank
+        organize.isHidden = more.isHidden
+        if organize.superview == nil, !organize.isHidden { addSubview(organize) }
         done.isHidden = renameField == nil
         moveTo.textColor = colors.textTertiary
         moveTo.isHidden = !blank || !(columnHovering || hovering || menuOpen)
@@ -305,6 +312,9 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         let (cx, cy): (CGFloat, CGFloat) = collapsed ? (18.5, h / 2 - 0.25) : (18.25, h / 2 + 0.5)
         chevronBox.frame = NSRect(x: cx - 10, y: cy - 10, width: 20, height: 20)
         more.frame = NSRect(x: w - 18.5 - 12, y: (h - 24) / 2 + 0.5, width: 24, height: 24)
+        if organize.superview == nil { addSubview(organize) }
+        organize.colors = colors
+        organize.frame = NSRect(x: w - 18.5 - 12 - 28, y: (h - 24) / 2 + 0.5, width: 24, height: 24)
         let dw = ceil(done.attributedStringValue.size().width) + 2 * SidebarText.inset
         let dh = done.intrinsicContentSize.height
         done.frame = NSRect(x: w - 5.5 - dw + SidebarText.inset, y: (h - dh) / 2, width: dw, height: dh)
