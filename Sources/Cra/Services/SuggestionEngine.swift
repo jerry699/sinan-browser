@@ -276,6 +276,8 @@ final class SuggestionEngine {
         /// 每条历史的小写 "标题 url"——每键评分前的廉价预过滤（contains 命中才精评分；
         /// 唯一牺牲是纯模糊命中的行——那些也是噪声最高的行，流畅优先）。
         var historyHaystack: [String] = []
+        /// 归档行同款预过滤干草（887 行 × 每键模糊评分 = 探针实锤的 archive 59-67ms）。
+        var archiveHaystack: [String] = []
         /// The profile its archive and history rows are limited to (#609).
         var profile: UUID?
         /// Each row's CommandBarDedupe keys, by its row id: an address parsed once per opening, not per keystroke.
@@ -371,6 +373,10 @@ final class SuggestionEngine {
         i.archive = Array(zip(rows.archive, keys[t..<(t + a)]))
         i.history = Array(zip(rows.history, keys[(t + a)...]))
         i.historyHaystack = rows.history.map { ($0.title + " " + $0.url).lowercased() }
+        i.archiveHaystack = rows.archive.map { row in
+            let t = row.item.tab
+            return ((row.item.displayTitle) + " " + (t?.url ?? "")).lowercased()
+        }
         i.openURLs = Set(rows.tabs.compactMap { $0.tab?.url })
         i.profile = rows.profile
         for h in rows.history {
@@ -623,8 +629,14 @@ final class SuggestionEngine {
     private func archiveSuggestions(_ q: String) -> [Suggestion] {
         var out: [Suggestion] = []
         let index = searchIndex
+        let qLower = q.lowercased()
         for (n, (entry, key)) in index.archive.enumerated() {
             guard let t = entry.item.tab else { continue }
+            // 干草预过滤（同 history）：contains 不中的行不可能过 30 分门限，跳过评分与构建
+            if n < index.archiveHaystack.count,
+               !index.archiveHaystack[n].contains(qLower), (entry.item.displayTitle).lowercased() != qLower {
+                continue
+            }
             let text = Self.score(q, key)
             var score = text * 0.85
             if score < 30 { continue }
@@ -693,7 +705,7 @@ final class SuggestionEngine {
             term = String(term.dropFirst(token.count)).trimmingCharacters(in: .whitespaces)
             break
         }
-        var keyword: [Suggestion] = []
+        var candidates: [(n: Int, h: HistoryEntry, key: Searchable, text: Double, score: Double, snippetHit: Bool)] = []
         let index = searchIndex
         let termLower = term.lowercased()
         for (n, (h, key)) in index.history.enumerated() where !openURLs.contains(h.url) {
@@ -721,14 +733,20 @@ final class SuggestionEngine {
             var score = max(text * 0.8, snippetHit ? 48 : 0)
             if score < 30, !snippetHit { continue }
             score += behaviorBoost(h)
-            keyword.append(Suggestion(id: index.historyIDs[n], kind: .history,
-                                      title: h.title.isEmpty ? Self.humanURL(h.url) : h.title,
-                                      subtitle: Self.humanURL(h.url), url: h.url,
-                                      faviconKey: FaviconKey.key(for: h.url),
-                                      symbol: "clock", trailing: nil, score: score,
-                                      loose: text < Self.looseBelow && !snippetHit))
+            candidates.append((n, h, key, text, score, snippetHit))
         }
-        keyword.sort { $0.score > $1.score }
+        // 只为可见的前 24 名构建完整行（每行多次字符串分配——这是预过滤后剩余的大头）；
+        // 候选先按分排序再构建，列表永远只显示前几名。
+        candidates.sort { $0.score > $1.score }
+        var keyword: [Suggestion] = []
+        for c in candidates.prefix(24) {
+            keyword.append(Suggestion(id: index.historyIDs[c.n], kind: .history,
+                                      title: c.h.title.isEmpty ? Self.humanURL(c.h.url) : c.h.title,
+                                      subtitle: Self.humanURL(c.h.url), url: c.h.url,
+                                      faviconKey: FaviconKey.key(for: c.h.url),
+                                      symbol: "clock", trailing: nil, score: c.score,
+                                      loose: c.text < Self.looseBelow && !c.snippetHit))
+        }
         let semantic = semanticSuggestions(term.isEmpty ? q : term)
 
         // P3-R2 RRF fusion (eval-tuned, scripts/recall-eval.py grid): each ranker votes
