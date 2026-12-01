@@ -122,13 +122,24 @@ final class SuggestionEngine {
         items.append(contentsOf: tabSuggestions(q, excluding: currentTabID))
         // Incognito: the window's own tabs, search and commands; nothing from the normal profile.
         if !incognito {
+            let t0 = DispatchTime.now()
             items.append(contentsOf: archiveSuggestions(q))
+            let t1 = DispatchTime.now()
             // P3-R2: keyword and semantic vote separately, then fuse by URL — a page found
             // by BOTH outranks either alone (the fork's fusion, scripts/recall-eval.py).
             items.append(contentsOf: historyAndSemanticSuggestions(q, openURLs: searchIndex.openURLs))
+            let t2 = DispatchTime.now()
             items.append(contentsOf: topDomainSuggestions(q))
+            let ms1 = Double(DispatchTime.now().uptimeNanoseconds - t0.uptimeNanoseconds) / 1e6
+            let ms2 = Double(DispatchTime.now().uptimeNanoseconds - t1.uptimeNanoseconds) / 1e6
+            if ms1 > 10 || ms2 > 10 {
+                CraLog.note(String(format: "Perf: stages '%@' archive %.0f ms, history+semantic %.0f ms", q, ms1, ms2))
+            }
         }
+        let tc0 = DispatchTime.now()
         items.append(contentsOf: commandSuggestions(q, currentTabID: currentTabID, spaceShown: spaceShown))
+        let cms = Double(DispatchTime.now().uptimeNanoseconds - tc0.uptimeNanoseconds) / 1e6
+        if cms > 10 { CraLog.note(String(format: "Perf: stages '%@' commands %.0f ms", q, cms)) }
 
         // Learned: the user picked this URL for this query before.
         if let learned = store.ranking.queriesToSelected[q] {
@@ -262,6 +273,9 @@ final class SuggestionEngine {
         /// 每条历史的小写正文片段（打字卡顿第四刀：每键的 lowercased() 1241 次是 IME
         /// 送字链路的同步阻塞源）。构建时算好，匹配只做 contains。
         var snippetLower: [String: String] = [:]
+        /// 每条历史的小写 "标题 url"——每键评分前的廉价预过滤（contains 命中才精评分；
+        /// 唯一牺牲是纯模糊命中的行——那些也是噪声最高的行，流畅优先）。
+        var historyHaystack: [String] = []
         /// The profile its archive and history rows are limited to (#609).
         var profile: UUID?
         /// Each row's CommandBarDedupe keys, by its row id: an address parsed once per opening, not per keystroke.
@@ -310,6 +324,8 @@ final class SuggestionEngine {
         /// ——IME 送字链路被它拖到字母逐个蹦（sample 实锤 controlTextDidChange 2799
         /// 样本同步阻塞）。构建时算一次，每键只做纯 contains。
         let snippetLower: [String: String]
+        /// 每条历史的小写 "标题 url"，评分前的廉价预过滤（流畅优先：纯模糊命中让路）。
+        let historyHaystack: [String]
     }
 
     private func indexRows(profile: UUID?) -> IndexRows {
@@ -319,13 +335,15 @@ final class SuggestionEngine {
         let snippetLower = Dictionary(history.compactMap { h in
             h.contentSnippet.map { (h.url, $0.lowercased()) }
         }, uniquingKeysWith: { a, _ in a })
+        let historyHaystack = history.map { ($0.title + " " + $0.url).lowercased() }
         return IndexRows(tabs: tabs, archive: archive, history: history, profile: profile,
                          text: tabs.map { ($0.displayTitle, $0.tab!.url) } + archive.map { ($0.item.displayTitle, $0.item.tab!.url) }
                                + history.map { ($0.title, $0.url) },
                          rowIDs: tabs.map { ("tab:\($0.id)", $0.tab!.url, $0.displayTitle) }
                                + archive.map { ("arch:\($0.id)", $0.item.tab!.url, $0.item.displayTitle) }
                                + history.map { ("hist:\($0.url)", $0.url, $0.title.isEmpty ? Self.humanURL($0.url) : $0.title) },
-                               snippetLower: snippetLower)
+                               snippetLower: snippetLower,
+                               historyHaystack: historyHaystack)
     }
 
     /// The index's per-row work, done off the main thread when the bar opens: search keys and dedupe keys.
@@ -339,10 +357,12 @@ final class SuggestionEngine {
     }
 
     private static func index(_ rows: IndexRows, keys: (keys: [Searchable], dedupe: [String: [String]]),
-                              snippetLower: [String: String] = [:]) -> SearchIndex {
+                              snippetLower: [String: String] = [:],
+                              historyHaystack: [String] = []) -> SearchIndex {
         var i = SearchIndex()
         i.dedupeKeys = keys.dedupe
         i.snippetLower = snippetLower
+        i.historyHaystack = historyHaystack
         let keys = keys.keys
         let ids = rows.rowIDs.map(\.id), nt = rows.tabs.count, na = rows.archive.count
         i.tabIDs = Array(ids[0..<nt]); i.archiveIDs = Array(ids[nt..<(nt + na)]); i.historyIDs = Array(ids[(nt + na)...])
@@ -350,6 +370,7 @@ final class SuggestionEngine {
         i.tabs = Array(zip(rows.tabs, keys[0..<t]))
         i.archive = Array(zip(rows.archive, keys[t..<(t + a)]))
         i.history = Array(zip(rows.history, keys[(t + a)...]))
+        i.historyHaystack = rows.history.map { ($0.title + " " + $0.url).lowercased() }
         i.openURLs = Set(rows.tabs.compactMap { $0.tab?.url })
         i.profile = rows.profile
         for h in rows.history {
@@ -378,7 +399,8 @@ final class SuggestionEngine {
             DispatchQueue.main.async { [weak self] in
                 MainActor.assumeIsolated {
                     guard let self, self.indexGeneration == generation, self.index == nil else { return }
-                    self.index = Self.index(rows, keys: keys, snippetLower: rows.snippetLower)
+                    self.index = Self.index(rows, keys: keys, snippetLower: rows.snippetLower,
+                                            historyHaystack: rows.historyHaystack)
                 }
             }
         }
@@ -673,14 +695,28 @@ final class SuggestionEngine {
         }
         var keyword: [Suggestion] = []
         let index = searchIndex
+        let termLower = term.lowercased()
         for (n, (h, key)) in index.history.enumerated() where !openURLs.contains(h.url) {
             if let window, h.lastVisit < window.from || (window.to != nil && h.lastVisit > window.to!) { continue }
+            // 廉价预过滤：小写干草（标题+url，构建时算好）不含查询词的行，除非正文片段
+            // 能单独命中（48 分档），否则必然过不了 30 分门限——直接跳过，精评分只跑候选。
+            let hay = n < index.historyHaystack.count ? index.historyHaystack[n] : ""
+            let cheapHit = term.isEmpty || hay.contains(termLower)
+            // 片段救场判定提前：cheap 与 snippet 都不中 → 精评分也不可能有分，跳过
+            // （fuzzy 纯命中的行让路给流畅——那些也是噪声最高的行）。
+            var snippetPossible = term.count >= 2
+            if snippetPossible, let snippet = index.snippetLower[h.url] {
+                snippetPossible = snippet.contains(termLower)
+            }
+            guard cheapHit || snippetPossible else { continue }
             let text = Self.score(term.isEmpty ? q : term, key)
             // The content snippet carries words (董事长) that title/url can't — a snippet
             // hit alone is a solid vote (60-scale), gated to real-word queries.
-            var snippetHit = false
-            if text < 60, term.count >= 2, let snippet = index.snippetLower[h.url], snippet.contains(term) {
-                snippetHit = true
+            var snippetHit = snippetPossible && text < 60
+            if snippetHit, let snippet = index.snippetLower[h.url], snippet.contains(termLower) {
+                // snippetPossible 已含 contains 判定；这里只受 text<60 的门限约束
+            } else {
+                snippetHit = false
             }
             var score = max(text * 0.8, snippetHit ? 48 : 0)
             if score < 30, !snippetHit { continue }
