@@ -630,20 +630,24 @@ final class SuggestionEngine {
         var out: [Suggestion] = []
         let index = searchIndex
         let qLower = q.lowercased()
+        // 候选制（同 history）：干草预过滤 + 收集分数，只为前 24 名构建完整行
+        var candidates: [(n: Int, entry: ArchivedItem, key: Searchable, score: Double)] = []
         for (n, (entry, key)) in index.archive.enumerated() {
-            guard let t = entry.item.tab else { continue }
-            // 干草预过滤（同 history）：contains 不中的行不可能过 30 分门限，跳过评分与构建
-            if n < index.archiveHaystack.count,
-               !index.archiveHaystack[n].contains(qLower), (entry.item.displayTitle).lowercased() != qLower {
-                continue
-            }
+            guard entry.item.tab != nil else { continue }
+            if n < index.archiveHaystack.count, !index.archiveHaystack[n].contains(qLower) { continue }
             let text = Self.score(q, key)
             var score = text * 0.85
             if score < 30 { continue }
             score += recencyBoost(entry.archivedAt) * 0.5
-            out.append(Suggestion(id: index.archiveIDs[n], kind: .archived(entry.id), title: entry.item.displayTitle, subtitle: "",
-                                  url: t.url, faviconKey: t.faviconKey, symbol: nil, trailing: "Restore", score: score,
-                                  loose: text < Self.looseBelow))
+            candidates.append((n, entry, key, score))
+        }
+        candidates.sort { $0.score > $1.score }
+        for c in candidates.prefix(24) {
+            guard let t = c.entry.item.tab else { continue }
+            out.append(Suggestion(id: index.archiveIDs[c.n], kind: .archived(c.entry.id),
+                                  title: c.entry.item.displayTitle, subtitle: "",
+                                  url: t.url, faviconKey: t.faviconKey, symbol: nil, trailing: "Restore",
+                                  score: c.score, loose: false))
         }
         return out
     }
