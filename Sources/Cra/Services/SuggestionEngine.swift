@@ -438,8 +438,11 @@ final class SuggestionEngine {
 
     func fetchSemanticSuggestions(for rawQuery: String, done: @escaping @MainActor () -> Void) {
         let query = rawQuery.trimmingCharacters(in: .whitespaces)
-        guard !incognito, query.count >= 2, !query.contains("://") else {
-            CraLog.note("Semantic: skipped (incognito or short query)")
+        // 网址形态（含点无空格，'aps.aliyun.com'）的输入要的是 URL 补全，不是语义召回
+        // ——一次嵌入 0.7 秒 4 线程，对 URL 输入纯属浪费（流畅度铁律 §9）。
+        let looksLikeAddress = query.contains(".") && !query.contains(" ")
+        guard !incognito, query.count >= 2, !query.contains("://"), !looksLikeAddress else {
+            CraLog.note("Semantic: skipped (incognito, short, address-like)")
             return
         }
         guard semantic?.query != query.lowercased() else {
@@ -448,7 +451,7 @@ final class SuggestionEngine {
         }
         semanticDebounce?.cancel()
         semanticDebounce = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(150))
+            try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled, let self else { return }
             self.dispatchSemanticSuggestions(query: query, done: done)
         }

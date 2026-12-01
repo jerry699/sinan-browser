@@ -208,7 +208,10 @@ final class EmbeddingService {
     func search(_ query: String, limit: Int = 5) async -> [(url: String, title: String, score: Float)] {
         guard indexLoaded, !index.documents.isEmpty, query.count >= 2,
               let modelURL = Self.modelURL, let helperURL = Self.helperURL else { return [] }
-        guard let vector = await inference.embed(text: query, model: modelURL, helper: helperURL, threads: 4, pooling: Self.poolingType) else {
+        // 2 线程（非 4）：查询嵌入在用户可能正在打字的时刻跑，6 核机器上 4 线程 0.7s
+        // 的突发会顶饿 WindowServer（字母逐个蹦）。2 线程单次 ~1.2s 但核有余量，
+        // 语义行是补充、晚点没关系。
+        guard let vector = await inference.embed(text: query, model: modelURL, helper: helperURL, threads: 2, pooling: Self.poolingType) else {
             return []
         }
         let matches = index.search(query: vector, limit: limit)
