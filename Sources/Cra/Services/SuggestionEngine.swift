@@ -235,6 +235,9 @@ final class SuggestionEngine {
         var archive: [(ArchivedItem, Searchable)] = []
         var history: [(HistoryEntry, Searchable)] = []
         var openURLs: Set<String> = []
+        /// 每条历史的小写正文片段（打字卡顿第四刀：每键的 lowercased() 1241 次是 IME
+        /// 送字链路的同步阻塞源）。构建时算好，匹配只做 contains。
+        var snippetLower: [String: String] = [:]
         /// The profile its archive and history rows are limited to (#609).
         var profile: UUID?
         /// Each row's CommandBarDedupe keys, by its row id: an address parsed once per opening, not per keystroke.
@@ -278,18 +281,27 @@ final class SuggestionEngine {
         let text: [(title: String, url: String)]
         /// Each row's id, address and title as its Suggestion has them, for its dedupe keys.
         let rowIDs: [(id: String, url: String, title: String)]
+        /// 每条历史的小写正文片段（P3 增肥的 500 字符摘要）。打字卡顿第四刀
+        /// （2026-12-01）：原来在每键的匹配循环里对 1241 条现场 lowercased()+contains
+        /// ——IME 送字链路被它拖到字母逐个蹦（sample 实锤 controlTextDidChange 2799
+        /// 样本同步阻塞）。构建时算一次，每键只做纯 contains。
+        let snippetLower: [String: String]
     }
 
     private func indexRows(profile: UUID?) -> IndexRows {
         let tabs = commandBarTabs().filter { $0.tab != nil }
         let archive = Array(store.archive.filter { $0.item.tab != nil && suggests($0, on: profile) })
-        let history = store.history.values.filter { CommandBarProfileScope.suggests($0, on: profile) }
+        let history = Array(store.history.values.filter { CommandBarProfileScope.suggests($0, on: profile) })
+        let snippetLower = Dictionary(history.compactMap { h in
+            h.contentSnippet.map { (h.url, $0.lowercased()) }
+        }, uniquingKeysWith: { a, _ in a })
         return IndexRows(tabs: tabs, archive: archive, history: history, profile: profile,
                          text: tabs.map { ($0.displayTitle, $0.tab!.url) } + archive.map { ($0.item.displayTitle, $0.item.tab!.url) }
                                + history.map { ($0.title, $0.url) },
                          rowIDs: tabs.map { ("tab:\($0.id)", $0.tab!.url, $0.displayTitle) }
                                + archive.map { ("arch:\($0.id)", $0.item.tab!.url, $0.item.displayTitle) }
-                               + history.map { ("hist:\($0.url)", $0.url, $0.title.isEmpty ? Self.humanURL($0.url) : $0.title) })
+                               + history.map { ("hist:\($0.url)", $0.url, $0.title.isEmpty ? Self.humanURL($0.url) : $0.title) },
+                               snippetLower: snippetLower)
     }
 
     /// The index's per-row work, done off the main thread when the bar opens: search keys and dedupe keys.
@@ -302,9 +314,11 @@ final class SuggestionEngine {
         return (keys, dedupe)
     }
 
-    private static func index(_ rows: IndexRows, keys: (keys: [Searchable], dedupe: [String: [String]])) -> SearchIndex {
+    private static func index(_ rows: IndexRows, keys: (keys: [Searchable], dedupe: [String: [String]]),
+                              snippetLower: [String: String] = [:]) -> SearchIndex {
         var i = SearchIndex()
         i.dedupeKeys = keys.dedupe
+        i.snippetLower = snippetLower
         let keys = keys.keys
         let ids = rows.rowIDs.map(\.id), nt = rows.tabs.count, na = rows.archive.count
         i.tabIDs = Array(ids[0..<nt]); i.archiveIDs = Array(ids[nt..<(nt + na)]); i.historyIDs = Array(ids[(nt + na)...])
@@ -340,7 +354,7 @@ final class SuggestionEngine {
             DispatchQueue.main.async { [weak self] in
                 MainActor.assumeIsolated {
                     guard let self, self.indexGeneration == generation, self.index == nil else { return }
-                    self.index = Self.index(rows, keys: keys)
+                    self.index = Self.index(rows, keys: keys, snippetLower: rows.snippetLower)
                 }
             }
         }
@@ -641,7 +655,7 @@ final class SuggestionEngine {
             // The content snippet carries words (董事长) that title/url can't — a snippet
             // hit alone is a solid vote (60-scale), gated to real-word queries.
             var snippetHit = false
-            if text < 60, term.count >= 2, let snippet = h.contentSnippet?.lowercased(), snippet.contains(term) {
+            if text < 60, term.count >= 2, let snippet = index.snippetLower[h.url], snippet.contains(term) {
                 snippetHit = true
             }
             var score = max(text * 0.8, snippetHit ? 48 : 0)
