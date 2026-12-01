@@ -6274,7 +6274,28 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             }
             let rows = preview.rows.map { W5OrganizeView.Row(id: $0.id, title: $0.title, suggestion: $0.suggestion) }
             let names = preview.folders.map(\.name)
-            let sheet = W5OrganizeSheet.present(rows: rows, folderNames: names, in: window, onApply: { [weak self] choices in
+            // 重复收藏组（每组保留最早的一个，其余给清除按钮）
+            let dupGroups = service.detectDuplicates(store: store, spaceID: spaceID)
+            let titles = Dictionary(uniqueKeysWithValues: preview.rows.map { ($0.id, $0.title) })
+            let duplicates = dupGroups.compactMap { group -> W5OrganizeView.DuplicateGroup? in
+                guard let keep = group.first, let title = titles[keep] else { return nil }
+                return W5OrganizeView.DuplicateGroup(id: keep, title: title, count: group.count)
+            }
+            let sheet = W5OrganizeSheet.present(rows: rows, folderNames: names, in: window,
+                                                duplicates: duplicates,
+                                                onRemoveExtras: { [weak self, weak service] keep in
+                guard let self, let svc = service ?? self.w5Service else { return }
+                let groups = svc.detectDuplicates(store: store, spaceID: spaceID)
+                let targets = groups.first { $0.first == keep } ?? []
+                var rest = Array(targets.dropFirst())
+                // keep 自身不动
+                svc.removeDuplicates(store: store, spaceID: spaceID, groups: [[keep] + rest])
+                self.showToast(String(format: L10n.tr("Removed %d duplicate bookmarks — undo"), rest.count),
+                               action: ShinyToast.Action(title: L10n.tr("Undo"), run: { [weak self] in
+                    guard let self else { return }
+                    (self.w5Service ?? svc).undoDuplicateRemoval(store: self.store, spaceID: spaceID)
+                }))
+            }, onApply: { [weak self] choices in
                 guard let self else { return }
                 let applied = choices.values.filter { $0 != nil }.count
                 try? service.apply(store: store, spaceID: spaceID, decisions: choices.mapValues { choice in

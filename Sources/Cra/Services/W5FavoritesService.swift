@@ -76,6 +76,50 @@ final class W5FavoritesService {
         return (items, folders)
     }
 
+    /// 重复收藏检测（W5 设计稿 §一：收藏是多年沉淀，重复与死链是整理的另一半）。
+    /// 归一化 URL 相同的分组；每组保留第一个（最早加入），其余为可清除候选。
+    /// 纯确定性，不动模型。
+    func detectDuplicates(store: SidebarStore, spaceID: UUID) -> [[UUID]] {
+        let (items, _) = collect(store: store, spaceID: spaceID)
+        let pairs = items.map { (id: $0.id, url: $0.title == "" ? "" : $0.host + "|" + $0.title) }
+        // 用真实 url 归一化：collect 只给了 host/title，重新取 url
+        let full = items.compactMap { row -> (id: UUID, url: String)? in
+            guard let it = store.children(of: store.spaces[spaceID]?.favoritesContainerID ?? spaceID)
+                .first(where: { $0.id == row.id }), let url = it.tab?.url else { return nil }
+            return (row.id, url)
+        }
+        let normalized = full.map { (id: $0.id, url: W5Organizer.normalizedURL($0.url) ?? $0.url) }
+        return W5Organizer.duplicates(in: normalized)
+    }
+
+    /// 清除重复：每组保留 keep（第一个），其余用 removeFromFavorites 移出收藏夹
+    /// （重复条目本体随行——它们就是多余的收藏）。⌘Z 用 addToFavorites 按原位恢复。
+    /// 被清除的重复条目（⌘Z 恢复用：removeFavorite 会删条目本体，撤销时按原 URL/标题重建）。
+    private var removedDuplicateRows: [(url: String, title: String)] = []
+
+    func removeDuplicates(store: SidebarStore, spaceID: UUID, groups: [[UUID]]) {
+        guard store.space(spaceID) != nil else { return }
+        for group in groups {
+            for id in group.dropFirst() {
+                guard let it = store.items[id], let tab = it.tab else { continue }
+                removedDuplicateRows.append((url: tab.url, title: it.displayTitle))
+                store.removeFavorite(id)
+            }
+        }
+        undo = Undo(spaceID: spaceID, originals: [:], newFolders: [], learnedTitles: [])
+    }
+
+    /// ⌘Z 重复清除：按原 URL/标题重建条目回收藏夹根（removeFavorite 删了条目本体）。
+    func undoDuplicateRemoval(store: SidebarStore, spaceID: UUID) {
+        guard let space = store.space(spaceID) else { return }
+        for row in removedDuplicateRows.reversed() {
+            store.createTab(url: row.url, title: row.title, in: spaceID, select: false,
+                            parent: space.favoritesContainerID)
+        }
+        removedDuplicateRows = []
+        undo = nil
+    }
+
     /// 问模型、出预览。没有散书签、或一条请求都装不下时返回 nil（入口按钮灰着）。
     func preview(store: SidebarStore, spaceID: UUID) async -> Preview? {
         guard !working else { return nil }

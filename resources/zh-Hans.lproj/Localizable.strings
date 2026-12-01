@@ -1411,3 +1411,8 @@
 "Don't organize" = "不整理";
 "No loose bookmarks to organize" = "收藏夹里没有待整理的散书签";
 "Organized %d bookmarks — undo" = "已整理 %d 条书签 —— 撤销";
+
+"Duplicate favorites" = "重复收藏";
+"%@ ×%d — remove extras, keep the first" = "%@ ×%d —— 清除多余，保留第一个";
+"Remove extras" = "清除多余";
+"Removed %d duplicate bookmarks — undo" = "已清除 %d 条重复收藏 —— 撤销";

@@ -9,9 +9,17 @@ struct W5OrganizeView: View {
         let title: String
         let suggestion: String?
     }
+    /// 重复收藏组（每组保留第一个，其余可清除——W5 设计稿 §一）。
+    struct DuplicateGroup: Identifiable {
+        let id: UUID
+        let title: String
+        let count: Int
+    }
 
     let rows: [Row]
     let folderNames: [String]
+    var duplicates: [DuplicateGroup] = []
+    var onRemoveDuplicates: ((UUID) -> Void)? = nil
     /// 每行的结论：nil = ✕ 不整理；字符串 = 归入该夹（与建议相同 = ✓，不同 = 纠正）。
     @State var choices: [UUID: String?]
     let onApply: ([UUID: String?]) -> Void
@@ -30,6 +38,25 @@ struct W5OrganizeView: View {
                 }
             }
             .frame(maxHeight: .infinity)
+            if !duplicates.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L10n.tr("Duplicate favorites")).font(.system(size: 12, weight: .semibold))
+                    ForEach(duplicates) { group in
+                        HStack {
+                            Image(systemName: "square.on.square").font(.system(size: 10)).foregroundStyle(.secondary)
+                            Text(String(format: L10n.tr("%@ ×%d — remove extras, keep the first"), group.title, group.count))
+                                .font(.system(size: 11)).lineLimit(1).truncationMode(.middle)
+                            Spacer()
+                            if let onRemove = onRemoveDuplicates {
+                                Button(L10n.tr("Remove extras")) { onRemove(group.id) }
+                                    .controlSize(.small)
+                            }
+                        }
+                    }
+                }
+                .padding(8)
+                .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.08)))
+            }
             HStack {
                 Text(L10n.tr("Folders the model invents end in / and are created on apply."))
                     .font(.system(size: 10)).foregroundStyle(.tertiary)
@@ -97,13 +124,16 @@ struct W5OrganizeView: View {
 @MainActor
 enum W5OrganizeSheet {
     static func present(rows: [W5OrganizeView.Row], folderNames: [String], in window: NSWindow,
+                        duplicates: [W5OrganizeView.DuplicateGroup] = [],
+                        onRemoveExtras: ((UUID) -> Void)? = nil,
                         onApply: @escaping ([UUID: String?]) -> Void, onCancel: @escaping () -> Void) -> NSPanel {
         let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 440, height: 500),
                             styleMask: [.titled], backing: .buffered, defer: false)
         panel.title = L10n.tr("Organize Favorites")
         var choices: [UUID: String?] = [:]
         for r in rows { choices[r.id] = r.suggestion }
-        let view = W5OrganizeView(rows: rows, folderNames: folderNames, choices: choices,
+        let view = W5OrganizeView(rows: rows, folderNames: folderNames,
+                                  onRemoveDuplicates: onRemoveExtras, choices: choices,
                                   onApply: { window.endSheet(panel); onApply($0) },
                                   onCancel: { window.endSheet(panel); onCancel() })
         panel.contentView = NSHostingView(rootView: view)

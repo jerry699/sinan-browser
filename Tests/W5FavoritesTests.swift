@@ -31,8 +31,20 @@ import Foundation
             #"{"items":[{"i":0,"folder":"影评/"},{"i":1,"folder":"影评/"},{"i":2,"folder":"工具/"},{"i":3,"folder":"影评/"}]}"#
         })
 
+        // 重复收藏检测：同一归一化 URL（尾部斜杠差异）的两条成组；清除保留第一条，
+        // ⌘Z 走 undoDuplicateRemoval（addToFavorites 回根）。在 apply 之前测，互不覆盖 undo。
+        let dupA = store.createTab(url: "https://dup.example/read", title: "Dup A", in: sid, select: false, parent: fav)
+        let dupB = store.createTab(url: "https://dup.example/read/", title: "Dup B", in: sid, select: false, parent: fav)
+        let groups = service.detectDuplicates(store: store, spaceID: sid)
+        expect(groups.contains { $0.count == 2 }, "重复组被检测（归一化后 URL 相同）")
+        let before = store.children(of: fav).count
+        service.removeDuplicates(store: store, spaceID: sid, groups: groups.filter { $0.count == 2 })
+        expect(store.children(of: fav).count == before - 1, "清除多余的重复条目")
+        service.undoDuplicateRemoval(store: store, spaceID: sid)
+        expect(store.children(of: fav).count == before, "⌘Z 重复清除可恢复（重建条目）")
+
         let preview = await service.preview(store: store, spaceID: sid)
-        expect(preview != nil && preview!.rows.count == 4, "预览卡一行一个散书签")
+        expect(preview != nil && preview!.rows.count == 6, "预览卡一行一个散书签（含 dup 两条）")
         let rows = preview!.rows
         let byTitle = Dictionary(uniqueKeysWithValues: rows.map { ($0.title, $0) })
         FileHandle.standardError.write("PREVIEW rows=\(rows.map { "\($0.title)|\($0.suggestion ?? "nil")" })\n".data(using: .utf8)!)
@@ -45,13 +57,15 @@ import Foundation
             case "https://example.org/0", "https://movie.example/sonic": decisions[r.id] = .accept
             case "https://example.org/1": decisions[r.id] = .reject
             case "https://example.org/2": decisions[r.id] = .correct("工具/剪辑/")
+            case "https://dup.example/read", "https://dup.example/read/":
+                decisions[r.id] = .reject
             default: decisions[r.id] = .accept
             }
         }
         try? service.apply(store: store, spaceID: sid, decisions: decisions)
 
         let after = store.children(of: fav)
-        expect(after.filter(\.isTab).count == 1, "只有被否决的 Page 1 留在收藏夹根")
+        expect(after.filter(\.isTab).count == 3, "被否决的 Page 1 与两条 dup 留在收藏夹根")
         expect(after.filter(\.isFolder).count == 2, "已有影评夹 + 新建的工具/剪辑 夹")
         let movieKids = store.children(of: folder.id).compactMap { $0.tab?.url }
         expect(movieKids.contains("https://example.org/0") && movieKids.contains("https://movie.example/sonic"),
@@ -73,7 +87,7 @@ import Foundation
 
         // ⌘Z：书签回收藏夹根、新建夹收走、这轮写的记忆收回。
         service.undo(store: store)
-        expect(store.children(of: fav).filter(\.isTab).count == 4, "撤销后 4 个书签都回到收藏夹根")
+        expect(store.children(of: fav).filter(\.isTab).count == 6, "撤销后所有书签回到收藏夹根（4 原始 + 2 dup）")
         expect(store.children(of: fav).filter(\.isFolder).count == 1, "新建的工具/剪辑 夹随撤销收走")
         let afterUndo = BookmarkMemory.load(directory: W5FavoritesService.preferencesDirectory)
         expect(!afterUndo.entries.contains { $0.title == "刺猬索尼克3 观后感" || $0.title == "Page 2" },
