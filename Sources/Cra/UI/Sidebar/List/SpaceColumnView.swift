@@ -649,6 +649,8 @@ final class FavoritesGridView: NSView {
     private let strip = FavoritesDropStrip()
     private let card = FavoritesEmptyCard()
     private var extensionButtons: [String: ToolbarGlyphButton] = [:]
+    /// W5 收藏夹智能整理入口（收藏夹区域右上角常驻，所有布局模式可见）。
+    private var organizeButton: ToolbarGlyphButton?
     private var extensionOrder: [String] = []
     private var favoritesID: UUID?
     private(set) var palette: SpacePalette?
@@ -937,6 +939,23 @@ final class FavoritesGridView: NSView {
         }
         let top = ext.favoritesOffset
         let grid = grid(forWidth: w)
+        // ✨ 智能整理按钮：扩展行右端（空位），所有模式可见；Blank Window 不显示。
+        let b = organizeButton ?? {
+            let b = ToolbarGlyphButton()
+            let dark = palette?.isDark ?? false
+            b.configure(symbol: "sparkles", image: nil, help: "智能整理收藏夹", enabled: true,
+                        width: 28, iconSize: 15, tint: palette.map { NSColor($0.textSecondary) } ?? .secondaryLabelColor,
+                        hover: dark ? NSColor.white.withAlphaComponent(0.15) : NSColor.black.withAlphaComponent(0.09))
+            b.action = { [weak self] in
+                guard let self else { return }
+                self.actions.organizeFavorites(self.spaceID)
+            }
+            addSubview(b, positioned: .below, relativeTo: notesHost)
+            organizeButton = b
+            return b
+        }()
+        b.isHidden = store.isBlank(space: spaceID)
+        b.frame = NSRect(x: w - 32, y: top - 30, width: 28, height: 26)
         notesHost.frame = bounds
         placeTiles(grid, top: top, animated: false)
         strip.frame = NSRect(x: 0, y: top + grid.gridHeight + (order.isEmpty ? 0 : 4), width: w, height: strip.height)

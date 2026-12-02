@@ -18,6 +18,8 @@ struct W5OrganizeView: View {
 
     let rows: [Row]
     let folderNames: [String]
+    /// 加载态：点击入口的瞬间就弹面板（模型分析数秒），结果到了原面板刷新。
+    var isLoading = false
     var duplicates: [DuplicateGroup] = []
     var onRemoveDuplicates: ((UUID) -> Void)? = nil
     /// 每行的结论：nil = ✕ 不整理；字符串 = 归入该夹（与建议相同 = ✓，不同 = 纠正）。
@@ -31,6 +33,15 @@ struct W5OrganizeView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L10n.tr("Organize Favorites")).font(.system(size: 14, weight: .semibold))
+            if isLoading {
+                Spacer()
+                HStack(spacing: 10) {
+                    ProgressView().controlSize(.regular)
+                    Text(L10n.tr("Analyzing your favorites…")).font(.system(size: 12)).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Spacer()
+            } else {
             Text(L10n.tr("AI only suggests — confirm row by row, then apply once. ⌘Z undoes."))
                 .font(.system(size: 11)).foregroundStyle(.secondary)
             ScrollView {
@@ -69,6 +80,7 @@ struct W5OrganizeView: View {
                 Button(L10n.tr("Apply")) { onApply(choices) }
                     .keyboardShortcut(.defaultAction)
                     .disabled(decisions.values.allSatisfy { $0 == nil })
+            }
             }
         }
         .padding(16)
@@ -148,6 +160,12 @@ struct W5OrganizeView: View {
                 .foregroundStyle(chosen == nil ? Color.secondary : Color.primary)
         }
         .menuStyle(.borderedButton).fixedSize()
+    }
+}
+
+extension W5OrganizeView {
+    static var loading: W5OrganizeView {
+        .init(rows: [], folderNames: [], isLoading: true, choices: [:], onApply: { _ in }, onCancel: {})
     }
 }
 

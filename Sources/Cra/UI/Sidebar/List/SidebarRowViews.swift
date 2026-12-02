@@ -2604,12 +2604,9 @@ final class NewTabRowView: SidebarRowView {
         super.layout()
         let h = bounds.height
         plus.frame = NSRect(x: CraMetrics.rowLeading, y: 0, width: CraMetrics.favicon, height: h)
-        // ✨ 整理入口固定在行右缘（不受 preview 两行布局影响）。
-        organizeIcon.contentTintColor = .secondaryLabelColor
-        organizeIcon.frame = NSRect(x: bounds.width - 26, y: (h - 16) / 2, width: 16, height: 16)
         let th = label.intrinsicContentSize.height
         let x = CraMetrics.rowLeading + CraMetrics.favicon + 9
-        let w = max(0, bounds.width - 34 - x) + 2 * SidebarText.inset
+        let w = max(0, bounds.width - 10 - x) + 2 * SidebarText.inset
         guard !preview.isHidden else {
             label.frame = NSRect(x: x - SidebarText.inset, y: (h - th) / 2, width: w, height: th)
             return
@@ -2621,12 +2618,6 @@ final class NewTabRowView: SidebarRowView {
     }
 
     override func click(_ event: NSEvent, at point: NSPoint) {
-        // 右缘 36px 是 ✨ 整理收藏夹的触发区（图标所在，整行高度可点）。
-        if point.x > bounds.width - 36 {
-            guard let space = list?.store.focusedSpaceID(window: nil) else { return }
-            list?.actions.organizeFavorites(space)
-            return
-        }
         // Read on the click: the user asked for the paste, so macOS lets it through or asks once.
         if paste != nil, event.modifierFlags.contains(.command), let text = ClipboardPaste.read() {
             show(nil)

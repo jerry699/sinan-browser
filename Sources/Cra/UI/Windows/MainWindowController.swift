@@ -6261,59 +6261,71 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// W5 收藏夹智能整理（docs/W5-DESIGN-2026-11-25）：预览卡 sheet + 应用 + Toast（撤销按钮）。
     private var w5Sheet: NSWindow?
     private var w5Service: W5FavoritesService?
+    private var w5Hosting: NSHostingView<W5OrganizeView>?
+
     func organizeFavorites(spaceID: UUID) {
+        // 点击瞬间弹"分析中"面板（用户此前的核心抱怨：点了没反应，连点后 Dock 跳个不停）；
+        // w5Sheet 门禁同时挡住重复点击产生的并发分析任务。
         guard let window, w5Sheet == nil else { return }
         let service = W5FavoritesService()
         w5Service = service
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 440, height: 480),
+                            styleMask: [.titled], backing: .buffered, defer: false)
+        panel.title = L10n.tr("Organize Favorites")
+        let host = NSHostingView<W5OrganizeView>(rootView: .loading)
+        panel.contentView = host
+        w5Hosting = host
+        w5Sheet = panel
+        window.beginSheet(panel)
         Task { @MainActor in
             let preview = await service.preview(store: store, spaceID: spaceID)
-            guard window.isVisible, let preview, !preview.rows.isEmpty else {
+            guard window.isVisible, panel.sheetParent != nil else { w5Sheet = nil; w5Service = nil; return }
+            guard let preview, !preview.rows.isEmpty else {
+                window.endSheet(panel)
+                w5Sheet = nil; w5Service = nil
                 showToast(L10n.tr("No loose bookmarks to organize"))
-                w5Service = nil
                 return
             }
             let rows = preview.rows.map { W5OrganizeView.Row(id: $0.id, title: $0.title, suggestion: $0.suggestion) }
             let names = preview.folders.map(\.name)
-            // 重复收藏组（每组保留最早的一个，其余给清除按钮）
             let dupGroups = service.detectDuplicates(store: store, spaceID: spaceID)
             let titles = Dictionary(uniqueKeysWithValues: preview.rows.map { ($0.id, $0.title) })
             let duplicates = dupGroups.compactMap { group -> W5OrganizeView.DuplicateGroup? in
                 guard let keep = group.first, let title = titles[keep] else { return nil }
                 return W5OrganizeView.DuplicateGroup(id: keep, title: title, count: group.count)
             }
-            let sheet = W5OrganizeSheet.present(rows: rows, folderNames: names, in: window,
-                                                duplicates: duplicates,
-                                                onRemoveExtras: { [weak self, weak service] keep in
+            let choices = Dictionary(uniqueKeysWithValues: preview.rows.map { ($0.id, $0.suggestion) })
+            host.rootView = W5OrganizeView(rows: rows, folderNames: names, isLoading: false,
+                                           duplicates: duplicates,
+                                           onRemoveDuplicates: { [weak self, weak service] keep in
                 guard let self, let svc = service ?? self.w5Service else { return }
                 let groups = svc.detectDuplicates(store: store, spaceID: spaceID)
-                let targets = groups.first { $0.first == keep } ?? []
-                var rest = Array(targets.dropFirst())
-                // keep 自身不动
+                let rest = Array((groups.first { $0.first == keep } ?? []).dropFirst())
                 svc.removeDuplicates(store: store, spaceID: spaceID, groups: [[keep] + rest])
                 self.showToast(String(format: L10n.tr("Removed %d duplicate bookmarks — undo"), rest.count),
                                action: ShinyToast.Action(title: L10n.tr("Undo"), run: { [weak self] in
                     guard let self else { return }
                     (self.w5Service ?? svc).undoDuplicateRemoval(store: self.store, spaceID: spaceID)
                 }))
-            }, onApply: { [weak self] choices in
+            }, choices: choices, onApply: { [weak self] appliedChoices in
                 guard let self else { return }
-                let applied = choices.values.filter { $0 != nil }.count
-                try? service.apply(store: store, spaceID: spaceID, decisions: choices.mapValues { choice in
+                let applied = appliedChoices.values.filter { $0 != nil }.count
+                try? service.apply(store: store, spaceID: spaceID, decisions: appliedChoices.mapValues { choice in
                     guard let folder = choice, !folder.isEmpty else { return .reject }
-                    return .correct(folder) // 视图已把"与建议一致"折叠为 correct；accept 与 correct 在 apply 里等价落夹
+                    return .correct(folder)
                 })
-                self.w5Sheet = nil
-                self.w5Service = nil
+                window.endSheet(panel)
+                self.w5Sheet = nil; self.w5Hosting = nil; self.w5Service = nil
                 self.showToast(String(format: L10n.tr("Organized %d bookmarks — undo"), applied),
                                action: ShinyToast.Action(title: L10n.tr("Undo"), run: { [weak self] in
-                                   guard let self else { return }
-                                   (self.w5Service ?? service).undo(store: self.store)
-                               }))
-            }, onCancel: { [weak self] in
-                self?.w5Sheet = nil
-                self?.w5Service = nil
+                    guard let self else { return }
+                    (self.w5Service ?? service).undo(store: self.store)
+                }))
+            },
+            onCancel: {
+                window.endSheet(panel)
+                self.w5Sheet = nil; self.w5Hosting = nil; self.w5Service = nil
             })
-            w5Sheet = sheet
         }
     }
 
