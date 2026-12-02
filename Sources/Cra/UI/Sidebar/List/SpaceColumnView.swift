@@ -653,6 +653,8 @@ final class FavoritesGridView: NSView {
     /// 文件夹展开浮层（方案 1，docs/W5-FOLDER-EXPAND.md）。
     private var expandPanel: NSPanel?
     private var expandMonitor: Any?
+    /// 当前展开浮层的文件夹 id（nil = 无）。重复点击同一瓦片不翻转。
+    private var expandedFolderID: UUID?
 
 /// 收藏夹文件夹展开浮层：无边框、可成 key（否则浮层内的点击/按钮无法响应）。
 final class FolderExpandPanel: NSPanel {
@@ -692,7 +694,8 @@ final class FolderExpandPanel: NSPanel {
         let center = NSRect(x: winScreen.midX - 230, y: winScreen.midY - 200, width: 460, height: 400)
         panel.setFrameOrigin(tileScreen.origin)
         panel.setFrame(center, display: false)
-        panel.setFrameOrigin(tileScreen.origin)
+        expandedFolderID = folderID
+        panel.setFrameOrigin(center.origin)
         expandPanel = panel
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.22
@@ -708,6 +711,7 @@ final class FolderExpandPanel: NSPanel {
     }
 
     func closeExpand() {
+        expandedFolderID = nil
         expandMonitor.map { NSEvent.removeMonitor($0) }
         expandMonitor = nil
         backdrop?.removeFromSuperview()
