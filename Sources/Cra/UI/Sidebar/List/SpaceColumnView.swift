@@ -656,16 +656,21 @@ final class FavoritesGridView: NSView {
     private var expandPanel: NSPanel?
     private var expandMonitor: Any?
 
-    /// 点击文件夹瓦片 → 原位展开/收起浮层。
+/// 收藏夹文件夹展开浮层：无边框、可成 key（否则浮层内的点击/按钮无法响应）。
+final class FolderExpandPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+}
+
+    /// 点击文件夹瓦片 → 展开浮层（已开则换锚点/关闭由外点处理）。
     func toggleFolderExpand(_ folderID: UUID, anchor: NSRect) {
         if let p = expandPanel, p.isVisible { closeExpand(); return }
         guard window != nil else { return }
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 300, height: 360),
-                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        let panel = FolderExpandPanel(contentRect: NSRect(x: 0, y: 0, width: 300, height: 360),
+                                      styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
-        panel.level = .modalPanel
+        panel.level = .floating
         panel.contentView = NSHostingView(rootView: FolderExpandGrid(
             store: store, folderID: folderID, favicons: favicons,
             onOpen: { [weak self] url in
@@ -673,13 +678,22 @@ final class FavoritesGridView: NSView {
                 self?.actions.openURL(url)
             }))
         window?.addChildWindow(panel, ordered: .above)
-        let screenRect = window!.convertToScreen(convert(anchor, to: nil))
-        let x = max(0, min(screenRect.maxX + 8, (window!.screen ?? NSScreen.main)?.frame.maxX ?? screenRect.maxX) - 310)
-        panel.setFrameOrigin(NSPoint(x: x, y: screenRect.maxY - panel.frame.height - 4))
-        panel.orderFront(nil)
+        // 锚定：瓦片右侧优先，放不下换左侧；纵向与瓦片顶对齐、夹在屏幕内。
+        let tile = window!.convertToScreen(convert(anchor, to: nil))
+        let screen = window!.screen?.frame ?? tile
+        let width = panel.frame.width
+        let x = tile.maxX + 8 + width <= screen.maxX - 8 ? tile.maxX + 8
+              : max(screen.minX + 8, tile.minX - width - 8)
+        let y = max(screen.minY + 8, min(tile.maxY - 8, screen.maxY - 8 - panel.frame.height))
+        panel.setFrameOrigin(NSPoint(x: x, y: y))
+        panel.makeKeyAndOrderFront(nil)
         expandPanel = panel
-        expandMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+        // 收起：浮层外的点击（本地事件）、Esc。浮层内点击照常分发。
+        expandMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown]) { [weak self] e in
+            if e.type == .keyDown, e.keyCode == 53 { self?.closeExpand(); return e }   // Esc
+            if e.window === self?.expandPanel { return e }
             self?.closeExpand()
+            return e
         }
     }
 
@@ -1845,18 +1859,20 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         beginDraggingSession(with: [item], event: p, source: self)
     }
     override func mouseUp(with event: NSEvent) {
+        // W5：文件夹瓦片点击 → 原位展开浮层。放在 press 守卫之前——文件夹瓦片不参与
+        // 拖拽按压记录，press 为 nil 会提前 return，导致展开永远不触发（用户实测）。
+        if model?.isFolderTile == true {
+            let pt = convert(event.locationInWindow, from: nil)
+            if bounds.insetBy(dx: -4, dy: -4).contains(pt), let grid {
+                grid.toggleFolderExpand(itemID, anchor: frame)
+                grid.ui.keyboardFocusID = nil
+                return
+            }
+        }
         push(in: false)
         guard let p = press, let grid else { return }
         press = nil
         grid.ui.keyboardFocusID = nil
-        // W5：文件夹瓦片点击 → 原位展开浮层（docs/W5-FOLDER-EXPAND.md）。
-        if model?.isFolderTile == true {
-            let pt = convert(p.locationInWindow, from: nil)
-            if bounds.insetBy(dx: -4, dy: -4).contains(pt) {
-                grid.toggleFolderExpand(itemID, anchor: frame)
-                return
-            }
-        }
         // A split opens with the pressed pane focused.
         let cells = model?.cells ?? []
         let i = cellIndex(at: convert(p.locationInWindow, from: nil))
