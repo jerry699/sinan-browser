@@ -661,12 +661,22 @@ final class FolderExpandPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 }
 
-    /// 点击文件夹瓦片 → 展开浮层（已开则换锚点/关闭由外点处理）。
+    /// 点击文件夹瓦片 → iOS 文件夹式原位放大：背板压暗 + 居中浮层从瓦片缩放展开。
     func toggleFolderExpand(_ folderID: UUID, anchor: NSRect) {
-        if let p = expandPanel, p.isVisible { closeExpand(); return }
-        guard window != nil else { return }
-        let panel = FolderExpandPanel(contentRect: NSRect(x: 0, y: 0, width: 300, height: 360),
-                                      styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        if expandPanel != nil { closeExpand(); return }
+        guard let window, let contentView = window.contentView else { return }
+        let service = W5FavoritesService()
+        _ = service
+        // 背板：压暗整窗，点它即收起（iOS 文件夹语义）。
+        let dim = FolderBackdrop(frame: contentView.bounds)
+        dim.onClose = { [weak self] in self?.closeExpand() }
+        dim.wantsLayer = true
+        dim.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.28).cgColor
+        contentView.addSubview(dim, positioned: .above, relativeTo: nil)
+        backdrop = dim
+
+        let panel = FolderExpandPanel(contentRect: NSRect(x: 0, y: 0, width: 460, height: 400),
+                                      styleMask: [.borderless], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
@@ -677,22 +687,24 @@ final class FolderExpandPanel: NSPanel {
                 self?.closeExpand()
                 self?.actions.openURL(url)
             }))
-        window?.addChildWindow(panel, ordered: .above)
-        // 锚定：瓦片右侧优先，放不下换左侧；纵向与瓦片顶对齐、夹在屏幕内。
-        let tile = window!.convertToScreen(convert(anchor, to: nil))
-        let screen = window!.screen?.frame ?? tile
-        let width = panel.frame.width
-        let x = tile.maxX + 8 + width <= screen.maxX - 8 ? tile.maxX + 8
-              : max(screen.minX + 8, tile.minX - width - 8)
-        let y = max(screen.minY + 8, min(tile.maxY - 8, screen.maxY - 8 - panel.frame.height))
-        panel.setFrameOrigin(NSPoint(x: x, y: y))
-        panel.makeKeyAndOrderFront(nil)
+        window.addChildWindow(panel, ordered: .above)
+        // 从瓦片缩放到窗口居中（iOS 文件夹的 spring）。
+        let tileScreen = window.convertToScreen(convert(anchor, to: nil))
+        let winScreen = window.convertToScreen(contentView.bounds)
+        let center = NSRect(x: winScreen.midX - 230, y: winScreen.midY - 200, width: 460, height: 400)
+        panel.setFrameOrigin(tileScreen.origin)
+        panel.setFrame(center, display: false)
+        panel.setFrameOrigin(tileScreen.origin)
         expandPanel = panel
-        // 收起：浮层外的点击（本地事件）、Esc。浮层内点击照常分发。
-        expandMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown]) { [weak self] e in
-            if e.type == .keyDown, e.keyCode == 53 { self?.closeExpand(); return e }   // Esc
-            if e.window === self?.expandPanel { return e }
-            self?.closeExpand()
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.22
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            ctx.allowsImplicitAnimation = true
+            panel.animator().setFrame(center, display: true)
+        }, completionHandler: { panel.makeKeyAndOrderFront(nil) })
+        // Esc 收起
+        expandMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
+            if e.keyCode == 53 { self?.closeExpand() }
             return e
         }
     }
@@ -700,12 +712,15 @@ final class FolderExpandPanel: NSPanel {
     func closeExpand() {
         expandMonitor.map { NSEvent.removeMonitor($0) }
         expandMonitor = nil
+        backdrop?.removeFromSuperview()
+        backdrop = nil
         if let p = expandPanel {
             p.parent?.removeChildWindow(p)
             p.close()
         }
         expandPanel = nil
     }
+    private var backdrop: NSView?
     private var extensionOrder: [String] = []
     private var favoritesID: UUID?
     private(set) var palette: SpacePalette?
@@ -2137,4 +2152,11 @@ struct FolderExpandGrid: View {
         .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .windowBackgroundColor)))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.12)))
     }
+}
+
+/// W5 展开浮层的压暗背板：点击即收起。
+final class FolderBackdrop: NSView {
+    var onClose: (() -> Void)?
+    override func mouseDown(with event: NSEvent) { onClose?() }
+    override var mouseDownCanMoveWindow: Bool { false }
 }
