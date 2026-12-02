@@ -955,7 +955,16 @@ final class FavoritesGridView: NSView {
             return b
         }()
         b.isHidden = store.isBlank(space: spaceID)
-        b.frame = NSRect(x: w - 32, y: top - 30, width: 28, height: 26)
+        // ✨ 放进网格最后一个瓦片旁的空槽位（像手机主屏的添加格）：
+        // 槽位满行时没有空槽 → 藏起（••• 菜单里的入口仍在）。
+        let freeSlot = slotCount(nil)
+        if order.count > 0, freeSlot < grid.columns {
+            b.frame = grid.frame(at: freeSlot).offsetBy(dx: 0, dy: top)
+            b.isHidden = false
+        } else {
+            b.isHidden = true
+            b.frame = .zero
+        }
         notesHost.frame = bounds
         placeTiles(grid, top: top, animated: false)
         strip.frame = NSRect(x: 0, y: top + grid.gridHeight + (order.isEmpty ? 0 : 4), width: w, height: strip.height)
