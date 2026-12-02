@@ -43,6 +43,7 @@ final class SpaceColumnView: NSView {
     // A press between the favorites, the header and the list (or in the favorites' gaps, which pass
     // it on) moves the window once it moves 3 pt, as the list's empty space does (#547).
     override var mouseDownCanMoveWindow: Bool { false }
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     private var press = WindowDragGesture(source: "sidebar column")
     override func mouseDown(with event: NSEvent) { press.begin(event) }
@@ -651,6 +652,46 @@ final class FavoritesGridView: NSView {
     private var extensionButtons: [String: ToolbarGlyphButton] = [:]
     /// W5 收藏夹智能整理入口（收藏夹区域右上角常驻，所有布局模式可见）。
     private var organizeButton: ToolbarGlyphButton?
+    /// 文件夹展开浮层（方案 1，docs/W5-FOLDER-EXPAND.md）。
+    private var expandPanel: NSPanel?
+    private var expandMonitor: Any?
+
+    /// 点击文件夹瓦片 → 原位展开/收起浮层。
+    func toggleFolderExpand(_ folderID: UUID, anchor: NSRect) {
+        if let p = expandPanel, p.isVisible { closeExpand(); return }
+        guard window != nil else { return }
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 300, height: 360),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.level = .modalPanel
+        panel.contentView = NSHostingView(rootView: FolderExpandGrid(
+            store: store, folderID: folderID, favicons: favicons,
+            onOpen: { [weak self] url in
+                self?.closeExpand()
+                self?.actions.openURL(url)
+            }))
+        window?.addChildWindow(panel, ordered: .above)
+        let screenRect = window!.convertToScreen(convert(anchor, to: nil))
+        let x = max(0, min(screenRect.maxX + 8, (window!.screen ?? NSScreen.main)?.frame.maxX ?? screenRect.maxX) - 310)
+        panel.setFrameOrigin(NSPoint(x: x, y: screenRect.maxY - panel.frame.height - 4))
+        panel.orderFront(nil)
+        expandPanel = panel
+        expandMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            self?.closeExpand()
+        }
+    }
+
+    func closeExpand() {
+        expandMonitor.map { NSEvent.removeMonitor($0) }
+        expandMonitor = nil
+        if let p = expandPanel {
+            p.parent?.removeChildWindow(p)
+            p.close()
+        }
+        expandPanel = nil
+    }
     private var extensionOrder: [String] = []
     private var favoritesID: UUID?
     private(set) var palette: SpacePalette?
@@ -744,7 +785,6 @@ final class FavoritesGridView: NSView {
                 // 归档进文件夹的书签在网格上不可见。
                 if item.isFolder {
                     let kids = store.children(of: item.id).filter(\.isTab).prefix(4)
-                    guard !kids.isEmpty else { continue }
                     let cells = kids.map { k -> FavoriteTileModel.Cell in
                         let key = FaviconKey.key(for: k.tab?.url ?? "")
                         let icon = favicons.image(forKey: key)
@@ -754,7 +794,8 @@ final class FavoritesGridView: NSView {
                     }
                     models.append((item.id, FavoriteTileModel(title: item.displayTitle, cells: cells, vertical: false,
                                                               tileColor: nil, selected: false, openCell: nil,
-                                                              unread: false, focus: false, logoOutline: false)))
+                                                              isFolderTile: true, unread: false, focus: false,
+                                                              logoOutline: false)))
                     continue
                 }
                 let panes = item.isSplit ? store.children(of: item.id).filter(\.isTab) : [item]
@@ -1316,6 +1357,7 @@ struct FavoriteTileModel: Equatable {
     var selected: Bool
     /// The pane open in the window while this favorite is the open one.
     var openCell: UUID?
+    var isFolderTile = false
     var unread: Bool
     var focus: Bool
     /// Settings ▸ Tabs "Outline the open favorite in its logo’s colors" (off: Arc's neutral rim).
@@ -1807,6 +1849,14 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         guard let p = press, let grid else { return }
         press = nil
         grid.ui.keyboardFocusID = nil
+        // W5：文件夹瓦片点击 → 原位展开浮层（docs/W5-FOLDER-EXPAND.md）。
+        if model?.isFolderTile == true {
+            let pt = convert(p.locationInWindow, from: nil)
+            if bounds.insetBy(dx: -4, dy: -4).contains(pt) {
+                grid.toggleFolderExpand(itemID, anchor: frame)
+                return
+            }
+        }
         // A split opens with the pressed pane focused.
         let cells = model?.cells ?? []
         let i = cellIndex(at: convert(p.locationInWindow, from: nil))
@@ -2026,4 +2076,49 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
     var onShow: (() -> Void)? { nil }
     var screenFrame: NSRect { window?.convertToScreen(convert(bounds, to: nil)) ?? .zero }
     var hostWindow: NSWindow? { window }
+}
+
+/// W5 文件夹展开浮层的内容网格（方案 1，docs/W5-FOLDER-EXPAND.md）：
+/// 全部子书签 4 列排布，点击子项经 onOpen 打开（openInFavorite 通道）。
+struct FolderExpandGrid: View {
+    let store: SidebarStore
+    let folderID: UUID
+    let favicons: FaviconCache
+    let onOpen: (String) -> Void
+
+    var body: some View {
+        let kids = store.children(of: folderID).filter(\.isTab)
+        Group {
+            if kids.isEmpty {
+                Text("空文件夹").font(.system(size: 11)).foregroundStyle(.secondary).padding(24)
+            } else {
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 8)], spacing: 8) {
+                        ForEach(kids) { k in
+                            Button {
+                                if let url = k.tab?.url { onOpen(url) }
+                            } label: {
+                                VStack(spacing: 4) {
+                                    let key = k.tab.map { FaviconKey.key(for: $0.url) }
+                                    if let key, let img = favicons.image(forKey: key) {
+                                        Image(nsImage: img).resizable().frame(width: 32, height: 32)
+                                    } else {
+                                        Image(systemName: "globe").font(.system(size: 20)).frame(width: 32, height: 32).foregroundStyle(.secondary)
+                                    }
+                                    Text(k.displayTitle).font(.system(size: 9)).lineLimit(1).truncationMode(.middle).foregroundStyle(.primary)
+                                }
+                                .frame(width: 76, height: 68)
+                                .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.06)))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(10)
+                }
+            }
+        }
+        .frame(width: 300, height: min(380, max(140, CGFloat((kids.count + 3) / 4) * 76 + 24)))
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .windowBackgroundColor)))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.12)))
+    }
 }
