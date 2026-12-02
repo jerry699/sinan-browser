@@ -736,7 +736,25 @@ final class FavoritesGridView: NSView {
             // A favorite split is one tile with a cell per pane (Arc: AppItem.childItems).
             let logoOutline = store.settings.favoriteLogoOutline
             let soundPlaying = ui.soundPlayingTabIDs
-            for item in store.children(of: space.favoritesContainerID) where item.isTab || item.isSplit {
+            for item in store.children(of: space.favoritesContainerID) where item.isTab || item.isSplit || item.isFolder {
+                // W5 收藏夹文件夹瓦片（2026-12-01）：文件夹以多 cell 瓦片显示子书签
+                // （前 4 个，像分屏的多格），点击 cell 直接打开该网址——否则 W5 整理
+                // 归档进文件夹的书签在网格上不可见。
+                if item.isFolder {
+                    let kids = store.children(of: item.id).filter(\.isTab).prefix(4)
+                    guard !kids.isEmpty else { continue }
+                    let cells = kids.map { k -> FavoriteTileModel.Cell in
+                        let key = FaviconKey.key(for: k.tab?.url ?? "")
+                        let icon = favicons.image(forKey: key)
+                        return FavoriteTileModel.Cell(id: k.id, title: k.displayTitle, icon: icon,
+                                                      glyphDark: icon == nil ? nil : favicons.glyphIsDark(forKey: key),
+                                                      selectionColors: nil)
+                    }
+                    models.append((item.id, FavoriteTileModel(title: item.displayTitle, cells: cells, vertical: false,
+                                                              tileColor: nil, selected: false, openCell: nil,
+                                                              unread: false, focus: false, logoOutline: false)))
+                    continue
+                }
                 let panes = item.isSplit ? store.children(of: item.id).filter(\.isTab) : [item]
                 guard !panes.isEmpty else { continue }
                 // A split emits notes from its first playing music pane.
