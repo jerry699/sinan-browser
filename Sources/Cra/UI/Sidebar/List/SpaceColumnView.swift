@@ -648,8 +648,6 @@ final class FavoritesGridView: NSView {
     private var tiles: [UUID: FavoriteTileView] = [:]
     private var order: [UUID] = []
     private let strip = FavoritesDropStrip()
-    /// W5：网格内展开的文件夹（点击文件夹瓦片切换）。
-    var expandedFolders: Set<UUID> = []
     private let card = FavoritesEmptyCard()
     private var extensionButtons: [String: ToolbarGlyphButton] = [:]
     /// W5 收藏夹智能整理入口（收藏夹区域右上角常驻，所有布局模式可见）。
@@ -663,22 +661,66 @@ final class FolderExpandPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 }
 
-    /// 点击文件夹瓦片 → 网格内展开/收起（子书签瓦片化，所见即所得）。
-    func toggleFolderExpand(_ folderID: UUID) {
-        if expandedFolders.contains(folderID) {
-            expandedFolders.remove(folderID)
-        } else {
-            expandedFolders.insert(folderID)
+    /// 点击文件夹瓦片 → iOS 文件夹式原位放大：背板压暗 + 居中浮层从瓦片缩放展开。
+    func toggleFolderExpand(_ folderID: UUID, anchor: NSRect) {
+        if expandPanel != nil { closeExpand(); return }
+        guard let window, let contentView = window.contentView else { return }
+        let service = W5FavoritesService()
+        _ = service
+        // 背板：压暗整窗，点它即收起（iOS 文件夹语义）。
+        let dim = FolderBackdrop(frame: contentView.bounds)
+        dim.onClose = { [weak self] in self?.closeExpand() }
+        dim.wantsLayer = true
+        dim.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.28).cgColor
+        contentView.addSubview(dim, positioned: .above, relativeTo: nil)
+        backdrop = dim
+
+        let panel = FolderExpandPanel(contentRect: NSRect(x: 0, y: 0, width: 460, height: 400),
+                                      styleMask: [.borderless], backing: .buffered, defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.level = .floating
+        panel.contentView = NSHostingView(rootView: FolderExpandGrid(
+            store: store, folderID: folderID, favicons: favicons,
+            onOpen: { [weak self] url in
+                self?.closeExpand()
+                self?.actions.openURL(url)
+            }))
+        window.addChildWindow(panel, ordered: .above)
+        // 从瓦片缩放到窗口居中（iOS 文件夹的 spring）。
+        let tileScreen = window.convertToScreen(convert(anchor, to: nil))
+        let winScreen = window.convertToScreen(contentView.bounds)
+        let center = NSRect(x: winScreen.midX - 230, y: winScreen.midY - 200, width: 460, height: 400)
+        panel.setFrameOrigin(tileScreen.origin)
+        panel.setFrame(center, display: false)
+        panel.setFrameOrigin(tileScreen.origin)
+        expandPanel = panel
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.22
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            ctx.allowsImplicitAnimation = true
+            panel.animator().setFrame(center, display: true)
+        }, completionHandler: { panel.makeKeyAndOrderFront(nil) })
+        // Esc 收起
+        expandMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
+            if e.keyCode == 53 { self?.closeExpand() }
+            return e
         }
-        syncQueued = false
-        sync()
     }
 
-    /// 点击文件夹展开态的子书签瓦片 → 在选中标签打开。
-    func openFolderChild(_ id: UUID) {
-        store.selectTab(id, window: ui.windowID)
+    func closeExpand() {
+        expandMonitor.map { NSEvent.removeMonitor($0) }
+        expandMonitor = nil
+        backdrop?.removeFromSuperview()
+        backdrop = nil
+        if let p = expandPanel {
+            p.parent?.removeChildWindow(p)
+            p.close()
+        }
+        expandPanel = nil
     }
-
+    private var backdrop: NSView?
     private var extensionOrder: [String] = []
     private var favoritesID: UUID?
     private(set) var palette: SpacePalette?
@@ -1837,7 +1879,7 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         if model?.isFolderTile == true {
             let pt = convert(event.locationInWindow, from: nil)
             if bounds.insetBy(dx: -4, dy: -4).contains(pt), let grid {
-                grid.toggleFolderExpand(itemID)
+                grid.toggleFolderExpand(itemID, anchor: frame)
                 grid.ui.keyboardFocusID = nil
                 return
             }
