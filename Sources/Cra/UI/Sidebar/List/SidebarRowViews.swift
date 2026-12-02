@@ -2464,12 +2464,11 @@ final class InstantLinksRowView: SidebarRowView {
 final class NewTabRowView: SidebarRowView {
     private let plus = NSImageView()
     private let label = NSTextField.sidebarLabel(size: 14)
-    /// W5 收藏夹智能整理入口（单分区时分区头隐藏，这里是永远可见的位置——2026-12-01）。
-    private lazy var organize = SidebarGlyphButton(symbol: "sparkles", size: 22, height: 22, iconSize: 12,
-                                                   weight: .medium, help: "智能整理收藏夹", colors: colors) { [weak self] in
-        guard let self, let space = self.list?.store.focusedSpaceID(window: nil) else { return }
-        self.list?.actions.organizeFavorites(space)
-    }
+    /// W5 收藏夹智能整理入口指示（✨ 图标）；点击由行的右缘 36px 区域接管——行自己的
+    /// click 路径 100% 确定（SidebarGlyphButton 子视图会被行的整行点击处理吞掉，
+    /// 用户实测"按很多遍不管用、不知道什么时候弹出"，2026-12-01）。
+    private lazy var organizeIcon = NSImageView()
+    private var organizeTapped = false
     /// Zen's ⌘ + New Tab: the clipboard's text under "Paste and Search", in Arc's 11 pt second line.
     private let preview = NSTextField.sidebarLabel(size: 11)
     private var flagsMonitor: Any?
@@ -2490,7 +2489,9 @@ final class NewTabRowView: SidebarRowView {
         addSubview(plus)
         addSubview(label)
         addSubview(preview)
-        addSubview(organize)
+        organizeIcon.image = SidebarSymbols.image("sparkles", size: 12, weight: .medium)
+        organizeIcon.contentTintColor = .secondaryLabelColor
+        addSubview(organizeIcon)
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityLabel("New Tab")
@@ -2604,24 +2605,28 @@ final class NewTabRowView: SidebarRowView {
         let h = bounds.height
         plus.frame = NSRect(x: CraMetrics.rowLeading, y: 0, width: CraMetrics.favicon, height: h)
         // ✨ 整理入口固定在行右缘（不受 preview 两行布局影响）。
-        organize.colors = colors
-        organize.frame = NSRect(x: bounds.width - 26, y: (h - 22) / 2, width: 22, height: 22)
+        organizeIcon.contentTintColor = .secondaryLabelColor
+        organizeIcon.frame = NSRect(x: bounds.width - 26, y: (h - 16) / 2, width: 16, height: 16)
         let th = label.intrinsicContentSize.height
         let x = CraMetrics.rowLeading + CraMetrics.favicon + 9
         let w = max(0, bounds.width - 34 - x) + 2 * SidebarText.inset
         guard !preview.isHidden else {
             label.frame = NSRect(x: x - SidebarText.inset, y: (h - th) / 2, width: w, height: th)
-            organize.isHidden = false
             return
         }
         let ph = preview.intrinsicContentSize.height
         let top = (h - th - ph) / 2
         label.frame = NSRect(x: x - SidebarText.inset, y: top, width: w, height: th)
         preview.frame = NSRect(x: x - SidebarText.inset, y: top + th, width: w, height: ph)
-        organize.isHidden = true
     }
 
     override func click(_ event: NSEvent, at point: NSPoint) {
+        // 右缘 36px 是 ✨ 整理收藏夹的触发区（图标所在，整行高度可点）。
+        if point.x > bounds.width - 36 {
+            guard let space = list?.store.focusedSpaceID(window: nil) else { return }
+            list?.actions.organizeFavorites(space)
+            return
+        }
         // Read on the click: the user asked for the paste, so macOS lets it through or asks once.
         if paste != nil, event.modifierFlags.contains(.command), let text = ClipboardPaste.read() {
             show(nil)

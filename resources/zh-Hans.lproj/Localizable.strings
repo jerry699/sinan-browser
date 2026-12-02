@@ -1416,3 +1416,4 @@
 "%@ ×%d — remove extras, keep the first" = "%@ ×%d —— 清除多余，保留第一个";
 "Remove extras" = "清除多余";
 "Removed %d duplicate bookmarks — undo" = "已清除 %d 条重复收藏 —— 撤销";
+"New folder name" = "新文件夹名";

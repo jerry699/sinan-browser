@@ -22,6 +22,9 @@ struct W5OrganizeView: View {
     var onRemoveDuplicates: ((UUID) -> Void)? = nil
     /// 每行的结论：nil = ✕ 不整理；字符串 = 归入该夹（与建议相同 = ✓，不同 = 纠正）。
     @State var choices: [UUID: String?]
+    /// 行内自定义文件夹名编辑（"新建文件夹…"触发行）。
+    @State private var editingRow: UUID?
+    @State private var customName: String = ""
     let onApply: ([UUID: String?]) -> Void
     let onCancel: () -> Void
 
@@ -83,17 +86,40 @@ struct W5OrganizeView: View {
     }
 
     @ViewBuilder private func rowView(_ row: Row) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "bookmark").font(.system(size: 10)).foregroundStyle(.secondary)
-                .frame(width: 14)
-            Text(row.title).font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
-            Spacer(minLength: 8)
-            if row.suggestion != nil {
-                Text(L10n.tr("AI suggests")).font(.system(size: 10)).foregroundStyle(.tertiary)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 8) {
+                Image(systemName: "bookmark").font(.system(size: 10)).foregroundStyle(.secondary)
+                    .frame(width: 14)
+                Text(row.title).font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 8)
+                if row.suggestion != nil {
+                    Text(L10n.tr("AI suggests")).font(.system(size: 10)).foregroundStyle(.tertiary)
+                }
+                choiceMenu(row).frame(width: 150)
             }
-            choiceMenu(row).frame(width: 150)
+            .padding(.vertical, 2)
+            if editingRow == row.id {
+                HStack(spacing: 6) {
+                    TextField(L10n.tr("New folder name"), text: $customName)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 11))
+                        .frame(width: 180)
+                        .onSubmit { commitCustom(row) }
+                    Button(L10n.tr("OK")) { commitCustom(row) }
+                        .controlSize(.small)
+                    Button(L10n.tr("Cancel")) { editingRow = nil }
+                        .controlSize(.small)
+                }
+                .padding(.leading, 22)
+            }
         }
-        .padding(.vertical, 2)
+    }
+
+    private func commitCustom(_ row: Row) {
+        let name = customName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { editingRow = nil; return }
+        choices[row.id] = name
+        editingRow = nil
     }
 
     /// 每行的选择器：不整理 / 建议夹 / 任何已有夹。选择与建议一致 = ✓，不同 = 纠正。
@@ -108,6 +134,11 @@ struct W5OrganizeView: View {
                 if name != row.suggestion {
                     Button(name) { choices[row.id] = name }
                 }
+            }
+            Divider()
+            Button("新建文件夹…") {
+                editingRow = row.id
+                customName = ""
             }
         } label: {
             Text(chosen ?? L10n.tr("Don't organize"))
