@@ -714,6 +714,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         quitRequests.answered(quit: quits)
         guard quits else { return .terminateCancel }
+        // 体感第一响应（2026-12-03 用户仍报退出迟钝）：账面 0.6s 里最伤体感的是确认后
+        // 窗口还挂在屏幕上等 0.2s 历史 IPC + 拆卸——先整窗隐藏（Cmd+H 同款，瞬时），
+        // 清理在黑屏后台走完。
+        NSApp.hide(nil)
         // A Web Store install the quit cuts short isn't the store's answer (#491).
         ExtensionStore.shared.isQuitting = true
         // Little Windows are not in the sidebar; keep their pages in the Library.

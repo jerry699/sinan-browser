@@ -15,6 +15,7 @@ if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--mcp" {
 }
 
 MainActor.assumeIsolated {
+    CraLog.note("boot: main() entered")
     // Start-up phases count from here, before AppDelegate decodes the data folder's files.
     Perf.launch()
     // Order matters: the CefAppProtocol NSApplication must exist before Chromium
