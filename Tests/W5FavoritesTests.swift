@@ -131,6 +131,7 @@ import Foundation
         prefs.recordMove(url: "https://console.aliyun.com/x", title: "订单管理", group: "工单管理")
         expect(prefs.domainRules.first { $0.domain == "console.aliyun.com" }?.group == "阿里云",
                "自动整理不得改写用户确认的域规则")
+        expect(prefs.entries.filter { $0.pinned == true }.count == 1, "pinned 无上限语义：钉住条目恰一条且永在")
 
         print("W5 favorites lifecycle: \(checks) checks passed")
     }

@@ -55,7 +55,11 @@ struct MaxPane: View {
                                     .lineLimit(1).truncationMode(.middle)
                             }
                             if entry.rules.isEmpty {
-                                Text("标题记忆 \(entry.entryCount) 条，暂无域规则")
+                                let pin = entry.pinned > 0 ? "（你亲手教的 \(entry.pinned) 条永久保留）" : ""
+                                Text("标题记忆 \(entry.entryCount) 条\(pin)，暂无域规则")
+                                    .font(.system(size: 10)).foregroundStyle(.tertiary)
+                            } else if entry.pinned > 0 {
+                                Text("你亲手教的 \(entry.pinned) 条永久保留")
                                     .font(.system(size: 10)).foregroundStyle(.tertiary)
                             }
                         }
@@ -75,12 +79,13 @@ struct MaxPane: View {
         let spaceName: String
         let rules: [TidyPreferences.DomainRule]
         let entryCount: Int
+        let pinned: Int
     }
 
     private func memoryEntries() -> [MemoryEntryView] {
         store.memoryOverview().map { entry in
             MemoryEntryView(id: entry.space.id, spaceName: entry.space.title,
-                            rules: entry.domains, entryCount: entry.entries)
+                            rules: entry.domains, entryCount: entry.entries, pinned: entry.pinned)
         }
     }
 

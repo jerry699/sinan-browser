@@ -2991,7 +2991,7 @@ final class SidebarStore {
 
     /// P5 记忆的可视化: what the tidy learned, per live space (the user's data-governance
     /// principle — memory must be viewable and clearable, never silently accumulating).
-    func memoryOverview() -> [(space: Space, domains: [TidyPreferences.DomainRule], entries: Int)] {
+    func memoryOverview() -> [(space: Space, domains: [TidyPreferences.DomainRule], entries: Int, pinned: Int)] {
         orderedSpaces.compactMap { space in
             // The preferences load lazily on the first move/tidy — the settings pane must
             // see them even in a fresh session where nothing has happened yet.
@@ -3000,7 +3000,7 @@ final class SidebarStore {
             }
             guard let prefs = preferences[space.id],
                   prefs.entries.isEmpty == false || prefs.domainRules.isEmpty == false else { return nil }
-            return (space, prefs.domainRules, prefs.entries.count)
+            return (space, prefs.domainRules, prefs.entries.count, prefs.entries.filter { $0.pinned == true }.count)
         }
     }
 

@@ -23,6 +23,7 @@ public struct TidyPreferences: Codable, Equatable, Sendable {
     /// the model only sees the unknown rest. Optional: older files lack the key.
     public var domains: [DomainRule]?
 
+    /// 自动整理软证据的容量（2026-12-03 起不再约束用户手动教学——pinned 无上限）。
     public static let cap = 40
     public static let domainCap = 20
 
@@ -31,9 +32,9 @@ public struct TidyPreferences: Codable, Equatable, Sendable {
     public var domainRules: [DomainRule] { domains ?? [] }
 
     /// The L1 exact-title lesson (existing behavior). confirmed（用户亲手移动）的教学
-    /// 打 pin：40 条上限滚出时只滚自动整理的噪音——用户的教学是多年沉淀，不该被
-    /// 一天的 auto-tidy 循环挤出（2026-12-03 用户"订单管理→阿里云时灵时不灵"的
-    /// 真凶之一：entries=0，手动教学早被滚没了）。
+    /// 打 pin：**pinned 无上限、永不滚出**（2026-12-03 用户定纲：个性化选择是人人的
+    /// 常态，手动记忆=个人数据，不该有任何清除机制——数据治理只治模型的噪音）。
+    /// cap 只约束自动整理的软证据段（循环淘汰）。
     public mutating func record(_ assignments: [(title: String, group: String)], confirmed: Bool = false) {
         for a in assignments where !a.title.isEmpty && !a.group.isEmpty {
             entries.removeAll { $0.title == a.title }
@@ -41,9 +42,8 @@ public struct TidyPreferences: Codable, Equatable, Sendable {
         }
         if entries.count > Self.cap {
             let pinned = entries.filter { $0.pinned == true }
-            var rest = entries.filter { $0.pinned != true }
-            rest = Array(rest.prefix(max(0, Self.cap - pinned.count)))
-            entries = pinned + rest
+            let rest = entries.filter { $0.pinned != true }
+            entries = pinned + Array(rest.prefix(Self.cap))
         }
     }
 

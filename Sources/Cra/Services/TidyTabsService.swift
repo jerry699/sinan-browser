@@ -310,7 +310,11 @@ final class TidyTabsService {
             TidyTabs.Tab(id: item.id, title: item.displayTitle, host: item.tab.flatMap { URL(string: $0.url)?.host() } ?? "")
         }
         let existingGroups = store.tabGroups(in: sid).map { TidyTabs.ExistingGroup(id: $0.id, name: $0.title ?? "") }
-        let preferences = store.preferences[sid]?.entries.map { TidyTabs.TitleGroup(title: $0.title, group: $0.group) } ?? []
+        // 手动教学的 pin 条目优先注入 prompt（确定性 pre-assign 在模型之前已硬执行，
+        // 这里只是软提示，但用户的词要占最有力的位置）。
+        let preferences = (store.preferences[sid]?.entries ?? [])
+            .sorted { ($0.pinned == true) != ($1.pinned == true) && $0.pinned == true }
+            .map { TidyTabs.TitleGroup(title: $0.title, group: $0.group) }
         guard var request = TidyTabs.request(tabs: tabs, existingGroups: existingGroups,
                                              maximumBytes: TidyTabsModel.promptByteLimit) else { return nil }
         request.preferences = preferences
