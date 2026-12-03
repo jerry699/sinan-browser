@@ -38,12 +38,28 @@ final class EmbeddingService {
     }
 
     private init() {
-        if let data = try? Data(contentsOf: EmbeddingService.indexURL),
-           let stored = try? JSONDecoder().decode(SemanticIndex.self, from: data),
-           stored.modelID == Self.modelID {
-            index = stored
-            indexLoaded = true
+        // 7MB JSON 的主线程解码是启动窗口 1.2s 阻塞的实锤（perf 探针 2026-12-03
+        // 13:47:11.659，紧随其后就是 indexing 日志）——后台解码、回来原子接管；
+        // 接管前各入口按 indexLoaded 短路，tick 到这里就是一次布尔判断。
+        let url = Self.indexURL
+        let modelID = Self.modelID
+        Task.detached(priority: .userInitiated) { [weak self] in
+            var stored: SemanticIndex?
+            if let data = try? Data(contentsOf: url) { stored = try? JSONDecoder().decode(SemanticIndex.self, from: data) }
+            let valid = stored?.modelID == modelID ? stored : nil
+            await MainActor.run { self?.adopt(valid) }
         }
+    }
+
+    /// 后台加载完成：原子接管（含"无索引/版本不符"——置就绪让空索引走正常重建）。
+    private func adopt(_ stored: SemanticIndex?) {
+        if let stored {
+            index = stored
+            CraLog.note(String(format: "Embeddings: index loaded (%d pages)", stored.documents.count))
+        } else {
+            CraLog.note("Embeddings: index absent or model changed — will rebuild")
+        }
+        indexLoaded = true
     }
 
     private func persist() {
@@ -105,7 +121,7 @@ final class EmbeddingService {
     private var typingActive: Bool { Date().timeIntervalSince(Self.lastTypingAt) < 3 }
 
     func rebuildIfNeeded(history: [HistoryEntry]) {
-        guard !building, let modelURL = Self.modelURL, let helperURL = Self.helperURL else { return }
+        guard indexLoaded, !building, let modelURL = Self.modelURL, let helperURL = Self.helperURL else { return }
         // 索引无增删（sync 会改它）且历史条数没变 → 上次判定结果必然相同，直接返回。
         // 每键一次的 tick 到这里就是一次整数比较。
         guard history.count != lastHistoryCount || indexDirty else {
@@ -188,6 +204,8 @@ final class EmbeddingService {
 
     /// Drops documents whose URLs left the history (archive pruning, cleared browsing data).
     func sync(with history: [HistoryEntry]) {
+        // 后台加载落地前不动索引（否则空索引会误删全部文档，加载完又被覆盖——双重浪费）。
+        guard indexLoaded else { return }
         let live = Set(history.map(\.url))
         let stale = Set(index.documents.map(\.url)).subtracting(live)
         guard !stale.isEmpty else { return }

@@ -266,7 +266,8 @@ final class TidyTabsService {
             // by hand once is pre-assigned forever).
             let group = preAssignPrefs?.rule(forHost: host)
                 ?? preAssignPrefs?.entries.first(where: { $0.title == title })?.group
-            if let group, groupNames.contains(group) {
+            // 不再要求目标分组已存在（2026-12-03）：applyPreAssignment 会按记忆新建分组。
+            if let group {
                 if ProcessInfo.processInfo.environment["CRA_DEBUG_PREASSIGN"] == "1" {
                     CraLog.note("DEBUG preassign: url=\(item.tab?.url ?? "?") title=\(title) host=\(host) → \(group)")
                 }

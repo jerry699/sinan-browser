@@ -711,7 +711,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // Little Windows are not in the sidebar; keep their pages in the Library.
         for w in littleWindows { w.archivePage() }
         for w in mainWindows { w.saveFrameNow() }
+        let saveStart = Date()
         store.saveAll()
+        CraLog.note(String(format: "quit: stores saved in %d ms", Int(Date().timeIntervalSince(saveStart) * 1000)))
         // Each page's back and forward list, scroll positions included, as it is now (PageHistory,
         // #273). A page that doesn't answer in time keeps what was saved after its last load.
         let group = DispatchGroup()
@@ -725,7 +727,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             replied = true
             NSApp.reply(toApplicationShouldTerminate: true)
         }
-        group.notify(queue: .main, execute: reply)
+        let historyStart = Date()
+        group.notify(queue: .main) {
+            CraLog.note(String(format: "quit: page history saved in %d ms", Int(Date().timeIntervalSince(historyStart) * 1000)))
+            reply()
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: reply)
         return .terminateLater
     }

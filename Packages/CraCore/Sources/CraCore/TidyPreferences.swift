@@ -38,17 +38,21 @@ public struct TidyPreferences: Codable, Equatable, Sendable {
     /// The P5 learning step behind every move into a group: the L1 exact-title lesson
     /// (existing) plus the L2 domain induction — the second move of one host into the same
     /// group turns into a rule, and a later correction to another group rewrites it.
-    public mutating func recordMove(url: String, title: String, group: String) {
+    /// - Parameter confirmed: 手动移动（用户亲手教）记满阈值——一次即域级规则生效。
+    ///   2026-12-03 用户实例：手动教过"订单管理 → 阿里云"一次，域规则却要两次才生效，
+    ///   第二次之前模型自由发挥，用户看到的就是"记忆时灵时不灵"。
+    public mutating func recordMove(url: String, title: String, group: String, confirmed: Bool = false) {
         record([(title: title, group: group)])
         guard !group.isEmpty, let host = URL(string: url)?.host, !host.isEmpty else { return }
         var rules = domains ?? []
+        let weight = confirmed ? Self.domainThreshold : 1
         if let i = rules.firstIndex(where: { $0.domain == host && $0.group == group }) {
-            rules[i].count += 1
+            rules[i].count += weight
         } else if let i = rules.firstIndex(where: { $0.domain == host }) {
             rules[i].group = group  // the latest correction wins for this domain
-            rules[i].count = 1
+            rules[i].count = weight
         } else {
-            rules.append(DomainRule(domain: host, group: group, count: 1))
+            rules.append(DomainRule(domain: host, group: group, count: weight))
             if rules.count > Self.domainCap { rules.removeFirst(rules.count - Self.domainCap) }
         }
         domains = rules

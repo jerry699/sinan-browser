@@ -1313,7 +1313,8 @@ final class SidebarStore {
                 if preferences[spaceKey] == nil {
                     preferences[spaceKey] = TidyPreferences.load(directory: Self.preferencesDirectory, spaceID: spaceKey)
                 }
-                preferences[spaceKey]?.recordMove(url: tab.tab?.url ?? "", title: tab.title ?? "", group: groupTitle)
+                // 用户亲手移动 = 确定性教学：域规则一次即生效（2026-12-03 订单管理实例）。
+                preferences[spaceKey]?.recordMove(url: tab.tab?.url ?? "", title: tab.title ?? "", group: groupTitle, confirmed: true)
                 preferences[spaceKey]?.save(to: Self.preferencesDirectory, spaceID: spaceKey)
             }
         }
@@ -2922,12 +2923,30 @@ final class SidebarStore {
     /// (the rule already covers them; a re-record would only bump counts). TidyTabsService
     /// calls this from outside, so the suppressed-learning flag stays internal.
     func applyPreAssignment(_ moves: [(item: SidebarItem, group: String)], in sid: UUID) {
+        guard let space = spaces[sid] else { return }
+        let today = space.todayContainerID
         learningSuppressed = true
         defer { learningSuppressed = false }
+        // 记忆是硬执行不是建议（2026-12-03 用户实例"订单管理 → 阿里云时灵时不灵"）：
+        // 目标分组不在了就新建——绝不因分组缺席而把用户教过的书签静默交回模型发挥。
+        var created: [UUID] = []
         for (item, group) in moves {
-            if let g = tabGroups(in: sid).first(where: { $0.title == group }) {
-                moveItems([item.id], to: g.id, index: nil)
+            let target: UUID
+            if let existing = tabGroups(in: sid).first(where: { $0.title == group }) {
+                target = existing.id
+            } else if let already = created.first(where: { items[$0]?.title == group }) {
+                target = already
+            } else {
+                var ng = SidebarItem.tabGroup(group, parent: today)
+                ng.createdAt = clock.now
+                items[ng.id] = ng
+                var t = items[today]!
+                t.children.append(ng.id)
+                items[today] = t
+                created.append(ng.id)
+                target = ng.id
             }
+            moveItems([item.id], to: target, index: nil)
         }
     }
 
