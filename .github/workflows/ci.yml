@@ -1,12 +1,17 @@
 name: CI
 
 # A change to docs alone runs nothing (and so doesn't cancel the run in progress).
+# 容量对策（2026-12-03）：免费档 macOS runner 长期排队不足，"not acquired by Runner"
+# 是 11-20 以来天天失败邮件的唯一根因——不是代码。每次 push 只占 2 个 runner
+# （Tests + arm64 构建）；Intel 交叉构建改为 Actions 页手动触发（发版前跑一次，
+# release.sh 本身也双架构）。
 on:
   push:
     branches: [main]
     paths-ignore: ['**.md', 'docs/**', 'LICENSE']
   pull_request:
     paths-ignore: ['**.md', 'docs/**', 'LICENSE']
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -110,6 +115,9 @@ jobs:
   build-intel:
     name: Build Cra.app (Intel)
     # Every release ships an Intel copy too (scripts/release.sh), cross-compiled on this runner.
+    # 容量对策：只在手动触发时跑（Actions ▸ CI ▸ Run workflow，发版前一次）——每次
+    # push 都跑 triple 了 runner 需求，正是容量失败邮件的主力。
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7

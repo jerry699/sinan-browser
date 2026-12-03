@@ -1,0 +1,26 @@
+name: CI retry
+
+# 容量对策的最后一道网（2026-12-03）：免费 macOS runner 偶发 "not acquired by
+# Runner of type hosted"（队列容量不足，job 等 15 分钟抢不到被取消）——第一次
+# 失败自动重跑一次失败的 job。实测重跑即绿（11-28 记录）；只重试一次
+#（run_attempt == 1），真失败不会被这条掩盖，第二封邮件就是真信号。
+on:
+  workflow_run:
+    workflows: [CI, Nightly]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    steps:
+      - name: Re-run the failed jobs once
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 等 90 秒再重跑：刚失败的同一批 runner 未必释放，立刻重试容易撞同一波峰。
+          sleep 90
+          gh run rerun "${{ github.event.workflow_run.id }}" --repo "${{ github.repository }}" --failed

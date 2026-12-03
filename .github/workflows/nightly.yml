@@ -6,8 +6,10 @@ name: Nightly
 # mutation testing. Also by hand: Actions ▸ Nightly ▸ Run workflow.
 on:
   schedule:
-    - cron: "17 2 * * *"
-    - cron: "41 3 * * 1"
+    # 容量对策：美国深夜（10:30 UTC）runner 最空——原 02:17 UTC 撞美西晚间高峰，
+    # "not acquired by Runner" 失败连周（2026-12-03 起）。
+    - cron: "30 10 * * *"
+    - cron: "50 10 * * 1"
   workflow_dispatch:
     inputs:
       scenarios:
@@ -141,7 +143,7 @@ jobs:
 
   mutation:
     name: Mutation testing
-    if: (github.event_name == 'workflow_dispatch' && github.event.inputs.scenarios == '') || github.event.schedule == '41 3 * * 1'
+    if: (github.event_name == 'workflow_dispatch' && github.event.inputs.scenarios == '') || github.event.schedule == '50 10 * * 1'
     runs-on: macos-15
     timeout-minutes: 90
     steps:
