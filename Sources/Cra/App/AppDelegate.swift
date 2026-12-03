@@ -3,6 +3,13 @@ import Carbon.HIToolbox
 import CraCEF
 import SwiftUI
 
+
+/// 进程真退出的最后时刻（atexit）：与 "Cra quits" 的差值 = 引擎拆卸的黑暗窗口
+/// （2026-12-03 用户报退出迟钝，前一次日志竟记为 ended without quitting——被强杀）。
+private func sinanAtExitLog() {
+    CraLog.note("quit: process exiting")
+}
+
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// The store, clock and flags; built the same way by the test hosts.
@@ -44,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     // MARK: Lifecycle
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        atexit(sinanAtExitLog)
         bootstrapIfNeeded()
         // The auto-tidy poller: watches Today's loose-tab counts for TidyTabsService.
         // The fork's China-features tick rides the app's scheduler (lint: timers live there).
@@ -732,7 +740,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             CraLog.note(String(format: "quit: page history saved in %d ms", Int(Date().timeIntervalSince(historyStart) * 1000)))
             reply()
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: reply)
+        // 0.5s→0.2s（2026-12-03 实测：busy 渲染器 0.5s 内从不回复，白等；页面历史本就有
+        // 周期性快照兜底，超时只丢最后几秒的前进/后退）。引擎拆卸的黑暗窗口由 atexit 探针量。
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: reply)
         return .terminateLater
     }
 
