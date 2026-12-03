@@ -659,6 +659,9 @@ final class FavoritesGridView: NSView {
     }, colors: SidebarColors())
     /// 整理入口行是否显示（sync 里随内容判定；layout 里占 22 pt 行高）。
     private var showsOrganizeRow = false
+    /// 顶层散书签数（sync 里数）：0 且有文件夹时按钮变「解散」——用户上轮实锤：
+    /// 无散书签时按钮还叫「整理」，用户不知道解散入口就在这里。
+    private var looseTopTabs = 0
     /// W5 文件夹展开·方案 2：网格内联展开（2026-12-03，三版浮层方案全被用户否掉后的
     /// 定案）。展开状态的文件夹 id（nil = 全收起）：子书签作为普通瓦片插进网格，再点
     /// 同一瓦片收起。零浮层、零背板、零事件监听——浮层方案的失败模式（卡片卡屏、
@@ -721,6 +724,19 @@ private final class OrganizeEntryButton: NSView {
         layer?.backgroundColor = hovering ? colors.hoverFill.cgColor : NSColor.clear.cgColor
         glyph.contentTintColor = colors.textSecondary
         label.textColor = colors.textSecondary
+    }
+
+    /// 无散书签、全是文件夹时按钮变「解散」（面板同刻切到管理列表——文案与目的地一致）。
+    func setDissolveMode(_ on: Bool) {
+        let text = on ? "解散" : "整理"
+        guard label.stringValue != text else { return }
+        label.stringValue = text
+        setAccessibilityLabel(on ? "解散文件夹，书签回到顶层" : "智能整理收藏夹")
+        let wide = on ? 58.0 : 54.0
+        if frame.width != wide {
+            setFrameSize(NSSize(width: wide, height: frame.height))
+            needsLayout = true
+        }
     }
 }
     private var extensionOrder: [String] = []
@@ -903,6 +919,13 @@ private final class OrganizeEntryButton: NSView {
         let hasFolders = favoritesID.map { store.children(of: $0).contains { $0.isFolder && !$0.isLiveFolder } } ?? false
         let organizeRowWas = showsOrganizeRow
         showsOrganizeRow = !showsCard && !store.isBlank(space: spaceID) && (!ids.isEmpty || hasFolders)
+        // 顶层散书签数（不含文件夹、不含展开出来的子瓦片）——驱动按钮「整理/解散」文案。
+        let expandedKids = models.filter { $0.1.isFolderChild }.count
+        let loose = ids.count - folderIDs.count - expandedKids
+        if loose != looseTopTabs || organizeRowWas != showsOrganizeRow {
+            looseTopTabs = loose
+            organizeEntry.setDissolveMode(showsOrganizeRow && loose == 0 && hasFolders)
+        }
         // Arc drops the card and moves the list up in one frame, like a first tile coming in.
         let countChanged = ids.count != order.count || showsCard == card.isHidden || pins.count != extensionOrder.count
             || organizeRowWas != showsOrganizeRow
@@ -1619,7 +1642,7 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         layer?.addSublayer(unreadDot)
         folderName.alignmentMode = .center
         folderName.truncationMode = .middle
-        folderName.fontSize = 9
+        folderName.fontSize = 10
         folderName.contentsScale = 2
         folderName.isHidden = true
         folderName.zPosition = 4
@@ -1708,8 +1731,8 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         if countdownText != nil { unreadDot.isHidden = true }
         if m.isFolderTile, !m.title.isEmpty {
             folderName.string = NSAttributedString(string: m.title, attributes: [
-                .font: NSFont.systemFont(ofSize: 9, weight: .medium),
-                .foregroundColor: (m.selected ? ink : colors.textSecondary)
+                .font: NSFont.systemFont(ofSize: 10, weight: .medium),
+                .foregroundColor: (m.selected ? ink : (dark ? NSColor.white.withAlphaComponent(0.72) : NSColor.black.withAlphaComponent(0.62)))
             ])
             folderName.isHidden = false
         } else {

@@ -65,14 +65,13 @@ import Foundation
         try? service.apply(store: store, spaceID: sid, decisions: decisions)
 
         let after = store.children(of: fav)
-        expect(after.filter(\.isTab).count == 3, "被否决的 Page 1 与两条 dup 留在收藏夹根")
-        expect(after.filter(\.isFolder).count == 2, "已有影评夹 + 新建的工具/剪辑 夹")
+        // 单书签文件夹拦截（2026-12-03）：落单的书签不建夹、留顶层。Page 2 被纠正到
+        // "工具/剪辑/" 但只有它一本 → 不建夹；Page 1 + sonic 两个进影评夹（≥2 ✓）。
+        expect(after.filter(\.isTab).count == 4, "Page 1、Page 2 与两条 dup 留在收藏夹根（Page 2 落单不建夹）")
+        expect(after.filter(\.isFolder).count == 1, "只保留已有影评夹，不建单书签新夹")
         let movieKids = store.children(of: folder.id).compactMap { $0.tab?.url }
         expect(movieKids.contains("https://example.org/0") && movieKids.contains("https://movie.example/sonic"),
                "两个 ✓ 的书签进了影评夹")
-        let newFolder = after.first { $0.isFolder && $0.id != folder.id }
-        expect(newFolder?.title == "工具/剪辑/" && store.children(of: newFolder!.id).count == 1,
-               "纠正后的名字建新夹，Page 2 在里面")
 
         // 记忆：✓ 与纠正都记（用户认可的映射），✕ 不记（错的映射不能留）。
         let memory = BookmarkMemory.load(directory: W5FavoritesService.preferencesDirectory)
@@ -88,7 +87,7 @@ import Foundation
         // ⌘Z：书签回收藏夹根、新建夹收走、这轮写的记忆收回。
         service.undo(store: store)
         expect(store.children(of: fav).filter(\.isTab).count == 6, "撤销后所有书签回到收藏夹根（4 原始 + 2 dup）")
-        expect(store.children(of: fav).filter(\.isFolder).count == 1, "新建的工具/剪辑 夹随撤销收走")
+        expect(store.children(of: fav).filter(\.isFolder).count == 1, "撤销后仍只有影评夹（本轮未建新夹）")
         let afterUndo = BookmarkMemory.load(directory: W5FavoritesService.preferencesDirectory)
         expect(!afterUndo.entries.contains { $0.title == "刺猬索尼克3 观后感" || $0.title == "Page 2" },
                "这轮写进记忆的条目随撤销收回")

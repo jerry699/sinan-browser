@@ -165,8 +165,13 @@ final class W5FavoritesService {
             guard let f = folder, !f.isEmpty, titles[id] != nil else { return nil }
             return BookmarkOrganize.Assignment(id: id, folder: f)
         }
-        let plan = BookmarkOrganize.plan(assignments: assignments, existingFolders: preview.folders)
-        guard !plan.isEmpty else { return }
+        let fullPlan = BookmarkOrganize.plan(assignments: assignments, existingFolders: preview.folders)
+        guard !fullPlan.isEmpty else { return }
+        // 单书签文件夹拦截（2026-12-03 用户数据实锤：上一轮 apply 建了 13 个"一夹一书签"
+        // 的空壳夹，顶层直接访问全没了）。新建夹只收 ≥2 个书签；落单的不建夹、留在顶层。
+        // 记忆照记——名字映射对将来的多书签归档依然有效。
+        let newFolders = fullPlan.newFolders.filter { $0.ids.count >= 2 }
+        guard !newFolders.isEmpty || !fullPlan.joins.isEmpty else { return }
         working = true
         defer { working = false }
 
@@ -177,14 +182,14 @@ final class W5FavoritesService {
 
         // 建新文件夹（用户的措辞原样建；空名 plan 已丢弃）。
         var created: [UUID] = []
-        for nf in plan.newFolders {
+        for nf in newFolders {
             let f = store.createFolder(named: nf.name, in: fav)
             created.append(f.id)
             store.moveItems(nf.ids, to: f.id, index: nil)
             for id in nf.ids { originals[id] = fav }
         }
         // 归入已有文件夹。
-        for (fid, ids) in plan.joins {
+        for (fid, ids) in fullPlan.joins {
             store.moveItems(ids, to: fid, index: nil)
             for id in ids { originals[id] = fav }
         }
@@ -212,7 +217,7 @@ final class W5FavoritesService {
         }
         memory.save(to: Self.preferencesDirectory)
         if ProcessInfo.processInfo.environment["CRA_DEBUG_W5"] == "1" {
-            CraLog.note("DEBUG apply: decisions=\(decisions.count) planJoins=\(plan.joins.count) newFolders=\(plan.newFolders.count) signals=\(signals.count) titles=\(titles.count)")
+            CraLog.note("DEBUG apply: decisions=\(decisions.count) planJoins=\(fullPlan.joins.count) newFolders=\(newFolders.count) signals=\(signals.count) titles=\(titles.count)")
         }
         append(signals: signals)
         undo = Undo(spaceID: spaceID, originals: originals, newFolders: created, learnedTitles: learned)
