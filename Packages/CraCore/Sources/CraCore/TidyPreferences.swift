@@ -7,9 +7,13 @@ public struct TidyPreferences: Codable, Equatable, Sendable {
     public struct Entry: Codable, Equatable, Sendable {
         public var title: String
         public var group: String
-        public init(title: String, group: String) {
+        /// 用户亲手移动的教学（2026-12-03）：永不因 40 条上限被自动整理的噪音滚出。
+        /// 可选——旧文件无此键，解码为 nil。
+        public var pinned: Bool?
+        public init(title: String, group: String, pinned: Bool? = nil) {
             self.title = title
             self.group = group
+            self.pinned = pinned
         }
     }
 
@@ -26,13 +30,21 @@ public struct TidyPreferences: Codable, Equatable, Sendable {
 
     public var domainRules: [DomainRule] { domains ?? [] }
 
-    /// The L1 exact-title lesson (existing behavior).
-    public mutating func record(_ assignments: [(title: String, group: String)]) {
+    /// The L1 exact-title lesson (existing behavior). confirmed（用户亲手移动）的教学
+    /// 打 pin：40 条上限滚出时只滚自动整理的噪音——用户的教学是多年沉淀，不该被
+    /// 一天的 auto-tidy 循环挤出（2026-12-03 用户"订单管理→阿里云时灵时不灵"的
+    /// 真凶之一：entries=0，手动教学早被滚没了）。
+    public mutating func record(_ assignments: [(title: String, group: String)], confirmed: Bool = false) {
         for a in assignments where !a.title.isEmpty && !a.group.isEmpty {
             entries.removeAll { $0.title == a.title }
-            entries.insert(Entry(title: String(a.title.prefix(80)), group: String(a.group.prefix(32))), at: 0)
+            entries.insert(Entry(title: String(a.title.prefix(80)), group: String(a.group.prefix(32)), pinned: confirmed ? true : nil), at: 0)
         }
-        if entries.count > Self.cap { entries = Array(entries.prefix(Self.cap)) }
+        if entries.count > Self.cap {
+            let pinned = entries.filter { $0.pinned == true }
+            var rest = entries.filter { $0.pinned != true }
+            rest = Array(rest.prefix(max(0, Self.cap - pinned.count)))
+            entries = pinned + rest
+        }
     }
 
     /// The P5 learning step behind every move into a group: the L1 exact-title lesson
@@ -42,13 +54,16 @@ public struct TidyPreferences: Codable, Equatable, Sendable {
     ///   2026-12-03 用户实例：手动教过"订单管理 → 阿里云"一次，域规则却要两次才生效，
     ///   第二次之前模型自由发挥，用户看到的就是"记忆时灵时不灵"。
     public mutating func recordMove(url: String, title: String, group: String, confirmed: Bool = false) {
-        record([(title: title, group: group)])
+        record([(title: title, group: group)], confirmed: confirmed)
         guard !group.isEmpty, let host = URL(string: url)?.host, !host.isEmpty else { return }
         var rules = domains ?? []
         let weight = confirmed ? Self.domainThreshold : 1
         if let i = rules.firstIndex(where: { $0.domain == host && $0.group == group }) {
             rules[i].count += weight
         } else if let i = rules.firstIndex(where: { $0.domain == host }) {
+            // 用户确认过的域规则（count≥阈值），自动整理不得改写——模型的分组只配
+            // 记 count 1 的软证据，不能推翻用户亲手教的归属（2026-12-03 第二真凶）。
+            if rules[i].count >= Self.domainThreshold && !confirmed { return }
             rules[i].group = group  // the latest correction wins for this domain
             rules[i].count = weight
         } else {

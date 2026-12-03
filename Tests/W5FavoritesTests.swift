@@ -120,6 +120,18 @@ import Foundation
                "夹名无信号时子书签域名兜底（开发类）")
         expect(FolderGlyph.symbol(forTitle: "乱起的名字") == "folder", "无任何信号回退通用 folder 字形")
 
+        // 记忆硬执行的另一半（2026-12-03 用户数据实锤：手动教学被 auto-tidy 噪音滚出）。
+        var prefs = TidyPreferences()
+        prefs.recordMove(url: "https://console.aliyun.com/order", title: "订单管理", group: "阿里云", confirmed: true)
+        expect(prefs.entries.first { $0.title == "订单管理" }?.pinned == true, "手动教学打 pin")
+        for n in 0..<45 { prefs.record([(title: "噪音\(n)", group: "杂\(n)")]) }
+        expect(prefs.entries.contains { $0.title == "订单管理" }, "40 条上限滚出时手动教学保留")
+        let before = prefs.domainRules.first { $0.domain == "console.aliyun.com" }
+        expect(before?.group == "阿里云" && (before?.count ?? 0) >= 2, "手动教学一次即确认域规则")
+        prefs.recordMove(url: "https://console.aliyun.com/x", title: "订单管理", group: "工单管理")
+        expect(prefs.domainRules.first { $0.domain == "console.aliyun.com" }?.group == "阿里云",
+               "自动整理不得改写用户确认的域规则")
+
         print("W5 favorites lifecycle: \(checks) checks passed")
     }
 }
