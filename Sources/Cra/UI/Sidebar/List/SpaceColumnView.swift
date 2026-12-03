@@ -1,4 +1,5 @@
 import AppKit
+import CraCore
 import SwiftUI
 
 /// One space's page in the pager: Arc's favorites grid and space header, fixed, over the
@@ -822,16 +823,13 @@ private final class OrganizeEntryButton: NSView {
                     folderIDs.insert(item.id)
                     let expanded = expandedFolderID == item.id
                     let kids = store.children(of: item.id).filter(\.isTab)
-                    let cells = kids.prefix(4).map { k -> FavoriteTileModel.Cell in
-                        let key = FaviconKey.key(for: k.tab?.url ?? "")
-                        let icon = favicons.image(forKey: key)
-                        return FavoriteTileModel.Cell(id: k.id, title: k.displayTitle, icon: icon,
-                                                      glyphDark: icon == nil ? nil : favicons.glyphIsDark(forKey: key),
-                                                      selectionColors: nil)
-                    }
-                    models.append((item.id, FavoriteTileModel(title: item.displayTitle, cells: cells, vertical: false,
+                    // 文件夹瓦片 = 类别字形 + 名称（2026-12-03 用户建议：用代表类型的小图标
+                    // 统一显示文件夹的类型）。内容点开即见（内联展开）。
+                    let kidURLs = kids.compactMap { $0.tab?.url }
+                    models.append((item.id, FavoriteTileModel(title: item.displayTitle, cells: [], vertical: false,
                                                               tileColor: nil, selected: expanded, openCell: nil,
-                                                              isFolderTile: true, unread: false, focus: false,
+                                                              isFolderTile: true, glyphSymbol: FolderGlyph.symbol(forTitle: item.displayTitle, childURLs: kidURLs),
+                                                              unread: false, focus: false,
                                                               logoOutline: false)))
                     // 内联展开：子书签作为普通瓦片紧随文件夹瓦片（与普通收藏同一构造，
                     // 点击/选中/描边全走既有路径）；isFolderChild 只关掉拖拽。
@@ -1415,6 +1413,8 @@ struct FavoriteTileModel: Equatable {
     /// 内联展开的子书签瓦片：点击打开与普通收藏一致，但不参与拖拽重排（防误拖出
     /// 文件夹；重排只在收起时进行，索引语义保持简单）。
     var isFolderChild = false
+    /// 文件夹瓦片的类别字形（FolderGlyph 按夹名/子书签域名判定；nil 回退通用 folder）。
+    var glyphSymbol: String?
     var unread: Bool
     var focus: Bool
     /// Settings ▸ Tabs "Outline the open favorite in its logo’s colors" (off: Arc's neutral rim).
@@ -1517,7 +1517,7 @@ final class FavoritePeekBadge: NSView {
 enum FavoriteTileMetrics {
     static let corner: CGFloat = 13
     /// 文件夹瓦片的名称条高度（2026-12-03 设计定稿：iOS 主屏文件夹模式——上部
-    /// 2×2 迷你簇、底部名称。夹名不可见的整理等于无用功，用户原话）。
+    /// 类别字形、底部名称。夹名不可见的整理等于无用功，用户原话）。
     static let folderNameStrip: CGFloat = 14
     /// A site's icon on a tile (Arc 1.172.1 at 1x, 9 Nov 2026, GitHub #293): 16 pt, centred with the
     /// half point dropped, so 15 pt under the top of a 47 pt tile. Cra drew 20 pt, which looked heavy.
@@ -1566,6 +1566,9 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
     private let unreadDot = CALayer()
     /// 文件夹瓦片底部的名称条（只有 isFolderTile 显示；普通瓦片保持 Arc 的无字风格）。
     private let folderName = CATextLayer()
+    /// 文件夹瓦片的类别字形（isFolderTile 专用）。
+    private let folderGlyph = NSImageView()
+    private var folderGlyphSymbol: String?
     /// Live Calendar's Show Time to Next Meeting ("12m", "Now") at the tile's top right.
     private let countdown = CATextLayer()
     nonisolated(unsafe) private var calendarObserver: NSObjectProtocol?
@@ -1627,6 +1630,9 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         folderName.isHidden = true
         folderName.zPosition = 4
         layer?.addSublayer(folderName)
+        folderGlyph.imageScaling = .scaleNone
+        folderGlyph.isHidden = true
+        addSubview(folderGlyph)
         countdown.fontSize = 9
         countdown.font = NSFont.systemFont(ofSize: 9, weight: .semibold)
         countdown.alignmentMode = .right
@@ -1660,7 +1666,7 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         }
         while favicons.count > m.cells.count { favicons.removeLast().removeFromSuperview() }
         // Arc 1.171: the open split's tile is one selected tile; the cut shows while it is closed.
-        // 文件夹瓦片不切：它的多格是 2×2 迷你簇不是分屏，切缝只会割裂底部名称条。
+        // 文件夹瓦片不切：它没有分屏格，切缝只会割裂底部名称条。
         layer?.mask = m.cells.count > 1 && !m.selected && !m.isFolderTile ? tileMask : nil
         if let url = liveCalendarURL, let store = grid?.store {
             LiveCalendarClient.shared.watch(favorite: url, profilePath: store.profilePath(item: itemID))
@@ -1709,6 +1715,17 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         countdown.string = countdownText.map { NSAttributedString(string: $0, attributes: [.font: NSFont.systemFont(ofSize: 9, weight: .semibold), .foregroundColor: ink]) }
         countdown.isHidden = countdownText == nil
         if countdownText != nil { unreadDot.isHidden = true }
+        if m.isFolderTile {
+            let symbol = m.glyphSymbol ?? "folder"
+            if folderGlyphSymbol != symbol {
+                folderGlyph.image = SidebarSymbols.image(symbol, size: 17, weight: .medium)
+                folderGlyphSymbol = symbol
+            }
+            folderGlyph.contentTintColor = (m.selected ? ink : colors.textSecondary)
+            folderGlyph.isHidden = false
+        } else {
+            folderGlyph.isHidden = true
+        }
         if m.isFolderTile, !m.title.isEmpty {
             folderName.string = NSAttributedString(string: m.title, attributes: [
                 .font: NSFont.systemFont(ofSize: 10, weight: .medium),
@@ -1747,18 +1764,15 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
                              cornerHeight: FavoriteTileMetrics.corner - inset, transform: nil)
         let cells = cellFrames
         if model?.isFolderTile == true {
-            // iOS 主屏文件夹：上部 2×2 迷你簇（13 pt 图标），底部名称条。
+            // 文件夹形制：字形居中于上部区域，名称条在底部（Safari/Finder 的文件夹视觉）。
             let strip = FavoriteTileMetrics.folderNameStrip
             let region = bounds.height - strip
-            let mini: CGFloat = 13
-            let cw = bounds.width / 2, ch = region / 2
-            for (i, f) in favicons.enumerated() where i < 4 {
-                let cx = CGFloat(i % 2) * cw + cw / 2
-                let cy = CGFloat(i / 2) * ch + ch / 2
-                f.frame = NSRect(x: (cx - mini / 2).rounded(.down), y: (cy - mini / 2).rounded(.down), width: mini, height: mini)
-            }
+            let side: CGFloat = 18
+            folderGlyph.frame = NSRect(x: (bounds.midX - side / 2).rounded(.down),
+                                       y: ((region - side) / 2).rounded(.down), width: side, height: side)
             folderName.frame = CGRect(x: 3, y: region + 1, width: bounds.width - 6, height: strip - 2)
         } else {
+            folderGlyph.isHidden = true
             folderName.isHidden = true
             let side = FavoriteTileMetrics.favicon
             for (f, r) in zip(favicons, cells) {

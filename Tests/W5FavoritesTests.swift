@@ -111,6 +111,15 @@ import Foundation
                "撤销重建文件夹（新 id），子书签回夹内")
         expect(!service.hasDissolveUndo, "解散撤销只能一次")
 
+        // 类别字形（2026-12-03 用户建议）：夹名关键词 → 子书签域名兜底 → folder 回退。
+        expect(FolderGlyph.symbol(forTitle: "AI 服务") == "cpu", "AI 类命中芯片字形")
+        expect(FolderGlyph.symbol(forTitle: "谷歌邮件服务") == "envelope", "邮件类命中信封")
+        expect(FolderGlyph.symbol(forTitle: "Twitter") == "bubble.left.and.bubble.right", "社交命中对话泡")
+        expect(FolderGlyph.symbol(forTitle: "mail list") != "cpu", "词界匹配：mail 里的 ai 不命中 AI 类")
+        expect(FolderGlyph.symbol(forTitle: "团长资源", childURLs: ["https://github.com/a/b"]) == "chevron.left.forwardslash.chevron.right",
+               "夹名无信号时子书签域名兜底（开发类）")
+        expect(FolderGlyph.symbol(forTitle: "乱起的名字") == "folder", "无任何信号回退通用 folder 字形")
+
         print("W5 favorites lifecycle: \(checks) checks passed")
     }
 }
