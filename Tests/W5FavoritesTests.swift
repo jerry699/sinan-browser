@@ -94,6 +94,24 @@ import Foundation
                "这轮写进记忆的条目随撤销收回")
         expect(!service.canUndo, "撤销只能一次")
 
+        // 管理模式（2026-12-03）：解散文件夹——子书签回收藏夹根（直接访问恢复）、
+        // 夹删除、可撤销（逆序重建）。全收进夹后整理入口的闭环补全。
+        let f2 = store.createFolder(named: "工具/", in: fav)
+        let b1 = store.createTab(url: "https://tool.example/a", title: "Tool A", in: sid, select: false, parent: f2.id)
+        let b2 = store.createTab(url: "https://tool.example/b", title: "Tool B", in: sid, select: false, parent: f2.id)
+        let beforeDissolve = store.children(of: fav).count
+        service.dissolveFolders(store: store, spaceID: sid, folderIDs: [f2.id])
+        expect(store.items[f2.id] == nil, "解散后文件夹删除")
+        expect(store.children(of: fav).contains { $0.id == b1.id } && store.children(of: fav).contains { $0.id == b2.id },
+               "子书签回到收藏夹顶层")
+        expect(store.children(of: fav).count == beforeDissolve + 1, "根上净 +1（两子书签进根，夹壳删除）")
+        expect(service.hasDissolveUndo, "解散可撤销")
+        service.undoDissolve(store: store, spaceID: sid)
+        let restored = store.children(of: fav).first { $0.isFolder && $0.title == "工具/" }
+        expect(restored != nil && store.children(of: restored!.id).filter(\.isTab).count == 2,
+               "撤销重建文件夹（新 id），子书签回夹内")
+        expect(!service.hasDissolveUndo, "解散撤销只能一次")
+
         print("W5 favorites lifecycle: \(checks) checks passed")
     }
 }

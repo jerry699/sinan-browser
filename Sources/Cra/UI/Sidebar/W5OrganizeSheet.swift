@@ -15,6 +15,13 @@ struct W5OrganizeView: View {
         let title: String
         let count: Int
     }
+    /// 管理模式的一行（2026-12-03）：没有散书签时列出已有文件夹供解散——解散 = 子书签
+    /// 回顶层直接访问。之前无散书签只弹一句 toast，用户感知就是"整理功能没了"。
+    struct ManagedFolder: Identifiable {
+        let id: UUID
+        let name: String
+        let count: Int
+    }
 
     let rows: [Row]
     let folderNames: [String]
@@ -27,6 +34,9 @@ struct W5OrganizeView: View {
     /// 行内自定义文件夹名编辑（"新建文件夹…"触发行）。
     @State private var editingRow: UUID?
     @State private var customName: String = ""
+    var manageFolders: [ManagedFolder] = []
+    var onDissolve: ((UUID) -> Void)? = nil
+    var onDissolveAll: (() -> Void)? = nil
     let onApply: ([UUID: String?]) -> Void
     let onCancel: () -> Void
 
@@ -41,6 +51,8 @@ struct W5OrganizeView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Spacer()
+            } else if rows.isEmpty && !manageFolders.isEmpty {
+                manageBody
             } else {
             Text(L10n.tr("AI only suggests — confirm row by row, then apply once. ⌘Z undoes."))
                 .font(.system(size: 11)).foregroundStyle(.secondary)
@@ -52,25 +64,7 @@ struct W5OrganizeView: View {
                 }
             }
             .frame(maxHeight: .infinity)
-            if !duplicates.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(L10n.tr("Duplicate favorites")).font(.system(size: 12, weight: .semibold))
-                    ForEach(duplicates) { group in
-                        HStack {
-                            Image(systemName: "square.on.square").font(.system(size: 10)).foregroundStyle(.secondary)
-                            Text(String(format: L10n.tr("%@ ×%d — remove extras, keep the first"), group.title, group.count))
-                                .font(.system(size: 11)).lineLimit(1).truncationMode(.middle)
-                            Spacer()
-                            if let onRemove = onRemoveDuplicates {
-                                Button(L10n.tr("Remove extras")) { onRemove(group.id) }
-                                    .controlSize(.small)
-                            }
-                        }
-                    }
-                }
-                .padding(8)
-                .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.08)))
-            }
+            duplicatesSection
             HStack {
                 Text(L10n.tr("Folders the model invents end in / and are created on apply."))
                     .font(.system(size: 10)).foregroundStyle(.tertiary)
@@ -85,6 +79,65 @@ struct W5OrganizeView: View {
         }
         .padding(16)
         .frame(width: 430, height: 480)
+    }
+
+    /// 管理模式：每个文件夹一行「解散」；「解散全部」一键退回扁平。
+    @ViewBuilder private var manageBody: some View {
+        Text("全部书签都已在文件夹里。解散文件夹，里面的书签会回到顶层、恢复直接点击访问。")
+            .font(.system(size: 11)).foregroundStyle(.secondary)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(manageFolders) { f in
+                    HStack(spacing: 8) {
+                        Image(systemName: "folder").font(.system(size: 10)).foregroundStyle(.secondary)
+                            .frame(width: 14)
+                        Text(f.name).font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
+                        Text("\(f.count) 个").font(.system(size: 10)).foregroundStyle(.tertiary)
+                        Spacer(minLength: 8)
+                        Button("解散") { onDissolve?(f.id) }
+                            .controlSize(.small)
+                    }
+                    .padding(.vertical, 2)
+                }
+                if manageFolders.isEmpty {
+                    Text("没有文件夹了——书签都在顶层。").font(.system(size: 12)).foregroundStyle(.secondary)
+                        .padding(.top, 8)
+                }
+            }
+        }
+        .frame(maxHeight: .infinity)
+        duplicatesSection
+        HStack {
+            if !manageFolders.isEmpty {
+                Button("解散全部") { onDissolveAll?() }
+                    .controlSize(.small)
+            }
+            Spacer()
+            Button("完成") { onCancel() }
+                .keyboardShortcut(.defaultAction)
+        }
+    }
+
+    @ViewBuilder private var duplicatesSection: some View {
+        if !duplicates.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L10n.tr("Duplicate favorites")).font(.system(size: 12, weight: .semibold))
+                ForEach(duplicates) { group in
+                    HStack {
+                        Image(systemName: "square.on.square").font(.system(size: 10)).foregroundStyle(.secondary)
+                        Text(String(format: L10n.tr("%@ ×%d — remove extras, keep the first"), group.title, group.count))
+                            .font(.system(size: 11)).lineLimit(1).truncationMode(.middle)
+                        Spacer()
+                        if let onRemove = onRemoveDuplicates {
+                            Button(L10n.tr("Remove extras")) { onRemove(group.id) }
+                                .controlSize(.small)
+                        }
+                    }
+                }
+            }
+            .padding(8)
+            .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.08)))
+        }
     }
 
     /// 每行的最终决策：nil 选择 = ✕；与建议一致 = ✓；不同 = 纠正（用户的词进记忆）。
@@ -179,8 +232,9 @@ enum W5OrganizeSheet {
         let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 440, height: 500),
                             styleMask: [.titled], backing: .buffered, defer: false)
         panel.title = L10n.tr("Organize Favorites")
+        // 默认不归档：预览卡每行从「不整理」出发（2026-12-03 用户定稿）。
         var choices: [UUID: String?] = [:]
-        for r in rows { choices[r.id] = r.suggestion }
+        for r in rows { choices[r.id] = nil }
         let view = W5OrganizeView(rows: rows, folderNames: folderNames,
                                   onRemoveDuplicates: onRemoveExtras, choices: choices,
                                   onApply: { window.endSheet(panel); onApply($0) },

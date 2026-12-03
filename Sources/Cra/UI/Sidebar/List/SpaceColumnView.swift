@@ -650,79 +650,79 @@ final class FavoritesGridView: NSView {
     private let strip = FavoritesDropStrip()
     private let card = FavoritesEmptyCard()
     private var extensionButtons: [String: ToolbarGlyphButton] = [:]
-    /// 文件夹展开浮层（方案 1，docs/W5-FOLDER-EXPAND.md）。
-    private var expandPanel: NSPanel?
-    private var expandMonitor: Any?
-    /// 当前展开浮层的文件夹 id（nil = 无）。重复点击同一瓦片不翻转。
+    /// ✨ 智能整理的常驻入口（2026-12-03）：此前藏在空间标题的悬停里——标题行常不在
+    /// 视野内、24 pt 也难点中（用户两轮反馈"找不到入口/按钮难按"）。图标+文字的
+    /// ghost 药丸，常驻网格上方右缘，一眼可见。
+    private lazy var organizeEntry = OrganizeEntryButton(action: { [weak self] in
+        guard let self else { return }
+        self.actions.organizeFavorites(self.spaceID)
+    }, colors: SidebarColors())
+    /// 整理入口行是否显示（sync 里随内容判定；layout 里占 22 pt 行高）。
+    private var showsOrganizeRow = false
+    /// W5 文件夹展开·方案 2：网格内联展开（2026-12-03，三版浮层方案全被用户否掉后的
+    /// 定案）。展开状态的文件夹 id（nil = 全收起）：子书签作为普通瓦片插进网格，再点
+    /// 同一瓦片收起。零浮层、零背板、零事件监听——浮层方案的失败模式（卡片卡屏、
+    /// 点击丢失、压暗挡浏览）在这条路上物理上不存在。
     private var expandedFolderID: UUID?
 
-/// 收藏夹文件夹展开浮层：无边框、可成 key（否则浮层内的点击/按钮无法响应）。
-final class FolderExpandPanel: NSPanel {
-    override var canBecomeKey: Bool { true }
+    /// 点击文件夹瓦片：展开/收起。网格自己加行，高度经 onHeightChange 自适应。
+    func toggleFolderExpand(_ folderID: UUID) {
+        expandedFolderID = expandedFolderID == folderID ? nil : folderID
+        sync()
+    }
+
+/// 整理入口行的行高（layout/height 共用）。
+private enum OrganizeEntryRow { static let height: CGFloat = 22 }
+
+/// 整理入口的 ghost 药丸：✨ + 「整理」，悬停亮底，整块可点（比 24 pt 纯图标好按）。
+private final class OrganizeEntryButton: NSView {
+    var action: () -> Void
+    var colors: SidebarColors { didSet { refresh() } }
+    private var hovering = false { didSet { refresh() } }
+    private let glyph = NSImageView()
+    private let label = NSTextField(labelWithString: "整理")
+
+    init(action: @escaping () -> Void, colors: SidebarColors) {
+        self.action = action
+        self.colors = colors
+        super.init(frame: NSRect(x: 0, y: 0, width: 54, height: 20))
+        wantsLayer = true
+        layer?.cornerRadius = 6
+        layer?.cornerCurve = .continuous
+        glyph.image = SidebarSymbols.image("sparkles", size: 11, weight: .semibold)
+        glyph.imageScaling = .scaleNone
+        addSubview(glyph)
+        label.font = .systemFont(ofSize: 11, weight: .medium)
+        addSubview(label)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+        setAccessibilityLabel("智能整理收藏夹")
+        refresh()
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var isFlipped: Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
+    override func mouseEntered(with event: NSEvent) { hovering = true }
+    override func mouseExited(with event: NSEvent) { hovering = false }
+    override func mouseDown(with event: NSEvent) { action() }
+
+    override func layout() {
+        super.layout()
+        glyph.frame = NSRect(x: 8, y: (bounds.height - 12) / 2, width: 12, height: 12)
+        label.frame = NSRect(x: 21, y: (bounds.height - label.intrinsicContentSize.height) / 2 - 0.5,
+                             width: ceil(label.attributedStringValue.size().width) + 2,
+                             height: label.intrinsicContentSize.height)
+    }
+
+    private func refresh() {
+        layer?.backgroundColor = hovering ? colors.hoverFill.cgColor : NSColor.clear.cgColor
+        glyph.contentTintColor = colors.textSecondary
+        label.textColor = colors.textSecondary
+    }
 }
-
-    /// 点击文件夹瓦片 → iOS 文件夹式原位放大：背板压暗 + 居中浮层从瓦片缩放展开。
-    func toggleFolderExpand(_ folderID: UUID, anchor: NSRect) {
-        if expandPanel != nil { closeExpand(); return }
-        guard let window, let contentView = window.contentView else { return }
-        let service = W5FavoritesService()
-        _ = service
-        // 背板：压暗整窗，点它即收起（iOS 文件夹语义）。
-        let dim = FolderBackdrop(frame: contentView.bounds)
-        dim.onClose = { [weak self] in self?.closeExpand() }
-        dim.wantsLayer = true
-        dim.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.28).cgColor
-        contentView.addSubview(dim, positioned: .above, relativeTo: nil)
-        backdrop = dim
-
-        let panel = FolderExpandPanel(contentRect: NSRect(x: 0, y: 0, width: 460, height: 400),
-                                      styleMask: [.borderless], backing: .buffered, defer: false)
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = true
-        panel.level = .floating
-        panel.contentView = NSHostingView(rootView: FolderExpandGrid(
-            store: store, folderID: folderID, favicons: favicons,
-            onOpen: { [weak self] url in
-                self?.closeExpand()
-                self?.actions.openURL(url)
-            }))
-        window.addChildWindow(panel, ordered: .above)
-        // 从瓦片缩放到窗口居中（iOS 文件夹的 spring）。
-        let tileScreen = window.convertToScreen(convert(anchor, to: nil))
-        let winScreen = window.convertToScreen(contentView.bounds)
-        let center = NSRect(x: winScreen.midX - 230, y: winScreen.midY - 200, width: 460, height: 400)
-        panel.setFrameOrigin(tileScreen.origin)
-        panel.setFrame(center, display: false)
-        expandedFolderID = folderID
-        panel.setFrameOrigin(center.origin)
-        expandPanel = panel
-        NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = 0.22
-            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            ctx.allowsImplicitAnimation = true
-            panel.animator().setFrame(center, display: true)
-        }, completionHandler: { panel.makeKeyAndOrderFront(nil) })
-        // Esc 收起
-        expandMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
-            if e.keyCode == 53 { self?.closeExpand() }
-            return e
-        }
-    }
-
-    func closeExpand() {
-        expandedFolderID = nil
-        expandMonitor.map { NSEvent.removeMonitor($0) }
-        expandMonitor = nil
-        backdrop?.removeFromSuperview()
-        backdrop = nil
-        if let p = expandPanel {
-            p.parent?.removeChildWindow(p)
-            p.close()
-        }
-        expandPanel = nil
-    }
-    private var backdrop: NSView?
     private var extensionOrder: [String] = []
     private var favoritesID: UUID?
     private(set) var palette: SpacePalette?
@@ -783,6 +783,7 @@ final class FolderExpandPanel: NSPanel {
     private func sync() {
         syncQueued = false
         var models: [(UUID, FavoriteTileModel)] = []
+        var folderIDs = Set<UUID>()
         var palette: SpacePalette?
         var dismissed = true
         var pins: [Pin] = []
@@ -815,8 +816,10 @@ final class FolderExpandPanel: NSPanel {
                 // （前 4 个，像分屏的多格），点击 cell 直接打开该网址——否则 W5 整理
                 // 归档进文件夹的书签在网格上不可见。
                 if item.isFolder {
-                    let kids = store.children(of: item.id).filter(\.isTab).prefix(4)
-                    let cells = kids.map { k -> FavoriteTileModel.Cell in
+                    folderIDs.insert(item.id)
+                    let expanded = expandedFolderID == item.id
+                    let kids = store.children(of: item.id).filter(\.isTab)
+                    let cells = kids.prefix(4).map { k -> FavoriteTileModel.Cell in
                         let key = FaviconKey.key(for: k.tab?.url ?? "")
                         let icon = favicons.image(forKey: key)
                         return FavoriteTileModel.Cell(id: k.id, title: k.displayTitle, icon: icon,
@@ -824,9 +827,31 @@ final class FolderExpandPanel: NSPanel {
                                                       selectionColors: nil)
                     }
                     models.append((item.id, FavoriteTileModel(title: item.displayTitle, cells: cells, vertical: false,
-                                                              tileColor: nil, selected: false, openCell: nil,
+                                                              tileColor: nil, selected: expanded, openCell: nil,
                                                               isFolderTile: true, unread: false, focus: false,
                                                               logoOutline: false)))
+                    // 内联展开：子书签作为普通瓦片紧随文件夹瓦片（与普通收藏同一构造，
+                    // 点击/选中/描边全走既有路径）；isFolderChild 只关掉拖拽。
+                    if expanded {
+                        for kid in kids {
+                            let key = kid.tab?.iconKey
+                            let icon = favicons.image(forKey: key)
+                            if !favicons.hasOwnImage(forKey: key), let tab = kid.tab {
+                                SiteIconLoader.shared.want(.init(
+                                    url: tab.url, iconKey: key,
+                                    visible: store.showsSpace(spaceID, in: self, window: ui.windowID),
+                                    incognito: store.isIncognito(space: spaceID)), into: favicons)
+                            }
+                            let openPane: UUID? = store.isSelected(kid.id, inSpace: spaceID, window: ui.windowID) ? kid.id : nil
+                            let cell = FavoriteTileModel.Cell(id: kid.id, title: kid.displayTitle, icon: icon,
+                                                              glyphDark: icon == nil ? nil : favicons.glyphIsDark(forKey: key),
+                                                              selectionColors: logoOutline ? favicons.selectionColors(forKey: key) : nil)
+                            models.append((kid.id, FavoriteTileModel(title: kid.displayTitle, cells: [cell], vertical: false,
+                                                                     tileColor: kid.tab?.tileColor, selected: openPane != nil, openCell: openPane,
+                                                                     isFolderTile: false, isFolderChild: true, unread: kid.isUnread,
+                                                                     focus: ui.keyboardFocusID == kid.id, logoOutline: logoOutline)))
+                        }
+                    }
                     continue
                 }
                 let panes = item.isSplit ? store.children(of: item.id).filter(\.isTab) : [item]
@@ -869,11 +894,18 @@ final class FolderExpandPanel: NSPanel {
                 self.sync()
             }
         }
+        if let e = expandedFolderID, !folderIDs.contains(e) { expandedFolderID = nil }
         self.palette = palette
         let ids = models.map(\.0)
         let showsCard = ids.isEmpty && !dismissed
+        // 整理入口行：有收藏或有文件夹就显示（Blank Window 不显示）。文件夹只可能来自
+        // 整理——正是入口必须可见的理由。
+        let hasFolders = favoritesID.map { store.children(of: $0).contains { $0.isFolder && !$0.isLiveFolder } } ?? false
+        let organizeRowWas = showsOrganizeRow
+        showsOrganizeRow = !showsCard && !store.isBlank(space: spaceID) && (!ids.isEmpty || hasFolders)
         // Arc drops the card and moves the list up in one frame, like a first tile coming in.
         let countChanged = ids.count != order.count || showsCard == card.isHidden || pins.count != extensionOrder.count
+            || organizeRowWas != showsOrganizeRow
         showExtensions(pins, palette: palette, protectedMedia: protectedMedia)
         for (id, t) in tiles where !ids.contains(id) {
             t.removeFromSuperview()
@@ -979,7 +1011,8 @@ final class FolderExpandPanel: NSPanel {
     func height(forWidth w: CGFloat) -> CGFloat {
         let top = extensionGrid(forWidth: w).favoritesOffset
         if !card.isHidden { return top + FavoritesEmptyCard.height }
-        return top + grid(forWidth: w).gridHeight + (order.isEmpty ? 0 : 4) + strip.height
+        let row = showsOrganizeRow ? OrganizeEntryRow.height : 0
+        return top + row + grid(forWidth: w).gridHeight + (order.isEmpty ? 0 : 4) + strip.height
     }
 
     /// Where the header and list are placed from: the tiles' bottom (the empty-state card's
@@ -991,7 +1024,7 @@ final class FolderExpandPanel: NSPanel {
         if !card.isHidden { return top + FavoritesEmptyCard.height }
         if strip.targeted { return height(forWidth: w) }
         if order.isEmpty { return ext.count == 0 ? nil : ext.height }
-        return top + grid(forWidth: w).gridHeight
+        return top + (showsOrganizeRow ? OrganizeEntryRow.height : 0) + grid(forWidth: w).gridHeight
     }
 
     /// The resting strip only takes drops (AppKit finds drop targets apart from hitTest). With
@@ -1009,13 +1042,21 @@ final class FolderExpandPanel: NSPanel {
             extensionButtons[id]?.isHidden = ext.count == 0
             if ext.count > 0 { extensionButtons[id]?.frame = ext.frame(at: i) }
         }
-        let top = ext.favoritesOffset
+        let top0 = ext.favoritesOffset
+        // ✨ 智能整理入口：网格上方右缘常驻（可见性在 sync 判定）。
+        organizeEntry.isHidden = !showsOrganizeRow
+        if showsOrganizeRow {
+            if organizeEntry.superview == nil { addSubview(organizeEntry, positioned: .below, relativeTo: notesHost) }
+            organizeEntry.colors = palette.map(SidebarColors.init) ?? SidebarColors()
+            organizeEntry.frame = NSRect(x: w - organizeEntry.frame.width - 6, y: top0,
+                                         width: organizeEntry.frame.width, height: OrganizeEntryRow.height)
+        }
+        let top = top0 + (showsOrganizeRow ? OrganizeEntryRow.height : 0)
         let grid = grid(forWidth: w)
-        // ✨ 智能整理按钮：扩展行右端（空位），所有模式可见；Blank Window 不显示。
         notesHost.frame = bounds
         placeTiles(grid, top: top, animated: false)
         strip.frame = NSRect(x: 0, y: top + grid.gridHeight + (order.isEmpty ? 0 : 4), width: w, height: strip.height)
-        card.frame = NSRect(x: 0, y: top, width: w, height: FavoritesEmptyCard.height)
+        card.frame = NSRect(x: 0, y: top0, width: w, height: FavoritesEmptyCard.height)
     }
 
     /// Every tile in its slot. While a drag holds a slot open the tiles after it sit one slot
@@ -1042,6 +1083,12 @@ final class FolderExpandPanel: NSPanel {
         }
     }
 
+    /// 瓦片的 y 起点：扩展区之下，整理入口行（若显示）让出它的行高。
+    /// 拖拽槽位与动画补间都从这里取——漏一处，拖拽落点就偏一行。
+    private func tilesTop(forWidth w: CGFloat) -> CGFloat {
+        extensionGrid(forWidth: w).favoritesOffset + (showsOrganizeRow ? OrganizeEntryRow.height : 0)
+    }
+
     private func dropChanged(from old: Drop?) {
         let w = bounds.width
         guard window != nil, w > 0 else { needsLayout = true; return }
@@ -1050,7 +1097,7 @@ final class FolderExpandPanel: NSPanel {
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = 0.15
             ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            placeTiles(grid, top: extensionGrid(forWidth: w).favoritesOffset, animated: true)
+            placeTiles(grid, top: tilesTop(forWidth: w), animated: true)
         }
         // A tab from the list can open a row, and leaving gives it back.
         if grid.rows != FavoritesLayout(count: slotCount(old), width: w).rows { onHeightChange(true) }
@@ -1061,15 +1108,15 @@ final class FolderExpandPanel: NSPanel {
     /// Arc's top apps take a drop between their tiles: the tile or tab dragged over them opens a
     /// slot under the pointer, the others move aside, and letting go puts it there.
     private func dropSlot(_ info: NSDraggingInfo) -> Drop? {
-        guard !order.isEmpty,
+        guard !order.isEmpty, expandedFolderID == nil,
               let data = info.draggingPasteboard.data(forType: .craSidebarItem),
               let id = (try? JSONDecoder().decode(SidebarDragItem.self, from: data))?.id,
               let item = store.item(id), item.isTab || item.isSplit,
               store.isIncognito(item: id) == store.isIncognito(space: spaceID), !store.isBlank(space: spaceID) else { return nil }
         let w = bounds.width
-        let top = extensionGrid(forWidth: w).favoritesOffset
+        let top = tilesTop(forWidth: w)
         let p = convert(info.draggingLocation, from: nil)
-        // The pinned extensions over the tiles take nothing.
+        // The pinned extensions over the tiles take nothing; the organize row likewise.
         guard p.y >= top - FavoritesLayout.gap / 2 else { return nil }
         let grid = FavoritesLayout(count: order.filter { $0 != id }.count + 1, width: w)
         return Drop(id: id, slot: grid.slot(at: CGPoint(x: p.x, y: p.y - top)))
@@ -1362,6 +1409,9 @@ struct FavoriteTileModel: Equatable {
     /// The pane open in the window while this favorite is the open one.
     var openCell: UUID?
     var isFolderTile = false
+    /// 内联展开的子书签瓦片：点击打开与普通收藏一致，但不参与拖拽重排（防误拖出
+    /// 文件夹；重排只在收起时进行，索引语义保持简单）。
+    var isFolderChild = false
     var unread: Bool
     var focus: Bool
     /// Settings ▸ Tabs "Outline the open favorite in its logo’s colors" (off: Arc's neutral rim).
@@ -1463,6 +1513,9 @@ final class FavoritePeekBadge: NSView {
 
 enum FavoriteTileMetrics {
     static let corner: CGFloat = 13
+    /// 文件夹瓦片的名称条高度（2026-12-03 设计定稿：iOS 主屏文件夹模式——上部
+    /// 2×2 迷你簇、底部名称。夹名不可见的整理等于无用功，用户原话）。
+    static let folderNameStrip: CGFloat = 14
     /// A site's icon on a tile (Arc 1.172.1 at 1x, 9 Nov 2026, GitHub #293): 16 pt, centred with the
     /// half point dropped, so 15 pt under the top of a 47 pt tile. Cra drew 20 pt, which looked heavy.
     static let favicon: CGFloat = 16
@@ -1508,6 +1561,8 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
     /// clipping on, macOS 26), put back once the badge has gone.
     private var clipsWithoutBadge: Bool?
     private let unreadDot = CALayer()
+    /// 文件夹瓦片底部的名称条（只有 isFolderTile 显示；普通瓦片保持 Arc 的无字风格）。
+    private let folderName = CATextLayer()
     /// Live Calendar's Show Time to Next Meeting ("12m", "Now") at the tile's top right.
     private let countdown = CATextLayer()
     nonisolated(unsafe) private var calendarObserver: NSObjectProtocol?
@@ -1562,6 +1617,13 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         tileMask.addSublayer(badgeRoom)
         unreadDot.cornerRadius = 3
         layer?.addSublayer(unreadDot)
+        folderName.alignmentMode = .center
+        folderName.truncationMode = .middle
+        folderName.fontSize = 9
+        folderName.contentsScale = 2
+        folderName.isHidden = true
+        folderName.zPosition = 4
+        layer?.addSublayer(folderName)
         countdown.fontSize = 9
         countdown.font = NSFont.systemFont(ofSize: 9, weight: .semibold)
         countdown.alignmentMode = .right
@@ -1595,7 +1657,8 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         }
         while favicons.count > m.cells.count { favicons.removeLast().removeFromSuperview() }
         // Arc 1.171: the open split's tile is one selected tile; the cut shows while it is closed.
-        layer?.mask = m.cells.count > 1 && !m.selected ? tileMask : nil
+        // 文件夹瓦片不切：它的多格是 2×2 迷你簇不是分屏，切缝只会割裂底部名称条。
+        layer?.mask = m.cells.count > 1 && !m.selected && !m.isFolderTile ? tileMask : nil
         if let url = liveCalendarURL, let store = grid?.store {
             LiveCalendarClient.shared.watch(favorite: url, profilePath: store.profilePath(item: itemID))
         }
@@ -1643,6 +1706,15 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         countdown.string = countdownText.map { NSAttributedString(string: $0, attributes: [.font: NSFont.systemFont(ofSize: 9, weight: .semibold), .foregroundColor: ink]) }
         countdown.isHidden = countdownText == nil
         if countdownText != nil { unreadDot.isHidden = true }
+        if m.isFolderTile, !m.title.isEmpty {
+            folderName.string = NSAttributedString(string: m.title, attributes: [
+                .font: NSFont.systemFont(ofSize: 9, weight: .medium),
+                .foregroundColor: (m.selected ? ink : colors.textSecondary)
+            ])
+            folderName.isHidden = false
+        } else {
+            folderName.isHidden = true
+        }
         showPeekBadge(m.peek, dark: palette.isDark, colors: colors)
         if m.focus != (focusRing != nil) {
             if m.focus {
@@ -1671,9 +1743,24 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
                              cornerWidth: FavoriteTileMetrics.corner - inset,
                              cornerHeight: FavoriteTileMetrics.corner - inset, transform: nil)
         let cells = cellFrames
-        let side = FavoriteTileMetrics.favicon
-        for (f, r) in zip(favicons, cells) {
-            f.frame = NSRect(x: (r.midX - side / 2).rounded(.down), y: (r.midY - side / 2).rounded(.down), width: side, height: side)
+        if model?.isFolderTile == true {
+            // iOS 主屏文件夹：上部 2×2 迷你簇（13 pt 图标），底部名称条。
+            let strip = FavoriteTileMetrics.folderNameStrip
+            let region = bounds.height - strip
+            let mini: CGFloat = 13
+            let cw = bounds.width / 2, ch = region / 2
+            for (i, f) in favicons.enumerated() where i < 4 {
+                let cx = CGFloat(i % 2) * cw + cw / 2
+                let cy = CGFloat(i / 2) * ch + ch / 2
+                f.frame = NSRect(x: (cx - mini / 2).rounded(.down), y: (cy - mini / 2).rounded(.down), width: mini, height: mini)
+            }
+            folderName.frame = CGRect(x: 3, y: region + 1, width: bounds.width - 6, height: strip - 2)
+        } else {
+            folderName.isHidden = true
+            let side = FavoriteTileMetrics.favicon
+            for (f, r) in zip(favicons, cells) {
+                f.frame = NSRect(x: (r.midX - side / 2).rounded(.down), y: (r.midY - side / 2).rounded(.down), width: side, height: side)
+            }
         }
         if cells.count > 1, layer?.mask != nil {
             // The cuts are holes in the tile (even-odd), so fill, rim and focus ring all stop at them.
@@ -1838,6 +1925,8 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
     }
     override func mouseDragged(with event: NSEvent) {
         guard let p = press, let grid else { return }
+        // 内联展开的子书签不参与拖拽（防误拖出文件夹；重排只在收起时进行）。
+        guard model?.isFolderChild != true else { return }
         guard hypot(event.locationInWindow.x - p.locationInWindow.x, event.locationInWindow.y - p.locationInWindow.y) > 3 else { return }
         press = nil
         push(in: false)
@@ -1849,12 +1938,12 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         beginDraggingSession(with: [item], event: p, source: self)
     }
     override func mouseUp(with event: NSEvent) {
-        // W5：文件夹瓦片点击 → 原位展开浮层。放在 press 守卫之前——文件夹瓦片不参与
-        // 拖拽按压记录，press 为 nil 会提前 return，导致展开永远不触发（用户实测）。
+        // W5：文件夹瓦片点击 → 网格内联展开/收起。放在 press 守卫之前——文件夹瓦片
+        // 不参与拖拽按压记录，press 为 nil 会提前 return，导致展开永远不触发（用户实测）。
         if model?.isFolderTile == true {
             let pt = convert(event.locationInWindow, from: nil)
             if bounds.insetBy(dx: -4, dy: -4).contains(pt), let grid {
-                grid.toggleFolderExpand(itemID, anchor: frame)
+                grid.toggleFolderExpand(itemID)
                 grid.ui.keyboardFocusID = nil
                 return
             }
@@ -2082,56 +2171,4 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
     var onShow: (() -> Void)? { nil }
     var screenFrame: NSRect { window?.convertToScreen(convert(bounds, to: nil)) ?? .zero }
     var hostWindow: NSWindow? { window }
-}
-
-/// W5 文件夹展开浮层的内容网格（方案 1，docs/W5-FOLDER-EXPAND.md）：
-/// 全部子书签 4 列排布，点击子项经 onOpen 打开（openInFavorite 通道）。
-struct FolderExpandGrid: View {
-    let store: SidebarStore
-    let folderID: UUID
-    let favicons: FaviconCache
-    let onOpen: (String) -> Void
-
-    var body: some View {
-        let kids = store.children(of: folderID).filter(\.isTab)
-        Group {
-            if kids.isEmpty {
-                Text("空文件夹").font(.system(size: 11)).foregroundStyle(.secondary).padding(24)
-            } else {
-                ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 8)], spacing: 8) {
-                        ForEach(kids) { k in
-                            Button {
-                                if let url = k.tab?.url { onOpen(url) }
-                            } label: {
-                                VStack(spacing: 4) {
-                                    let key = k.tab.map { FaviconKey.key(for: $0.url) }
-                                    if let key, let img = favicons.image(forKey: key) {
-                                        Image(nsImage: img).resizable().frame(width: 32, height: 32)
-                                    } else {
-                                        Image(systemName: "globe").font(.system(size: 20)).frame(width: 32, height: 32).foregroundStyle(.secondary)
-                                    }
-                                    Text(k.displayTitle).font(.system(size: 9)).lineLimit(1).truncationMode(.middle).foregroundStyle(.primary)
-                                }
-                                .frame(width: 76, height: 68)
-                                .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.06)))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(10)
-                }
-            }
-        }
-        .frame(width: 300, height: min(380, max(140, CGFloat((kids.count + 3) / 4) * 76 + 24)))
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .windowBackgroundColor)))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.12)))
-    }
-}
-
-/// W5 展开浮层的压暗背板：点击即收起。
-final class FolderBackdrop: NSView {
-    var onClose: (() -> Void)?
-    override func mouseDown(with event: NSEvent) { onClose?() }
-    override var mouseDownCanMoveWindow: Bool { false }
 }

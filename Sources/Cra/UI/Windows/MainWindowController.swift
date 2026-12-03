@@ -6282,8 +6282,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             guard window.isVisible, panel.sheetParent != nil else { w5Sheet = nil; w5Service = nil; return }
             guard let preview, !preview.rows.isEmpty else {
                 window.endSheet(panel)
-                w5Sheet = nil; w5Service = nil
-                showToast(L10n.tr("No loose bookmarks to organize"))
+                w5Sheet = nil; w5Hosting = nil; w5Service = nil
+                // 没有散书签 = 书签都已在文件夹里：转入文件夹管理（解散恢复直接访问），
+                // 不再只弹一句 toast（2026-12-03 用户反馈"整理功能没了"）。
+                presentW5FolderManage(spaceID: spaceID)
                 return
             }
             let rows = preview.rows.map { W5OrganizeView.Row(id: $0.id, title: $0.title, suggestion: $0.suggestion) }
@@ -6294,7 +6296,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
                 guard let keep = group.first, let title = titles[keep] else { return nil }
                 return W5OrganizeView.DuplicateGroup(id: keep, title: title, count: group.count)
             }
-            let choices = Dictionary(uniqueKeysWithValues: preview.rows.map { ($0.id, $0.suggestion) })
+            // 默认不归档（2026-12-03 用户定稿）：AI 的建议只展示不预选，逐行确认才动。
+            // 之前预填建议 = 一次 Apply 把散书签全收进夹，用户"直接访问"的顶层就没了。
+            let choices = Dictionary(uniqueKeysWithValues: preview.rows.map { ($0.id, nil as String?) })
             host.rootView = W5OrganizeView(rows: rows, folderNames: names, isLoading: false,
                                            duplicates: duplicates,
                                            onRemoveDuplicates: { [weak self, weak service] keep in
@@ -6327,6 +6331,77 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
                 self.w5Sheet = nil; self.w5Hosting = nil; self.w5Service = nil
             })
         }
+    }
+
+    /// 管理面板入口（无散书签可整理时）：列已有文件夹供解散。
+    func presentW5FolderManage(spaceID: UUID) {
+        guard w5Sheet == nil else { return }
+        let service = W5FavoritesService()
+        w5Service = service
+        rebuildW5FolderManage(spaceID: spaceID, service: service)
+    }
+
+    /// 管理面板内容：现读 store（夹列表、重复组），重建 rootView；夹全解散了就收面板
+    /// （toast 带「撤销」），面板不存在则开一个。
+    private func rebuildW5FolderManage(spaceID: UUID, service: W5FavoritesService) {
+        guard let window, let space = store.space(spaceID) else { return }
+        let (_, folders) = service.collect(store: store, spaceID: spaceID)
+        let managed = folders.map { W5OrganizeView.ManagedFolder(id: $0.id, name: $0.name,
+                                                                 count: store.children(of: $0.id).filter(\.isTab).count) }
+        guard !managed.isEmpty else {
+            if let sheet = w5Sheet { window.endSheet(sheet); w5Sheet = nil }
+            w5Hosting = nil
+            showToast("文件夹已解散，书签回到顶层", action: ShinyToast.Action(title: "撤销") { [weak self] in
+                guard let self else { return }
+                (self.w5Service ?? service).undoDissolve(store: self.store, spaceID: spaceID)
+            })
+            return
+        }
+        let groups = service.detectDuplicates(store: store, spaceID: spaceID)
+        let duplicates = groups.compactMap { group -> W5OrganizeView.DuplicateGroup? in
+            guard let keep = group.first, let it = store.items[keep] else { return nil }
+            return W5OrganizeView.DuplicateGroup(id: keep, title: it.displayTitle, count: group.count)
+        }
+        let view = W5OrganizeView(rows: [], folderNames: [], duplicates: duplicates,
+                                  onRemoveDuplicates: { [weak self, weak service] keep in
+            guard let self, let svc = service ?? self.w5Service else { return }
+            let all = svc.detectDuplicates(store: self.store, spaceID: spaceID)
+            let rest = Array((all.first { $0.first == keep } ?? []).dropFirst())
+            svc.removeDuplicates(store: self.store, spaceID: spaceID, groups: [[keep] + rest])
+            self.showToast(String(format: L10n.tr("Removed %d duplicate bookmarks — undo"), rest.count),
+                           action: ShinyToast.Action(title: L10n.tr("Undo"), run: { [weak self] in
+                guard let self else { return }
+                (self.w5Service ?? svc).undoDuplicateRemoval(store: self.store, spaceID: spaceID)
+            }))
+        }, choices: [:],
+                                  manageFolders: managed,
+                                  onDissolve: { [weak self, weak service] fid in
+            guard let self, let svc = service ?? self.w5Service else { return }
+            svc.dissolveFolders(store: self.store, spaceID: spaceID, folderIDs: [fid])
+            self.rebuildW5FolderManage(spaceID: spaceID, service: svc)
+        },
+                                  onDissolveAll: { [weak self, weak service] in
+            guard let self, let svc = service ?? self.w5Service else { return }
+            let (_, fs) = svc.collect(store: self.store, spaceID: spaceID)
+            svc.dissolveFolders(store: self.store, spaceID: spaceID, folderIDs: fs.map(\.id))
+            self.rebuildW5FolderManage(spaceID: spaceID, service: svc)
+        },
+                                  onApply: { _ in },
+                                  onCancel: { [weak self] in
+            guard let self, let sheet = self.w5Sheet else { return }
+            self.window?.endSheet(sheet)
+            self.w5Sheet = nil; self.w5Hosting = nil; self.w5Service = nil
+        })
+        if let host = w5Sheet?.contentView as? NSHostingView<W5OrganizeView> {
+            host.rootView = view
+            return
+        }
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 440, height: 500),
+                            styleMask: [.titled], backing: .buffered, defer: false)
+        panel.title = L10n.tr("Organize Favorites")
+        panel.contentView = NSHostingView(rootView: view)
+        w5Sheet = panel
+        window.beginSheet(panel)
     }
 
     /// `created` runs with a new space's id once Save made it (Move to ▸ New Space…, #356).

@@ -42,6 +42,10 @@ final class FavoritePreviewCard {
     private var target: Target?
     private var showWork: DispatchWorkItem?
     private var closeWork: DispatchWorkItem?
+    /// 防滞留两道保险（2026-12-02 用户实测卡片卡屏不消失）：浮层外任何点击即收；
+    /// 最长显示 8 秒（指针进入浮层则续期）。事件丢失不再导致卡片永久滞留。
+    private var clickMonitor: Any?
+    private var maxShowWork: DispatchWorkItem?
     private var wantsShow = false
     private var inbox: [String: GmailPreview.Inbox] = [:]
     private var observers: [NSObjectProtocol] = []
@@ -110,9 +114,28 @@ final class FavoritePreviewCard {
         DispatchQueue.main.asyncAfter(deadline: .now() + FavoritePreviewMotion.closeDelay, execute: work)
     }
 
+    /// 最长显示 8 秒；到期时指针若停在浮层上则续期（用户正在浏览，不打断）。
+    private func scheduleMaxShow() {
+        maxShowWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, let panel = self.panel else { return }
+            if panel.frame.contains(NSEvent.mouseLocation) {
+                self.scheduleMaxShow()
+            } else {
+                self.dismiss(animated: true)
+            }
+        }
+        maxShowWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: work)
+    }
+
     func dismiss(animated: Bool) {
         showWork?.cancel()
         closeWork?.cancel()
+        maxShowWork?.cancel()
+        maxShowWork = nil
+        clickMonitor.map { NSEvent.removeMonitor($0) }
+        clickMonitor = nil
         wantsShow = false
         tile = nil
         target = nil
@@ -272,6 +295,12 @@ final class FavoritePreviewCard {
         window.addChildWindow(p, ordered: .above)
         p.open()
         panel = p
+        // 防滞留：浮层外任何点击即收；8 秒上限（指针在浮层内则续期）。
+        clickMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] e in
+            if e.window !== self?.panel { self?.dismiss(animated: false) }
+            return e
+        }
+        scheduleMaxShow()
         let size = p.cardFrame.size
         CraLog.note("preview card shown: \(Int(size.width))x\(Int(size.height))\(target?.beside == nil ? "" : " pinned")")
     }

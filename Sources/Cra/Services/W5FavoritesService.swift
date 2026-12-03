@@ -236,6 +236,40 @@ final class W5FavoritesService {
 
     var canUndo: Bool { undo != nil }
 
+    // ── 解散文件夹（2026-12-03 用户反馈）──
+    // 整理把散书签全收进夹后，顶层直接访问没了，✨ 整理也"消失"（collect 只找散书签，
+    // 一句 toast 就结束）。解散 = 子书签回到收藏夹顶层（直接点击访问恢复）、空夹删除；
+    // 撤销按解散逆序重建夹、子书签归位。这是整理闭环的另一半：用户随时能把 AI 的
+    // 归档退回扁平。
+    private struct Dissolved { let name: String; let childIDs: [UUID] }
+    private var dissolved: [Dissolved] = []
+
+    /// 解散指定文件夹（非实时夹）。子书签回收藏夹根，文件夹删除。
+    func dissolveFolders(store: SidebarStore, spaceID: UUID, folderIDs: [UUID]) {
+        guard let space = store.space(spaceID) else { return }
+        let fav = space.favoritesContainerID
+        for fid in folderIDs {
+            guard let f = store.items[fid], f.isFolder, !f.isLiveFolder else { continue }
+            let kids = store.children(of: fid).filter(\.isTab).map(\.id)
+            store.moveItems(kids, to: fav, index: nil)
+            store.deleteFolder(fid)
+            dissolved.append(Dissolved(name: f.title ?? "", childIDs: kids))
+        }
+    }
+
+    var hasDissolveUndo: Bool { !dissolved.isEmpty }
+
+    /// ⌘Z 解散：按逆序重建文件夹，子书签回夹内。
+    func undoDissolve(store: SidebarStore, spaceID: UUID) {
+        guard let space = store.space(spaceID) else { return }
+        let fav = space.favoritesContainerID
+        for d in dissolved.reversed() {
+            let f = store.createFolder(named: d.name, in: fav)
+            store.moveItems(d.childIDs.filter { store.items[$0] != nil }, to: f.id, index: nil)
+        }
+        dissolved = []
+    }
+
     /// 训练信号 JSONL：一行一个事件，追加写（崩溃安全的次序——先 memory 后 signals）。
     private func append(signals: [BookmarkOrganize.Signal]) {
         guard !signals.isEmpty else { return }
