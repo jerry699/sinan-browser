@@ -6262,6 +6262,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     private var w5Sheet: NSWindow?
     private var w5Service: W5FavoritesService?
     private var w5Hosting: NSHostingView<W5OrganizeView>?
+    /// 解散后原地刷新面板用的行/选择快照（选择重置为快照值——解散与逐行确认不同批，可接受）。
+    private var w5PanelRows: [W5OrganizeView.Row]?
+    private var w5PanelChoices: [UUID: String?]?
 
     func organizeFavorites(spaceID: UUID) {
         // 点击瞬间弹"分析中"面板（用户此前的核心抱怨：点了没反应，连点后 Dock 跳个不停）；
@@ -6289,66 +6292,31 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
                 return
             }
             let rows = preview.rows.map { W5OrganizeView.Row(id: $0.id, title: $0.title, suggestion: $0.suggestion) }
-            let names = preview.folders.map(\.name)
-            let dupGroups = service.detectDuplicates(store: store, spaceID: spaceID)
-            let titles = Dictionary(uniqueKeysWithValues: preview.rows.map { ($0.id, $0.title) })
-            let duplicates = dupGroups.compactMap { group -> W5OrganizeView.DuplicateGroup? in
-                guard let keep = group.first, let title = titles[keep] else { return nil }
-                return W5OrganizeView.DuplicateGroup(id: keep, title: title, count: group.count)
-            }
             // 默认不归档（2026-12-03 用户定稿）：AI 的建议只展示不预选，逐行确认才动。
-            // 之前预填建议 = 一次 Apply 把散书签全收进夹，用户"直接访问"的顶层就没了。
             let choices = Dictionary(uniqueKeysWithValues: preview.rows.map { ($0.id, nil as String?) })
-            host.rootView = W5OrganizeView(rows: rows, folderNames: names, isLoading: false,
-                                           duplicates: duplicates,
-                                           onRemoveDuplicates: { [weak self, weak service] keep in
-                guard let self, let svc = service ?? self.w5Service else { return }
-                let groups = svc.detectDuplicates(store: store, spaceID: spaceID)
-                let rest = Array((groups.first { $0.first == keep } ?? []).dropFirst())
-                svc.removeDuplicates(store: store, spaceID: spaceID, groups: [[keep] + rest])
-                self.showToast(String(format: L10n.tr("Removed %d duplicate bookmarks — undo"), rest.count),
-                               action: ShinyToast.Action(title: L10n.tr("Undo"), run: { [weak self] in
-                    guard let self else { return }
-                    (self.w5Service ?? svc).undoDuplicateRemoval(store: self.store, spaceID: spaceID)
-                }))
-            }, choices: choices, onApply: { [weak self] appliedChoices in
-                guard let self else { return }
-                let applied = appliedChoices.values.filter { $0 != nil }.count
-                try? service.apply(store: store, spaceID: spaceID, decisions: appliedChoices.mapValues { choice in
-                    guard let folder = choice, !folder.isEmpty else { return .reject }
-                    return .correct(folder)
-                })
-                window.endSheet(panel)
-                self.w5Sheet = nil; self.w5Hosting = nil; self.w5Service = nil
-                self.showToast(String(format: L10n.tr("Organized %d bookmarks — undo"), applied),
-                               action: ShinyToast.Action(title: L10n.tr("Undo"), run: { [weak self] in
-                    guard let self else { return }
-                    (self.w5Service ?? service).undo(store: self.store)
-                }))
-            },
-            onCancel: {
-                window.endSheet(panel)
-                self.w5Sheet = nil; self.w5Hosting = nil; self.w5Service = nil
-            })
+            // 加载面板原地换成统一内容（整理行 + 解散节 + 重复节同屏）。
+            openW5Panel(spaceID: spaceID, service: service, rows: rows, choices: choices)
+            if let sheet = w5Sheet, sheet !== panel { window.endSheet(panel) }
         }
     }
 
-    /// 管理面板入口（无散书签可整理时）：列已有文件夹供解散。
+    /// 面板内容统一构建（2026-12-03 用户定稿）：整理行 + 文件夹解散节 + 重复节同屏。
+    /// 无散书签时 rows 为空（面板只剩解散节）——入口按钮固定叫「整理」，不再切模式。
     func presentW5FolderManage(spaceID: UUID) {
         guard w5Sheet == nil else { return }
         let service = W5FavoritesService()
         w5Service = service
-        rebuildW5FolderManage(spaceID: spaceID, service: service)
+        openW5Panel(spaceID: spaceID, service: service, rows: [], choices: [:])
     }
 
-    /// 管理面板内容：现读 store（夹列表、重复组），重建 rootView；夹全解散了就收面板
-    /// （toast 带「撤销」），面板不存在则开一个。
-    private func rebuildW5FolderManage(spaceID: UUID, service: W5FavoritesService) {
-        guard let window, let space = store.space(spaceID) else { return }
+    /// 打开（或原地刷新）整理面板：内容每次现读 store。夹全解散且无整理行时收面板。
+    func openW5Panel(spaceID: UUID, service: W5FavoritesService,
+                     rows: [W5OrganizeView.Row], choices: [UUID: String?]) {
+        guard let window else { return }
         let (_, folders) = service.collect(store: store, spaceID: spaceID)
-        let managed = folders.map { W5OrganizeView.ManagedFolder(id: $0.id, name: $0.name,
-                                                                 count: store.children(of: $0.id).filter(\.isTab).count) }
-        guard !managed.isEmpty else {
+        w5PanelRows = rows
+        w5PanelChoices = choices
+        if rows.isEmpty && folders.isEmpty {
             if let sheet = w5Sheet { window.endSheet(sheet); w5Sheet = nil }
             w5Hosting = nil
             showToast("文件夹已解散，书签回到顶层", action: ShinyToast.Action(title: "撤销") { [weak self] in
@@ -6357,12 +6325,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             })
             return
         }
+        let managed = folders.map { W5OrganizeView.ManagedFolder(id: $0.id, name: $0.name,
+                                                                 count: store.children(of: $0.id).filter(\.isTab).count) }
         let groups = service.detectDuplicates(store: store, spaceID: spaceID)
         let duplicates = groups.compactMap { group -> W5OrganizeView.DuplicateGroup? in
             guard let keep = group.first, let it = store.items[keep] else { return nil }
             return W5OrganizeView.DuplicateGroup(id: keep, title: it.displayTitle, count: group.count)
         }
-        let view = W5OrganizeView(rows: [], folderNames: [], duplicates: duplicates,
+        let view = W5OrganizeView(rows: rows, folderNames: folders.map(\.name), duplicates: duplicates,
                                   onRemoveDuplicates: { [weak self, weak service] keep in
             guard let self, let svc = service ?? self.w5Service else { return }
             let all = svc.detectDuplicates(store: self.store, spaceID: spaceID)
@@ -6373,20 +6343,27 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
                 guard let self else { return }
                 (self.w5Service ?? svc).undoDuplicateRemoval(store: self.store, spaceID: spaceID)
             }))
-        }, choices: [:],
+        }, choices: choices,
                                   manageFolders: managed,
                                   onDissolve: { [weak self, weak service] fid in
             guard let self, let svc = service ?? self.w5Service else { return }
             svc.dissolveFolders(store: self.store, spaceID: spaceID, folderIDs: [fid])
-            self.rebuildW5FolderManage(spaceID: spaceID, service: svc)
+            self.openW5Panel(spaceID: spaceID, service: svc,
+                             rows: self.w5PanelRows ?? [], choices: self.w5PanelChoices ?? [:])
         },
                                   onDissolveAll: { [weak self, weak service] in
             guard let self, let svc = service ?? self.w5Service else { return }
             let (_, fs) = svc.collect(store: self.store, spaceID: spaceID)
             svc.dissolveFolders(store: self.store, spaceID: spaceID, folderIDs: fs.map(\.id))
-            self.rebuildW5FolderManage(spaceID: spaceID, service: svc)
+            self.openW5Panel(spaceID: spaceID, service: svc,
+                             rows: self.w5PanelRows ?? [], choices: self.w5PanelChoices ?? [:])
         },
-                                  onApply: { _ in },
+                                  onApply: { [weak self] applied in
+            guard let self, let sheet = self.w5Sheet else { return }
+            self.window?.endSheet(sheet)
+            self.w5Sheet = nil; self.w5Hosting = nil; self.w5Service = nil
+            self.applyW5Choices(spaceID: spaceID, service: service, choices: applied)
+        },
                                   onCancel: { [weak self] in
             guard let self, let sheet = self.w5Sheet else { return }
             self.window?.endSheet(sheet)
@@ -6402,6 +6379,20 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         panel.contentView = NSHostingView(rootView: view)
         w5Sheet = panel
         window.beginSheet(panel)
+    }
+
+    /// Apply 的落地（从面板闭包里拆出，方便统一路径复用）。
+    private func applyW5Choices(spaceID: UUID, service: W5FavoritesService, choices: [UUID: String?]) {
+        let applied = choices.values.filter { $0 != nil }.count
+        try? service.apply(store: store, spaceID: spaceID, decisions: choices.mapValues { choice in
+            guard let folder = choice, !folder.isEmpty else { return .reject }
+            return .correct(folder)
+        })
+        showToast(String(format: L10n.tr("Organized %d bookmarks — undo"), applied),
+                  action: ShinyToast.Action(title: L10n.tr("Undo"), run: { [weak self] in
+            guard let self else { return }
+            (self.w5Service ?? service).undo(store: self.store)
+        }))
     }
 
     /// `created` runs with a new space's id once Save made it (Move to ▸ New Space…, #356).

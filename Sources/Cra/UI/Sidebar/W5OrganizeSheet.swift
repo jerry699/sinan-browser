@@ -51,71 +51,65 @@ struct W5OrganizeView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Spacer()
-            } else if rows.isEmpty && !manageFolders.isEmpty {
-                manageBody
             } else {
-            Text(L10n.tr("AI only suggests — confirm row by row, then apply once. ⌘Z undoes."))
-                .font(.system(size: 11)).foregroundStyle(.secondary)
+            // 统一面板（2026-12-03 用户定稿）：整理行与「解散」一节同屏——不再分模式，
+            // 「整理」入口永远在，「解散」就在面板里，看得见。
             ScrollView {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(rows) { row in
-                        rowView(row)
+                VStack(alignment: .leading, spacing: 12) {
+                    if !rows.isEmpty {
+                        Text(L10n.tr("AI only suggests — confirm row by row, then apply once. ⌘Z undoes."))
+                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                        ForEach(rows) { row in
+                            rowView(row)
+                        }
+                        Text(L10n.tr("Folders the model invents end in / and are created on apply."))
+                            .font(.system(size: 10)).foregroundStyle(.tertiary)
                     }
+                    if !manageFolders.isEmpty {
+                        HStack {
+                            Text("文件夹").font(.system(size: 12, weight: .semibold))
+                            Spacer()
+                            Text("解散 = 书签回顶层、恢复直接访问")
+                                .font(.system(size: 10)).foregroundStyle(.tertiary)
+                        }
+                        ForEach(manageFolders) { f in
+                            HStack(spacing: 8) {
+                                Image(systemName: "folder").font(.system(size: 10)).foregroundStyle(.secondary)
+                                    .frame(width: 14)
+                                Text(f.name).font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
+                                Text("\(f.count) 个").font(.system(size: 10)).foregroundStyle(.tertiary)
+                                Spacer(minLength: 8)
+                                Button("解散") { onDissolve?(f.id) }
+                                    .controlSize(.small)
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
+                    duplicatesSection
                 }
             }
             .frame(maxHeight: .infinity)
-            duplicatesSection
             HStack {
-                Text(L10n.tr("Folders the model invents end in / and are created on apply."))
-                    .font(.system(size: 10)).foregroundStyle(.tertiary)
+                if !manageFolders.isEmpty {
+                    Button("解散全部") { onDissolveAll?() }
+                        .controlSize(.small)
+                }
                 Spacer()
-                Button(L10n.tr("Cancel")) { onCancel() }
-                    .keyboardShortcut(.cancelAction)
-                Button(L10n.tr("Apply")) { onApply(choices) }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(decisions.values.allSatisfy { $0 == nil })
+                if rows.isEmpty {
+                    Button("完成") { onCancel() }
+                        .keyboardShortcut(.defaultAction)
+                } else {
+                    Button(L10n.tr("Cancel")) { onCancel() }
+                        .keyboardShortcut(.cancelAction)
+                    Button(L10n.tr("Apply")) { onApply(choices) }
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(decisions.values.allSatisfy { $0 == nil })
+                }
             }
             }
         }
         .padding(16)
         .frame(width: 430, height: 480)
-    }
-
-    /// 管理模式：每个文件夹一行「解散」；「解散全部」一键退回扁平。
-    @ViewBuilder private var manageBody: some View {
-        Text("全部书签都已在文件夹里。解散文件夹，里面的书签会回到顶层、恢复直接点击访问。")
-            .font(.system(size: 11)).foregroundStyle(.secondary)
-        ScrollView {
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(manageFolders) { f in
-                    HStack(spacing: 8) {
-                        Image(systemName: "folder").font(.system(size: 10)).foregroundStyle(.secondary)
-                            .frame(width: 14)
-                        Text(f.name).font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
-                        Text("\(f.count) 个").font(.system(size: 10)).foregroundStyle(.tertiary)
-                        Spacer(minLength: 8)
-                        Button("解散") { onDissolve?(f.id) }
-                            .controlSize(.small)
-                    }
-                    .padding(.vertical, 2)
-                }
-                if manageFolders.isEmpty {
-                    Text("没有文件夹了——书签都在顶层。").font(.system(size: 12)).foregroundStyle(.secondary)
-                        .padding(.top, 8)
-                }
-            }
-        }
-        .frame(maxHeight: .infinity)
-        duplicatesSection
-        HStack {
-            if !manageFolders.isEmpty {
-                Button("解散全部") { onDissolveAll?() }
-                    .controlSize(.small)
-            }
-            Spacer()
-            Button("完成") { onCancel() }
-                .keyboardShortcut(.defaultAction)
-        }
     }
 
     @ViewBuilder private var duplicatesSection: some View {
