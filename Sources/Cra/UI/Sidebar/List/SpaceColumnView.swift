@@ -1764,13 +1764,15 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
                              cornerHeight: FavoriteTileMetrics.corner - inset, transform: nil)
         let cells = cellFrames
         if model?.isFolderTile == true {
-            // 文件夹形制：字形居中于上部区域，名称条在底部（Safari/Finder 的文件夹视觉）。
+            // 文件夹形制：字形+名称作为一个整体垂直居中，间隙 3pt（2026-12-03 用户：
+            // 图标与中文名距离太远，展开态尤其难看——iOS 文件夹的紧凑节奏）。
             let strip = FavoriteTileMetrics.folderNameStrip
-            let region = bounds.height - strip
             let side: CGFloat = 18
-            folderGlyph.frame = NSRect(x: (bounds.midX - side / 2).rounded(.down),
-                                       y: ((region - side) / 2).rounded(.down), width: side, height: side)
-            folderName.frame = CGRect(x: 3, y: region + 1, width: bounds.width - 6, height: strip - 2)
+            let gap: CGFloat = 3
+            let content = side + gap + (strip - 2)
+            let top = ((bounds.height - content) / 2).rounded(.down)
+            folderGlyph.frame = NSRect(x: (bounds.midX - side / 2).rounded(.down), y: top, width: side, height: side)
+            folderName.frame = CGRect(x: 3, y: top + side + gap, width: bounds.width - 6, height: strip - 2)
         } else {
             folderGlyph.isHidden = true
             folderName.isHidden = true
