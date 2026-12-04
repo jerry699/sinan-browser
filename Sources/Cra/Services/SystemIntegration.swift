@@ -31,16 +31,41 @@ final class SystemIntegration {
         }
     }
 
-    func refresh() {
+    /// 系统状态三连查询（LaunchServices + Dock 持久列表 + SMAppService）全是系统 IPC，
+    /// 同步跑在菜单校验里 = "司南菜单比别的菜单慢半拍"（2026-12-03 用户实测——只有
+    /// 司南菜单带 setDefaultBrowser 这一项）。校验读缓存；刷新走后台，didBecomeActive
+    /// 里的周期刷新兜底时效。
+    nonisolated private static func readSystemState() -> (isCra: Bool, handler: URL?, docked: Bool, login: Bool) {
         let handler = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!)
         let isCra = handler.flatMap { Bundle(url: $0)?.bundleIdentifier } == Bundle.main.bundleIdentifier
-        if isDefaultBrowser != isCra { isDefaultBrowser = isCra }
-        let other = isCra ? nil : handler
-        if defaultBrowserURL != other { defaultBrowserURL = other }
         let docked = Dock.contains(bundleID: Bundle.main.bundleIdentifier ?? "", in: Dock.persistentApps())
-        if isInDock != docked { isInDock = docked }
         let login = SMAppService.mainApp.status == .enabled
-        if launchesAtLogin != login { launchesAtLogin = login }
+        return (isCra, isCra ? nil : handler, docked, login)
+    }
+
+    private func apply(_ s: (isCra: Bool, handler: URL?, docked: Bool, login: Bool)) {
+        if isDefaultBrowser != s.isCra { isDefaultBrowser = s.isCra }
+        if defaultBrowserURL != s.handler { defaultBrowserURL = s.handler }
+        if isInDock != s.docked { isInDock = s.docked }
+        if launchesAtLogin != s.login { launchesAtLogin = s.login }
+    }
+
+    func refresh() {
+        apply(Self.readSystemState())
+    }
+
+    private var refreshInFlight = false
+    /// 菜单校验用的异步版：立即返回缓存值，后台查完再落（同一时刻只放一个在飞）。
+    func refreshAsync() {
+        guard !refreshInFlight else { return }
+        refreshInFlight = true
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let s = Self.readSystemState()
+            await MainActor.run { [weak self] in
+                self?.apply(s)
+                self?.refreshInFlight = false
+            }
+        }
     }
 
     /// Asks macOS to make Cra the default browser; the system shows its own

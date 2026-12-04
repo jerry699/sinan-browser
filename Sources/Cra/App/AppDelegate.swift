@@ -4040,7 +4040,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             item.title = store.selectedTabID.map { store.isPinned($0) ? "Unpin Tab" : "Pin Tab" } ?? "Pin/Unpin Tab"
             return !main.isBlank  // a Blank Window has no pinned section (Arc)
         case "setDefaultBrowser":
-            SystemIntegration.shared.refresh()
+            // 后台刷新读缓存（2026-12-03：同步 LaunchServices 三连查询是司南菜单
+            // 打开慢于其他菜单的唯一来源）。
+            SystemIntegration.shared.refreshAsync()
             return !SystemIntegration.shared.isDefaultBrowser
         case "pictureInPicture":
             let browser = keyLittleWindow.map { $0.browser } ?? main.currentBrowser
