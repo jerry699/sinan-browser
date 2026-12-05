@@ -126,8 +126,9 @@ import Foundation
         expect(prefs.entries.first { $0.title == "订单管理" }?.pinned == true, "手动教学打 pin")
         for n in 0..<45 { prefs.record([(title: "噪音\(n)", group: "杂\(n)")]) }
         expect(prefs.entries.contains { $0.title == "订单管理" }, "40 条上限滚出时手动教学保留")
-        let before = prefs.domainRules.first { $0.domain == "console.aliyun.com" }
-        expect(before?.group == "阿里云" && (before?.count ?? 0) >= 2, "手动教学一次即确认域规则")
+        // 顶层作用域里 line 40 已有 before——这里换名（CI invalid redeclaration, 2026-12-05）。
+        let ruleBefore = prefs.domainRules.first { $0.domain == "console.aliyun.com" }
+        expect(ruleBefore?.group == "阿里云" && (ruleBefore?.count ?? 0) >= 2, "手动教学一次即确认域规则")
         prefs.recordMove(url: "https://console.aliyun.com/x", title: "订单管理", group: "工单管理")
         expect(prefs.domainRules.first { $0.domain == "console.aliyun.com" }?.group == "阿里云",
                "自动整理不得改写用户确认的域规则")

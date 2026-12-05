@@ -37,6 +37,13 @@ public struct TidyPreferences: Codable, Equatable, Sendable {
     /// cap 只约束自动整理的软证据段（循环淘汰）。
     public mutating func record(_ assignments: [(title: String, group: String)], confirmed: Bool = false) {
         for a in assignments where !a.title.isEmpty && !a.group.isEmpty {
+            // 用户亲手教的条目（pinned）不被自动整理的同名记录覆盖或降级——与"确认过的域规则
+            // 不得改写"同一条硬执行原则，条目级同样适用（2026-12-05 CI 抓到：模型给"订单管理"
+            // 的分组把用户 pin 的"订单管理 → 阿里云"静默顶掉）。用户再次亲手移动（confirmed）
+            // 才是重新教学。
+            if !confirmed, let i = entries.firstIndex(where: { $0.title == a.title }), entries[i].pinned == true {
+                continue
+            }
             entries.removeAll { $0.title == a.title }
             entries.insert(Entry(title: String(a.title.prefix(80)), group: String(a.group.prefix(32)), pinned: confirmed ? true : nil), at: 0)
         }
