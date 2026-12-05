@@ -55,8 +55,10 @@ final class SoftwareUpdater: NSObject {
         // answer without the row leaving the card under the pointer.
         didSet { if updatedTo != nil, oldValue == nil { updatedRows = UpdatedCardRow.rows(app?.store.settings ?? AppSettings()) } }
     }
-    /// The "Cra updated!" card's rows (UpdatedCardRow.rows).
-    private(set) var updatedRows: [UpdatedCardRow] = UpdatedCardRow.allCases
+    /// The "司南 updated!" card's rows (UpdatedCardRow.rows).
+    /// 司南（fork）：Sponsor 行暂时空着（2026-12-05 用户定：考虑中）——OSC 财政主办审核通过后，
+    /// 把这里的 `.sponsor` 过滤去掉即可恢复（链接已是 jerry699 自己的页）。
+    private(set) var updatedRows: [UpdatedCardRow] = UpdatedCardRow.allCases.filter { $0 != .sponsor }
     func debugUpdated(_ v: String?) { updatedTo = v }
     /// Shows the "An update is ready!" banner for `version` (screenshots, cra://debug?bannerReady=).
     func debugReady(_ version: String?) { readyRelease = version.map { Release(version: $0, build: $0) } }
