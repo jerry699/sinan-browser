@@ -14,6 +14,7 @@ xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} \
   Tests/Support/LegacyLiveFolderResults.swift Sources/Cra/Services/FaviconCache.swift Sources/Cra/Services/SafeStorage.swift Sources/Cra/App/EngineFramework.swift \
   Sources/Cra/Services/CraLog.swift Sources/Cra/Services/Scheduler.swift \
   Sources/Cra/Services/TidyGroupNamesService.swift \
+  Sources/Cra/App/L10n.swift Sources/Cra/Services/MaxLocal.swift Sources/Cra/Services/LocalRuntime.swift Sources/Cra/Services/MaxProvider.swift Sources/Cra/Services/ModelDownloader.swift \
   Sources/Cra/Services/TidyTitlesService.swift Sources/Cra/Services/TidyTitlesModel.swift Sources/Cra/Services/TidyTabsService.swift Sources/Cra/Services/TidyTabsModel.swift \
   Sources/Cra/UI/Sidebar/List/TidyTitleLayout.swift \
   "$TEST_DIR/SidebarListDrop.swift" Sources/Cra/UI/Sidebar/List/SpaceListView+Drop.swift \
