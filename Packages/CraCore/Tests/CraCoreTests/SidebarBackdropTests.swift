@@ -227,4 +227,58 @@ struct SidebarBackdropTests {
         #expect(resolve(solid: true, active: false).logLine(active: false, reduceTransparency: false) == "flat, inactive, dim 1.00")
         #expect(resolve(solid: true, reduce: true).logLine(active: true, reduceTransparency: true) == "flat, active, dim 1.00, reduce transparency")
     }
+
+    /// With macOS's Reduce transparency on, nothing behind the window shows through the sidebar, whatever the
+    /// theme and its intensity, with Translucent sidebar on or off, active or not, windowed or in full screen:
+    /// the material is one opaque fill under the space's colours, as Arc's NSVisualEffectView is. Without it,
+    /// Arc's own sidebar lets the desktop through even at full intensity (a one-colour space at α 0.742 over
+    /// a material that passes half of it), and so does Cra's. Asked for as an "opaque sidebar" option (#888).
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/888"))
+    func reduceTransparencyLetsNothingThrough() {
+        for solid in [true, false] {
+            for active in [true, false] {
+                for fullscreen in [true, false] {
+                    for (light, darkGradient, oneColour, macOSDark) in [(false, false, false, false), (true, false, false, false),
+                                                                        (false, true, false, true), (false, false, true, true)] {
+                        let b = SidebarBackdrop.resolve(solid: solid, active: active, fullscreen: fullscreen, reduceTransparency: true,
+                                                        tintAvailable: true, vibrant: vibrant, lightMaterial: light,
+                                                        darkGradient: darkGradient, oneColour: oneColour, macOSDark: macOSDark)
+                        #expect(b.source == .none && b.dim == 1, "solid \(solid) active \(active) fullscreen \(fullscreen): \(b)")
+                        // Over black and over white, the sidebar's ground is the same.
+                        #expect(material(b, over: 0) == material(b, over: 255))
+                    }
+                }
+            }
+        }
+        for dark in [true, false] {
+            for fullscreen in [true, false] {
+                let glass = SidebarGlass.backdrop(dark: dark, fullscreen: fullscreen, reduceTransparency: true, tintAvailable: true)
+                #expect(glass.source == .none && glass.dim == 1)
+            }
+        }
+        // Without it, an active window's sidebar shows what is behind, as Arc's does.
+        #expect(resolve(solid: true).source == .blur)
+        #expect(SidebarGlass.backdrop(dark: true, fullscreen: false, reduceTransparency: false, tintAvailable: true).source == .blur)
+    }
+}
+
+/// The floating sidebar follows the theme editor's Light and Dark as the docked one does (GitHub #1144).
+struct FloatingSidebarMaterialTests {
+    /// The report: with the sidebar hidden and out over the page, the editor's sun and moon changed nothing in it.
+    /// A dark colour on Light goes over the light material, a light colour on Dark over the dark one.
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/1144"))
+    func lightAndDarkPickTheFloatingPanelsMaterial() {
+        #expect(!SidebarBackdrop.floatingMaterialDark(paletteDark: true, overMaterial: true, lightMaterial: true))
+        #expect(SidebarBackdrop.floatingMaterialDark(paletteDark: false, overMaterial: true, lightMaterial: false))
+        #expect(SidebarBackdrop.floatingMaterialDark(paletteDark: true, overMaterial: true, lightMaterial: false))
+        #expect(!SidebarBackdrop.floatingMaterialDark(paletteDark: false, overMaterial: true, lightMaterial: true))
+    }
+
+    /// An opaque or vibrant theme (a preset, an Arc import) keeps the material its own darkness picks.
+    @Test func otherThemesKeepTheirOwnDarkness() {
+        for lightMaterial in [false, true] {
+            #expect(SidebarBackdrop.floatingMaterialDark(paletteDark: true, overMaterial: false, lightMaterial: lightMaterial))
+            #expect(!SidebarBackdrop.floatingMaterialDark(paletteDark: false, overMaterial: false, lightMaterial: lightMaterial))
+        }
+    }
 }

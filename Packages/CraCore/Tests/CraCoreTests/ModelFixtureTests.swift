@@ -49,7 +49,7 @@ struct ModelFixtureTests {
     }
 
     @Test(arguments: ["sidebar.json", "sidebar-legacy.json", "sidebar-stacked-icon.json", "sidebar-auto-theme.json",
-                     "sidebar-plugin-folder.json", "sidebar-image-icon.json"])
+                     "sidebar-plugin-folder.json", "sidebar-image-icon.json", "sidebar-folder-system-symbol.json"])
     func sidebarLoadsAsRecorded(name: String) throws {
         let (loaded, recorded) = try Self.load(name, as: SidebarDocument.self)
         #expect(loaded == recorded)
@@ -83,6 +83,30 @@ struct ModelFixtureTests {
         let reloaded = try Self.decoder.decode(SidebarDocument.self, from: saved)
         #expect(reloaded.items.first { $0.id == jira }?.liveFolder?.plugin?.id == "cra.jira")
         #expect(reloaded.items.first { $0.id == jira }?.liveFolder?.source == .plugin)
+    }
+
+    /// sidebar.json as Cra 0.1.64 reads a folder: `folderSymbol` is one of Arc's 24 glyphs, and any other value fails
+    /// the whole file (set aside as corrupt, the sidebar starting empty).
+    private struct SidebarBeforeFolderSearch: Decodable {
+        struct Item: Decodable {
+            var id: UUID
+            var folderSymbol: FolderSymbol?
+        }
+        var items: [Item]
+    }
+
+    /// A folder's SF Symbol (Change Icon…'s search, PR #1185) saves under `folderSystemSymbol`, so a Cra from before
+    /// the search still opens the sidebar: that folder shows no icon there, Arc's glyphs stay as they were.
+    @Test func folderSystemSymbolsStayReadableByOlderCra() throws {
+        let (loaded, _) = try Self.load("sidebar-folder-system-symbol.json", as: SidebarDocument.self)
+        let icon = { (n: Int) in loaded.items.first { $0.id == UUID(uuidString: "D0000000-0000-0000-0000-00000000000\(n)")! }?.folderIconPick }
+        #expect(icon(1) == .system("house.fill"))
+        #expect(icon(2) == .arc(.code))
+        #expect(icon(3) == .system("leaf.fill"))
+        let older = try Self.decoder.decode(SidebarBeforeFolderSearch.self, from: Self.encoder.encode(loaded))
+        let symbol = { (n: Int) in older.items.first { $0.id == UUID(uuidString: "D0000000-0000-0000-0000-00000000000\(n)")! }?.folderSymbol }
+        #expect(symbol(1) == .some(nil))
+        #expect(symbol(2) == .code)
     }
 
     /// A newer Cra's source this one doesn't know loads as a plugin folder, not as a corrupt file.
@@ -149,6 +173,17 @@ struct ModelFixtureTests {
         var (legacy, legacyRecorded) = try Self.load("windows-legacy.json", as: WindowPrefs.self)
         legacy.windows[0].id = Self.zero
         #expect(legacy == legacyRecorded)
+    }
+
+    /// A Tidy Tabs group closed on Open folders on cards stays closed after a relaunch (TabGroupCards, #1093). Files from
+    /// before it close none, so every group is open, as it always was.
+    @Test func closedTabGroupsLoadAsRecorded() throws {
+        let (loaded, recorded) = try Self.load("windows.json", as: WindowPrefs.self)
+        let group = UUID(uuidString: "D0000000-0000-0000-0000-00000000000A")!
+        #expect(loaded.collapsedTabGroups == [group] && recorded.collapsedTabGroups == [group])
+        let saved = try #require(JSONSerialization.jsonObject(with: Self.data("recorded", "windows.json")) as? [String: Any])
+        #expect(saved["collapsedTabGroups"] as? [String] == [group.uuidString])
+        #expect(try Self.load("windows-legacy.json", as: WindowPrefs.self).loaded.collapsedTabGroups.isEmpty)
     }
 
     /// A window quit in macOS full screen opens in full screen again. Files from before #426
@@ -305,6 +340,19 @@ struct ModelFixtureTests {
         #expect(!loaded.isRefused(folder: "aeblfdkhhhdcdjpifhhbdiojplfjncoa", inProfile: "Profile 9"))
     }
 
+    /// boosts.json holds the user's own Boosts, and disabled-built-in-boosts.json the ids of the Boosts built into Cra
+    /// that are turned off. A built-in itself is never saved, so each Cra brings its own version of it; an id no Cra
+    /// builds in any more is dropped. A Boost saved before the small wheel handle moved keeps Arc's eighth turn.
+    @Test func boostsLoadAsRecorded() throws {
+        let (saved, recordedSaved) = try Self.load("boosts.json", as: [Boost].self)
+        let (off, recordedOff) = try Self.load("disabled-built-in-boosts.json", as: [UUID].self)
+        let boosts = BuiltInBoosts.merged(saved, off: Set(off))
+        #expect(BuiltInBoosts.saved(boosts) == recordedSaved)
+        #expect(BuiltInBoosts.off(in: boosts) == recordedOff)
+        #expect(try Self.roundTrips(BuiltInBoosts.saved(boosts)))
+        #expect(boosts.first { $0.id == BuiltInBoosts.webStore.id }?.enabled == false)
+    }
+
     /// shared-extensions.json (discussion #595): the shared extensions, the profiles each was taken out of, and the
     /// uninstalls a profile still owes.
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/595"))
@@ -343,6 +391,17 @@ struct ModelFixtureTests {
         #expect(try Self.roundTrips(loaded))
         #expect(try Self.encoder.encode(loaded) == Self.data("recorded", "imported-browsers.json").dropLast())
         #expect(loaded.contains("chrome") && !loaded.contains("brave"))
+    }
+
+    /// mcp.json (Settings ▸ Agents): a file from before Discussion #1183 has no `profiles` and keeps All profiles; a
+    /// limited one keeps its list, each profile once, and drops the remembered selection, which only All profiles keeps.
+    @Test(.bug("https://github.com/VictorKildahl/cra/discussions/1183"), arguments: ["mcp.json", "mcp-profiles.json"])
+    func mcpSettingsLoadAsRecorded(name: String) throws {
+        let (loaded, recorded) = try Self.load(name, as: MCPSettings.self)
+        #expect(loaded == recorded)
+        #expect(MCPSettings.decode(loaded.encoded()) == loaded)
+        #expect(try loaded.encoded() == Self.data("recorded", name).dropLast())
+        #expect(loaded.profileAccess.isLimited == (name == "mcp-profiles.json"))
     }
 
     // MARK: What the old shapes turn into

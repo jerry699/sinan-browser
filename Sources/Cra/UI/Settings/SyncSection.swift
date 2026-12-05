@@ -85,9 +85,8 @@ struct SyncSection: View {
     static let appleAccountSettings = URL(string: "x-apple.systempreferences:com.apple.systempreferences.AppleIDSettings")!
 
     private var iCloudUnavailableReason: String {
-        FileManager.default.ubiquityIdentityToken == nil
-            ? L10n.tr("Sign in to iCloud in System Settings to sync this way.")
-            : L10n.tr("This build of Cra cannot use iCloud. The signed release can.")
+        // CraCore decides the words (#1167: with iCloud Drive off it names that too); L10n is out of reach there.
+        L10n.tr(ICloudSyncUnavailable.reason(hasIdentity: FileManager.default.ubiquityIdentityToken != nil))
     }
 
     private var status: String {
@@ -133,7 +132,7 @@ struct SyncSection: View {
     }
 
     private func exportBundle() {
-        let panel = folderPanel(prompt: "Export", message: "Choose where to save a “Cra” folder with your sidebar, settings, shortcuts and easels.")
+        let panel = folderPanel(prompt: L10n.tr("Export"), message: "Choose where to save a “Cra” folder with your sidebar, settings, shortcuts and easels.")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         sync.export(to: url) { notice = $0.map { "Not exported: \($0)" } ?? "Exported to \((url.path as NSString).abbreviatingWithTildeInPath)/Cra." }    }
 

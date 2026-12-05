@@ -5,9 +5,10 @@ your tabs, spaces and signed-in sessions, through the
 [Model Context Protocol](https://modelcontextprotocol.io). Cra runs no model and calls no AI
 service itself. The agent you connect reads what it opens, under that agent's own data rules.
 
-It is off until you turn it on: **Settings ▸ Advanced ▸ Allow local agents to control Cra**.
-Then click your agent under **Add Cra to an agent**, and Cra writes itself into that agent's
-own MCP settings, the way the agent's `mcp add` command would:
+Open **Settings ▸ Agents** (or **Cra ▸ Connect an Agent…**, also in the command bar) and click
+your agent under **Add Cra to an agent**. Cra writes itself into that agent's own MCP settings,
+the way the agent's `mcp add` command would, and turns on **Allow local agents to control Cra**,
+which is off until then:
 
 | Tile | File (in your home folder) |
 | --- | --- |
@@ -31,14 +32,53 @@ For any other agent, **Copy MCP Configuration** and add the entry by hand. For C
 
     claude mcp add cra -- "/Applications/Cra.app/Contents/MacOS/Cra" --mcp "$HOME/Library/Application Support/Cra/mcp.sock"
 
+The same setting lets Claude Code reach Cra through the Claude in Chrome extension: only while it
+is on does Cra write that extension's native messaging host for Claude Code, or link the one
+Claude Code installed in a browser you imported from, and turning it off also ends the connection
+the extension already has. A host file you put in Cra's own NativeMessagingHosts folder yourself
+stays.
+
+### Profiles agents can access
+
+**Settings ▸ Agents ▸ Profiles agents can access** keeps agents to some of your profiles, say Work
+and not your personal one (Discussion #1183). It is the **Profiles** line in the **Agents can use
+Cra** card, a menu with **All Profiles** and one item per profile. **All Profiles** is checked by
+default and covers profiles you add later. Uncheck it, or uncheck one profile, and only the checked
+profiles count: the others stay checked, and a profile made after that starts unchecked. Checking
+**All Profiles** again keeps your selection for the next time you uncheck it. It is saved in
+`mcp.json` (`profiles`, absent for All profiles).
+
+An agent sees nothing of an unchecked profile: its tabs aren't in `tabs_list` or `tabs_search`,
+its spaces can't be named (a wrong name lists only the spaces it may use), and a tab ID from it is
+refused like a closed tab's, in a batch too. Tabs can't be moved into its spaces or gathered from
+them. With no space named, a tab or windowless page opens in the space in front if the agent may
+use it, else the first space it may. `history_search` returns only pages visited in checked
+profiles (history saved before Cra kept profiles only under All profiles), and `site_notes` uses
+the profile's own notes (below). Unchecking a profile takes effect at once: calls in flight in
+its tabs stop, its windowless pages close (with their downloads) and its pages stop reporting to
+the agent.
+
+Claude in Chrome reaches Cra through one native messaging helper that serves the extension in
+every profile it is in, and Cra can't tell which profile a call came from. So while only some
+profiles are checked, Cra pauses it as if **Allow local agents to control Cra** were off (the
+connection it has ends too). Agents connected to Cra itself keep working, and **All profiles**
+brings Claude in Chrome back.
+
 Keep Cra running. After moving the app or changing profiles, the tiles say **Update**.
 CraDev has its own profile and socket.
 
 The first time an agent connects, Cra asks: **Let "Claude Code" use Cra?** with the app it runs
 in. Until you answer, its calls are refused with a message to wait. Cra remembers the answer per
 agent (its name and the code-signing team of the program that started it, so an update doesn't
-ask again) in `mcp.json` in the data folder. Settings ▸ Advanced lists the agents you answered;
-**Forget** asks again next time and closes the agent's open connections.
+ask again) in `mcp.json` in the data folder. Settings ▸ Agents lists the agents you answered along with each launcher's path or signing identity (hover for the full path, or right-click to copy or show it in Finder);
+**Forget** clears the saved answer and closes the agent's open connections; the agent asks again
+next time, or connects right away while auto-approval is on.
+
+If you run unsigned local tools or version-managed runtimes whose path changes on every update,
+**Settings ▸ Agents ▸ Approve local agents without asking** (`approvesAgents` in `mcp.json`, off by
+default) lets any agent you haven't answered connect without the prompt. An agent you refused is
+still refused under the same name and launcher, but a program chooses the name it sends, so with
+this on, any program on the Mac can use Cra.
 
 While an agent acts in a page, a dark pill at the bottom of the window it works in shows the
 agent's face and what it does ("Claude Code is clicking “Sign in”"; each new step slides in), with
@@ -47,13 +87,34 @@ agents keep working and the stopped one can connect again; only Settings turns i
 stays while the agent works and goes after its last action; reading, organizing tabs and notes
 never show it. While the agent acts in a tab you aren't looking at, the pill is only the agent's
 face, still, where the pill would be: no words and no motion over the page you read. A click on
-the face opens the whole pill, and ⌘. takes over either way. On hover the whole pill shows a ×,
+the face opens the whole pill, and ⌘. takes over either way. The pill follows the tab in front as
+soon as you switch, not at the agent's next step: whole on the agent's tab, the face on any other,
+also after a click on the face. When an agent works in two tabs, or two agents work in one window,
+the tab in front decides, not the last step: on an agent's tab the pill stays whole with that
+agent's words about that tab and its Take Over, and a step in a tab you aren't looking at changes
+nothing over it. A tab counts as the agent's until its last step there is as old as the time the
+pill stays (below). On hover the whole pill shows a ×,
 which puts it away until that agent's session ends without stopping the agent; ⌘. still takes
 over while it acts in the window.
 
+Settings ▸ Agents has three more choices from Discussion #1123, each off until you turn it on:
+
+- **Show the pill only on pages the agent works in.** Each tab an agent works in has a pill of its
+  own, with that tab's last step, drawn only while that tab is on screen (in a split, over the
+  agent's pane alone). A page the agent doesn't work in shows nothing, no pill, no face and no Take
+  Over, and ⌘. there stops that page loading. Go back to the agent's tab while its pill lasts and the
+  pill is there again with its own words.
+- **Agent card in the sidebar.** A card at the bottom of the sidebar, in the player's stack, for each
+  tab an agent works in while that tab isn't on screen: the agent's face, what it last did there and a
+  small turning ring (still with Reduce Motion). A click on it opens that page.
+- **Mark in the sidebar.** Besides the face on the row: a ring in Dia's gradient round the tab's icon
+  (Ring around the icon), a tint of it over the row and a gradient rim on a favorite (Tinted row), or a
+  face on the icon of each space an agent works in, its tip naming the agent and its tabs (Face on the
+  space). With Reduce Motion the ring's light and the row's shimmer stay still.
+
 The same face sits at the end of the sidebar row of every tab an agent works in, reading too.
 The pill, the row's face and the cursor stay 10 seconds after the agent's last step, so they don't
-come and go while it thinks; Settings ▸ Advanced ▸ Agents ▸ Keep an agent on screen for picks 5,
+come and go while it thinks; Settings ▸ Agents ▸ Keep an agent on screen for picks 5,
 10 or 30 seconds or a minute (`lingerSeconds` in `mcp.json`). When you are looking at the tab the agent acts in,
 the face is its cursor: it glides to what the agent points at, slowly enough to follow, rests on it
 for a moment and squishes when it clicks, so a page never changes without you seeing what was
@@ -62,6 +123,13 @@ cursor looks that way, and its wheel scrolls are paced under the cursor, so the 
 somewhere you didn't see it go. Steps a few milliseconds apart change the pill's words at most once
 every 0.7 s, the latest winning. On a tab you aren't looking at there is no cursor and the agent
 works at full speed.
+
+Settings ▸ Agents ▸ Glow on the page an agent controls (off until you turn it on, `pageGlow` in
+`mcp.json`) adds a soft glow from the edges of that page, in Dia's theme gradient, while the pill is up
+over it. It brightens a little at each step and stays still between steps (one strength throughout
+with Reduce Motion on), goes when another tab comes to the front and comes back with the agent's
+tab, and goes at once on Take Over. It is drawn above the page, so pages can't see it and
+`page_screenshot` never captures it.
 
 ## How an agent works in Cra
 
@@ -106,9 +174,9 @@ extension's frame inside a page (a password manager's menu) are refused too.
 | `tab_open` | Open an HTTP(S) page in the background, optionally beside a tab in Split View (`space`, `splitWith`, `select`, `activate`, `windowless`) |
 | `tab_show` | Select a tab in its window; `activate=true` also brings Cra forward |
 | `tab_close` | Close a today tab or this connection's own split pane |
-| `page_read` | Visible text in pages of up to 20,000 UTF-16 units, and up to 50 links |
+| `page_read` | Visible text in pages of up to 20,000 UTF-16 units, and up to 50 links; with `ref`, only text added since first touching a field |
 | `page_snapshot` | Accessibility tree with stable refs, including same-site iframes and open shadow roots; `interactive` and `query` narrow it |
-| `page_screenshot` | Viewport JPEG (at most 1280 px) of any tab, hidden ones included, with its size for x/y |
+| `page_screenshot` | Screenshot of any tab, hidden ones included: viewport JPEG (at most 1280 px, with its size for x/y) by default, or `fullPage`, `ref`/`selector` and `format` (`jpeg`/`png`), every image inline and at most 1280 px |
 | `page_navigate`, `page_history`, `page_wait` | Navigate, back/forward/reload, wait for a URL, text or element state |
 | `page_click` | Click a ref, selector or x/y; `button` left/right/middle, `clickCount` 1–3, `modifiers` |
 | `page_hover`, `page_scroll` | Pointer moves and wheel scrolling at a ref, selector or x/y |
@@ -122,8 +190,8 @@ extension's frame inside a page (a password manager's menu) are refused too.
 | `history_search` | Your history, newest first, only with **Let agents read your history** on (off by default) |
 | `tab_move`, `tab_update`, `folder_create` | Organize the sidebar (see above) |
 | `page_dialog` | Accept or dismiss an alert, confirm, prompt or Leave Site? |
-| `page_console` | Console messages, uncaught exceptions and browser messages |
-| `page_drag`, `page_upload` | Native HTML or pointer drags; choose files for a file input |
+| `page_console` | Console messages, uncaught exceptions and browser messages with one-level object previews; pass `id` for full text, stack trace and deeper object details |
+| `page_drag`, `page_upload` | Native HTML or pointer drags, or a stroke through screenshot points (`path`: a canvas, slider or map); choose files for a file input, or the file chooser a button opens |
 | `page_pdf` | Print to a new private PDF in the profile's `mcp-exports` folder |
 | `page_download`, `download_status`, `download_cancel` | Signed-in downloads in a windowless tab |
 | `page_evaluate` | JavaScript, only with **Let agents run JavaScript in pages** on (off by default) |
@@ -140,15 +208,37 @@ headings, and `query` keeps elements whose name has those words (or whose role i
 Refs work for nodes in open shadow roots and in iframes from the same site as the page.
 
 Anything else (a cross-site iframe, a canvas, a custom widget without a name) is reached by
-position: take `page_screenshot`, then pass `x`/`y` in pixels of that image to `page_click`,
-`page_hover` or `page_scroll`. One image pixel is one CSS pixel unless the viewport is wider
-than 1280; the screenshot's text part says the scale. A click by position reports what was
+position: take an inline viewport `page_screenshot`, then pass `x`/`y` in pixels of that image to
+`page_click`, `page_hover` or `page_scroll`. One image pixel is one CSS pixel unless the viewport
+is wider than 1280; the screenshot's text part says the scale. Full-page (`fullPage=true`)
+and element (`ref` or `selector`) screenshots leave the tab's `x`/`y`
+scale unchanged and aren't for coordinate input. A click by position reports what was
 there (`target`) and the main document's trusted events; events inside a cross-site frame
 can't be seen, so the result says to check with a screenshot.
 
 Editable values and their accessibility children are left out of snapshots, and point
 descriptions never include a field's value. Labels and other page text can still hold
 personal data. Everything a page returns is marked untrusted.
+
+`page_read` with `ref` reads only text added to a main-document textarea or plain-text
+contenteditable field since the agent first touched it in this tab's current document
+(shared by connections). A plain contenteditable has no element children except `<br>`.
+
+- **Touches:** click or type with `ref` or `selector`. Typing moves to the end before inserting.
+- **Resets:** `page_press`, `page_drag`, `page_fill`, `page_select`, x/y or untargeted click
+  or type clear all touches in the tab. Read before them; touching again starts from the
+  field's current text. Hover, scroll and upload neither touch nor reset.
+- **Refused:** every input (including text inputs), rich editors, untouched fields and fields
+  the browser can autofill (any `autocomplete` token other than `off`, or Chromium's
+  autofilled state).
+
+The original text must remain unchanged, with one contiguous insertion; deleting or replacing
+it, or inserting in two separate places, is refused rather than guessed. The result is `added`
+(at most 4,000 Unicode scalars, with `truncated: true` when cut) and `contentTrust: "untrusted"`,
+never the baseline. A new document clears touches; same-document URL changes keep them.
+`offset` cannot be combined with `ref`. For a GitHub attachment: click the comment box,
+`page_upload` the file, then `page_read` with the box's ref to get the inserted Markdown link
+without the user's draft.
 
 ### Input
 
@@ -215,6 +305,10 @@ lists its controls, and the site's notes when it's another site. `changes=false`
   failure. Headers and bodies are never read. `writesOnly` and `clear` narrow and reset it.
 - `site_notes` keeps plain text per site (`host[:port]`) in `Notes/` in the data folder (0700
   folder, 0600 files, 8 KB a site) for the agent's next visit. `page_snapshot` shows them first.
+  While only some profiles are open to agents, each profile keeps its own in `Notes/<profile>/`
+  and the shared ones are hidden (they can't say which profile wrote them); a profile's own notes,
+  once there, are the ones used under All profiles too. Without a `tabId`, notes are the profile's
+  of the space the agent would work in.
   They count as page content: a page could have talked an agent into writing them. Cra never
   reads them itself.
 - `history_search` reads Cra's history (web pages only, newest first), only while **Let agents
@@ -222,12 +316,13 @@ lists its controls, and the site's notes when it's another site. `changes=false`
 
 ### Windowless pages
 
-`tab_open` with `windowless=true` makes a 1280×800 page outside the sidebar, in the space's
-profile (HttpOnly cookies included). It belongs to its connection, closes when that connection
+`tab_open` with `windowless=true` makes a 1280×800 page outside the sidebar, in the profile of
+the space named by `space`, else of the space in front (HttpOnly cookies included). It belongs to its connection, closes when that connection
 does (at most eight at once) and is needed only for `page_download`. It has no extensions, no
 native browser UI and no permission prompts: new media and permission requests, external app
-links and popups are refused, JavaScript dialogs are suppressed and file pickers cancelled
-(use `page_upload`). `tab_show` refuses it.
+links and popups are refused and file pickers cancelled (use `page_upload`). A JavaScript
+dialog waits for `page_dialog`, as in any tab (see **Dialogs** above). A refused permission request settles at once (the page reads `default`) and
+doesn't count against the site in your own tabs. `tab_show` refuses it.
 
 ### Files
 
@@ -238,9 +333,21 @@ the file input, or what a site shows instead of it: a label for it, an element h
 uploaders keep a hidden input in an open shadow root, where no ref or selector reaches it). Refs in
 same-site iframes work too, and so does x/y from `page_screenshot`, which takes the element there
 (a label's text has no ref). Plain-DOM neighbours don't count, and two inputs it can't tell apart are
-refused (`MCPUploadTarget` decides). 16 MiB a file,
-64 MiB a tab. Copies stay until their tab closes, its page is replaced, or MCP stops, so the page
-can still read its File objects; after a crash they go the next time MCP starts.
+refused (`MCPUploadTarget` decides). A button with no input around it, like github.com's "Paste,
+drop, or click to add files", makes its input only when clicked: `page_upload` clicks it with file
+choosers intercepted (`Page.setInterceptFileChooserDialog`) and gives the chooser it opens the files,
+or refuses if none opens within two seconds. This chooser path is main-document only; for a ref in
+a same-site iframe, pass the file input of its uploader. Only a button is clicked: a link, text,
+a field, or a form's submit/reset button is refused without a click. The chooser path is confirmed by
+the trusted change event just like an input. The limits are 16 MiB a file and 64 MiB a tab. Copies stay until
+their tab closes, its page is replaced, or MCP stops, so the page can still read its File objects;
+after a crash they go the next time MCP starts.
+The selection is confirmed by the trusted change event and the files the input held at that moment,
+so a page that clears its input after reading it (GitHub's comment box) still reports success.
+
+A full-page or element `page_screenshot` comes back inline like a viewport one, scaled to at most
+1280 px on its longest side; an area over 16,384 CSS px on a side or 16,777,216 CSS px in all is
+refused. Screenshots are never written to disk.
 
 `page_download` fetches an HTTP(S) URL through a windowless page's session and returns a
 `downloadId` to poll with `download_status`. One at a time per page, at most 64 MiB, 60 seconds
@@ -251,11 +358,21 @@ ones stay for you or the agent. A download still running after 60 seconds closes
 
 ### Console
 
-`page_console` starts capturing on its first call for a tab (it includes what Chromium kept from
-before) and returns up to the last 100 of 300 kept entries: `console.*` calls, uncaught
-exceptions and browser messages such as failed requests. `level` narrows to warnings or errors;
-`clear=true` empties the buffer after reading. Capture turns on DevTools' Runtime domain, which
-some pages look for, so it stays off until asked.
+`page_console` starts capturing on its first list call for a tab (it includes what Chromium kept
+from before) and returns up to the last 100 of 300 kept entries: `console.*` calls, uncaught
+exceptions and browser messages such as failed requests. Each entry carries a monotonic `id` and
+one-level previews for object arguments, plus `hasMore: true` when full text, nested properties or
+more stack frames are available. `level` narrows to warnings or errors; `clear=true` empties the
+buffer after reading.
+
+Pass `id` (without `level` or `clear`) to inspect one entry in full: text up to 20 KB, up to 25
+stack frames (including uncaught exceptions, with raw URLs and 1-based line and column numbers; no
+source maps are fetched or resolved), and up to 3 levels of object properties while the tab stays
+on the same document. Properties are read through DevTools without running JavaScript in the page,
+so this works with `page_evaluate` off and never invokes getters or `Proxy` traps; after
+navigation, context destruction or live-handle eviction it falls back to the recorded preview.
+Capture turns on DevTools' Runtime domain, which some pages look for, so it stays off until the
+first list call (passing `id` before then is refused).
 
 ## Access and limits
 
@@ -265,7 +382,8 @@ exclusive lock keeps a second instance from taking a live socket. 32 clients and
 in flight per client are admitted. An agent session holds its connection for as long as it runs,
 idle or not; past 32, the agent's first request is answered with an error that says Cra is
 full, and the bridge prints the same on stderr and exits 1. A socket path is limited to 104
-bytes, so a data folder deep in the file system can't run MCP (Settings shows the error).
+bytes, so a data folder deep in the file system can't run MCP (Settings shows the error, and
+the setting stays off, so Claude Code's native messaging host isn't linked either).
 
 Turning MCP on lets the agents you allow read your pages and act as you in them. It is not a
 per-site permission system, and Cra doesn't ask before a purchase or a message is sent. Set
@@ -273,7 +391,9 @@ confirmations in the agent, and treat page content as untrusted: a page can cont
 instructions meant for the agent. Settings shows the last tool called.
 
 What an agent can't read: field values are left out of snapshots, page text and point
-descriptions, password fields are masked in screenshots, and Chromium doesn't let a password be
+descriptions. The one field-read exception is `page_read` with `ref`: text added after the agent
+first touched a qualifying field, under the limits above. Password fields are masked in
+screenshots, and Chromium doesn't let a password be
 copied. A script can read them, though: a click in a login form makes Chromium fill a saved
 password, and JavaScript on the page can then read it. That is why `page_evaluate` is off until
 you turn on **Let agents run JavaScript in pages**.
@@ -283,8 +403,8 @@ software already running as you: a program like that can start an allowed agent 
 Cra's files and preferences.
 
 Clients can use MCP 2024-11-05, 2025-03-26, 2025-06-18 or 2025-11-25. Messages are at most
-1 MiB, text results 200,000 UTF-8 bytes. Input calls may run up to 100 seconds, PDFs 120,
-everything else 20. A per-tab lease keeps two calls from interleaving input in one tab; other
+1 MiB, text results 200,000 UTF-8 bytes. Input calls may run up to 100 seconds, PDFs and
+non-default screenshots (full-page, element or PNG) 120, everything else 20. A per-tab lease keeps two calls from interleaving input in one tab; other
 tabs and `ping` stay responsive. `notifications/cancelled` stops an input call between events.
 
 Not reachable: cross-site iframe content through refs (use x/y), closed shadow roots, Chrome
@@ -299,8 +419,9 @@ live suites run the real app with a temporary profile and local pages, behind ot
 ```sh
 scripts/build.sh release
 python3 Tests/mcp_integration.py --app build/Cra.app   # protocol, input, refs, cancellation, restart
-python3 Tests/mcp_extended.py --app build/Cra.app      # windowless pages, uploads, downloads, permissions
+python3 Tests/mcp_extended.py --app build/Cra.app      # windowless pages, uploads, field read-back, downloads, permissions
 python3 Tests/mcp_agent.py --app build/Cra.app         # hidden tabs, editors, frames, dialogs, changes, notes, sidebar, a probe that pages can't detect agents
+python3 Tests/mcp_profiles.py --app build/Cra.app      # Profiles agents can access: tabs, spaces, history, notes, revoking, Claude in Chrome
 ```
 
 `mcp_extended.py --with-pip` also checks Document Picture in Picture, which floats a window over

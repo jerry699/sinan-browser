@@ -19,6 +19,7 @@ struct SpaceIconPicker: View {
 
     @State private var tab = 0
     @State private var query = ""
+    @State private var symbolQuery = ""
     @State private var hovered: String?
     @FocusState private var searchFocused: Bool
 
@@ -44,29 +45,24 @@ struct SpaceIconPicker: View {
             }
             .padding(.top, 13.5)
             if tab == 0 {
-                HStack(spacing: 5) {
-                    Image(systemName: "magnifyingglass").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
-                    TextField(L10n.tr("Search"), text: $query).textFieldStyle(.plain).font(.system(size: 13)).focused($searchFocused)
-                }
-                .padding(.horizontal, 8)
-                .frame(height: 27)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.07)))
-                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(Color.accentColor.opacity(searchFocused ? 0.75 : 0), lineWidth: 3))
-                .padding(.horizontal, 8)
-                .padding(.top, 9.5)
+                IconPickerSearchField(text: $query, focused: $searchFocused).padding(.horizontal, 8).padding(.top, 9.5)
                 emojiGrid
             } else if tab == 1 {
-                SpaceSymbolGrid(current: currentSymbol, onPick: onPickSymbol)
+                SpaceSymbolGrid(current: currentSymbol, query: $symbolQuery, searchFocused: $searchFocused, onPick: onPickSymbol)
             } else {
                 SpaceImageTab(current: currentImage, onPick: onPickImage)
             }
         }
         .frame(width: 272, height: 272)
+        .background(IconPickerEscapeWatch(searchText: tab == 0 ? query : tab == 1 ? symbolQuery : "") {
+            query = ""
+            symbolQuery = ""
+        })
         .onAppear {
             tab = currentImage != nil ? 2 : (currentSymbol == nil ? 0 : 1)
             searchFocused = true
         }
+        .onChange(of: tab) { _, tab in searchFocused = tab != 2 }
     }
 
     private var emojiGrid: some View {
@@ -126,43 +122,273 @@ struct SpaceIconPicker: View {
     }
 }
 
-/// The Icon tab: Arc's 56 glyphs first, then Cra's extras, as SF Symbols (scrolls past the first
-/// seven rows). No search, matching Arc's Icon tab.
-struct SpaceSymbolGrid: View {
-    let current: String?
-    let onPick: (String) -> Void
-    @State private var hovered: String?
+/// Esc closes the icon picker it sits in, as Arc's does (IconPickerEscape): a space's, a split's, a tab's or a folder's.
+struct IconPickerEscapeWatch: NSViewRepresentable {
+    /// What the search field shows: "" on the Image tab, which has none.
+    var searchText = ""
+    var clearSearch: () -> Void = {}
 
-    /// Arc's order, then Cra's extras (`SpaceIcon.pickerSymbols`).
-    static let symbols = SpaceIcon.pickerSymbols
+    func makeNSView(context: Context) -> IconPickerEscapeView { IconPickerEscapeView() }
+
+    func updateNSView(_ view: IconPickerEscapeView, context: Context) {
+        view.searchText = searchText
+        view.clearSearch = clearSearch
+    }
+}
+
+/// NSPopover makes its own window key only when the window it hangs from can't become key (AppKit's
+/// showRelativeToRect:ofView:preferredEdge:, read on macOS 26). A browser window can, so it stays key under the picker
+/// and Esc is that window's press: it never reached the popover's window, whose cancelOperation: is what closes a
+/// popover on Esc. While this view is in a picker's window it sees the app's key presses first, and takes an Esc pressed
+/// there or in a window the picker hangs from.
+final class IconPickerEscapeView: NSView {
+    var searchText = ""
+    var clearSearch: () -> Void = {}
+    private var monitor: Any?
+    /// Every picker made: the one whose window is on screen is open (`cra://debug?iconPicker=`).
+    private static let all = NSHashTable<IconPickerEscapeView>.weakObjects()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        Self.all.add(self)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        guard window != nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self else { return event }
+            return self.handle(event)
+        }
+    }
+
+    deinit { if let monitor { NSEvent.removeMonitor(monitor) } }
+
+    private func handle(_ event: NSEvent) -> NSEvent? {
+        guard let picker = window, picker.isVisible, let pressedIn = event.window,
+              sequence(first: picker, next: { $0.parent }).contains(where: { $0 === pressedIn }) else { return event }
+        let hasMarkedText = (pressedIn.firstResponder as? NSTextInputClient)?.hasMarkedText() == true
+        guard let outcome = IconPickerEscape.outcome(keyCode: event.keyCode, modifiers: event.modifierFlags.rawValue,
+                                                     isRepeat: event.isARepeat, searchText: searchText,
+                                                     hasMarkedText: hasMarkedText) else { return event }
+        let place = pressedIn === picker ? "in the picker" : "in the window under it"
+        switch outcome {
+        case .close:
+            CraLog.note("icon picker escape \(place): closes it")
+            // The popover's window closes its popover (performClose:) on cancelOperation:, as a transient one does on Esc.
+            picker.cancelOperation(nil)
+        case .clearSearch:
+            CraLog.note("icon picker escape \(place): clears the search")
+            clearSearch()
+        }
+        return nil
+    }
+
+    /// `cra://debug?iconPicker=`: "shown search=<text>" while a picker is on screen, else "closed".
+    static var readout: String {
+        guard let open = all.allObjects.first(where: { $0.window?.isVisible == true }) else { return "closed" }
+        return "shown search=\(open.searchText)"
+    }
+
+    /// The open picker's window: `cra://debug?key=…&target=iconPicker` types into its search field.
+    static var shownWindow: NSWindow? { all.allObjects.lazy.compactMap(\.window).first { $0.isVisible } }
+}
+
+/// The Emoji and Icon tabs' search field. Only one is on screen at a time, so they share the focus.
+struct IconPickerSearchField: View {
+    @Binding var text: String
+    var focused: FocusState<Bool>.Binding
+    var onSubmit: () -> Void = {}
 
     var body: some View {
-        ScrollView {
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(31), spacing: 0), count: 8), spacing: 0) {
-                ForEach(Self.symbols, id: \.self) { name in
-                    Image(systemName: name)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.primary)
-                        .frame(width: 31, height: 31)
-                        .background(
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .fill(Color.primary.opacity(name == current ? 0.16 : hovered == name ? 0.1 : 0))
-                                .frame(width: 29, height: 29)
-                        )
-                        .contentShape(Rectangle())
-                        .onHover { hovered = $0 ? name : (hovered == name ? nil : hovered) }
-                        .onTapGesture { onPick(name) }
+        HStack(spacing: 5) {
+            Image(systemName: "magnifyingglass").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+            TextField(L10n.tr("Search"), text: $text).textFieldStyle(.plain).font(.system(size: 13)).focused(focused)
+                .onSubmit(onSubmit)
+        }
+        .padding(.horizontal, 8)
+        .frame(height: 27)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.07)))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .strokeBorder(Color.accentColor.opacity(focused.wrappedValue ? 0.75 : 0), lineWidth: 3))
+    }
+}
+
+/// The Icon tab: Arc's 56 glyphs first, then Cra's extras, as SF Symbols. Arc's Icon tab has no
+/// search; Cra's searches every SF Symbol the Mac can draw (SFSymbolCatalog), by name and by the
+/// SF Symbols app's keywords, and its menu browses them by category. A folder's picker is the same
+/// grid on its own list, Arc's folder glyphs first (FolderIconPicker).
+struct SpaceSymbolGrid: View {
+    let current: String?
+    @Binding var query: String
+    var searchFocused: FocusState<Bool>.Binding
+    /// The grid before anything is typed. Search results are always SF Symbols.
+    let suggestions: [String]
+    /// What draws a suggestion that isn't an SF Symbol (Arc's folder glyphs), and its name.
+    let artwork: (String) -> (image: NSImage, title: String)?
+    let onPick: (String) -> Void
+    @State private var scope: SFSymbolCatalog.Scope
+
+    /// Arc's order, then Cra's extras (`SpaceIcon.pickerSymbols`).
+    static var symbols: [String] { SpaceIcon.pickerSymbols }
+
+    /// `cra://debug?symbolPicker=`: what the grid shows while the Icon tab is on screen, nil when no
+    /// picker is. A popover's onDisappear comes late, after its window has closed or even after the
+    /// next picker's grid has appeared, so the open window decides, and a grid only clears its own.
+    static var readout: String? { IconPickerEscapeView.shownWindow == nil ? nil : shown?.text }
+    private static var shown: (grid: UUID, text: String)?
+    @State private var id = UUID()
+
+    private var catalog: SFSymbolCatalog { .mac }
+
+    init(current: String?, query: Binding<String>, searchFocused: FocusState<Bool>.Binding,
+         suggestions: [String] = SpaceSymbolGrid.symbols, artwork: @escaping (String) -> (image: NSImage, title: String)? = { _ in nil },
+         onPick: @escaping (String) -> Void) {
+        self.current = current
+        _query = query
+        self.searchFocused = searchFocused
+        self.suggestions = suggestions
+        self.artwork = artwork
+        self.onPick = onPick
+        // Set here, not in onAppear: a scope set after the first frame counts as a change, and a
+        // change scrolls the grid to the top, away from the current symbol.
+        _scope = State(initialValue: SFSymbolCatalog.mac.openingScope(current: current, suggestions: suggestions))
+    }
+
+    var body: some View {
+        // Searched once per pass. Hover lives in the cells, so moving the pointer over the grid
+        // doesn't run it again.
+        let results = catalog.pickerResults(query: query, scope: scope, suggestions: suggestions)
+        VStack(spacing: 0) {
+            HStack(spacing: 4) {
+                // Return picks the first match of a search.
+                IconPickerSearchField(text: $query, focused: searchFocused) {
+                    if let pick = catalog.returnPick(query: query, scope: scope, suggestions: suggestions) { onPick(pick) }
+                }
+                scopeMenu
+            }
+            .padding(.horizontal, 8)
+            .padding(.top, 9.5)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(31), spacing: 0), count: 8), spacing: 0) {
+                        ForEach(results, id: \.self) { name in
+                            SpaceSymbolCell(name: name, artwork: artwork(name), isCurrent: name == current) { onPick(name) }
+                        }
+                    }
+                    .padding(.horizontal, 11)
+                    .padding(.top, 8)
+                    .padding(.bottom, 8)
+                }
+                // The scroller flashes once as the tab opens, so it shows there is more below the
+                // first rows (Victor, 20 Nov 2026, PR #638).
+                .scrollIndicatorsFlash(onAppear: true)
+                .overlay {
+                    if results.isEmpty { Text(L10n.tr("No Symbols")).font(.system(size: 13)).foregroundStyle(.secondary) }
+                }
+                .onAppear { if let current { proxy.scrollTo(current, anchor: .center) } }
+                .onChange(of: query) { scrollToTop(proxy, of: results) }
+                .onChange(of: scope) { scrollToTop(proxy, of: results) }
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .onChange(of: results, initial: true) {
+            Self.shown = (id, "scope=\(scopeName) search=\(query) count=\(results.count) first=\(results.first ?? "none")")
+        }
+        .onDisappear { if Self.shown?.grid == id { Self.shown = nil } }
+    }
+
+    private var scopeMenu: some View {
+        Menu {
+            Picker(L10n.tr("Symbols"), selection: $scope) {
+                Label(L10n.tr("Suggested"), systemImage: "star").tag(SFSymbolCatalog.Scope.suggested)
+                Label(L10n.tr("All Symbols"), systemImage: "square.grid.2x2").tag(SFSymbolCatalog.Scope.all)
+                Divider()
+                ForEach(catalog.categories) { c in
+                    Label(L10n.tr(c.title), systemImage: c.icon).tag(SFSymbolCatalog.Scope.category(c.id))
                 }
             }
-            .padding(.horizontal, 11)
-            .padding(.top, 11)
-            .padding(.bottom, 8)
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            Image(systemName: scopeIcon).font(.system(size: 13, weight: .medium))
         }
-        // The popover fits Arc's seven rows exactly, so nothing shows that Cra's extras are below:
-        // the scroller flashes once as the tab opens (Victor, 20 Nov 2026, PR #638).
-        .scrollIndicatorsFlash(onAppear: true)
-        .frame(maxHeight: .infinity, alignment: .top)
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .frame(width: 27, height: 27)
+        .foregroundStyle(.secondary)
+        .help(L10n.tr("Symbol Category"))
     }
+
+    private var scopeIcon: String {
+        switch scope {
+        case .suggested: "star"
+        case .all: "square.grid.2x2"
+        case .category(let id): catalog.categories.first { $0.id == id }?.icon ?? "square.grid.2x2"
+        }
+    }
+
+    private var scopeName: String {
+        switch scope {
+        case .suggested: "suggested"
+        case .all: "all"
+        case .category(let id): id
+        }
+    }
+
+    private func scrollToTop(_ proxy: ScrollViewProxy, of results: [String]) {
+        if let first = results.first { proxy.scrollTo(first, anchor: .top) }
+    }
+}
+
+/// A cell of the Icon tab's grid. Hover is the cell's own state: in the grid it would rerun the
+/// search for every cell the pointer crosses.
+private struct SpaceSymbolCell: View {
+    let name: String
+    let artwork: (image: NSImage, title: String)?
+    let isCurrent: Bool
+    let pick: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        glyph
+            .foregroundStyle(.primary)
+            .frame(width: 31, height: 31)
+            .background(
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(Color.primary.opacity(isCurrent ? 0.16 : hovered ? 0.1 : 0))
+                    .frame(width: 29, height: 29)
+            )
+            .contentShape(Rectangle())
+            .onHover { hovered = $0 }
+            .onTapGesture(perform: pick)
+            .help(artwork?.title ?? name)
+            .accessibilityElement()
+            .accessibilityLabel(artwork?.title ?? name)
+            .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { pick() }
+    }
+
+    @ViewBuilder private var glyph: some View {
+        if let artwork {
+            // Arc's folder glyphs, at the size Arc's folder picker drew them.
+            Image(nsImage: artwork.image).resizable().scaledToFit().frame(width: 14, height: 14)
+        } else {
+            SpaceSymbolImage(name: name, size: 13, weight: .medium)
+        }
+    }
+}
+
+extension SFSymbolCatalog {
+    /// The symbols this Mac can draw. Built the first time the Icon tab opens.
+    static let mac = SFSymbolCatalog(platform: .macOS, version: ProcessInfo.processInfo.operatingSystemVersion)
 }
 
 /// The Image tab (not in Arc): a PNG or SVG, or any picture, from a file chooser or dropped on the

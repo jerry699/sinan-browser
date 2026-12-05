@@ -1,0 +1,63 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>zoom</title>
+<!-- The shape of opening a picture on Weibo: the thumbnail is on the page, a click grows it to full size over
+     ~350 ms while the full-size image is loading. Measures, per open: when the big image is loaded, when it is
+     first painted, and how the main thread's frames run during the zoom. -->
+<body style="margin:0;background:#000;overflow:hidden">
+<div id="stage" style="position:fixed;inset:0"></div>
+<pre id="out" style="position:relative;z-index:9;margin-left:560px;white-space:pre-wrap;font:13px -apple-system,sans-serif;color:#8f8">running…</pre>
+<script>
+const TAG = new URLSearchParams(location.search).get('tag') || 'x';
+const R = { tag: TAG, chrome: (navigator.userAgent.match(/Chrome\/(\S+)/) || [])[1], visibility: document.visibilityState, opens: [], error: null };
+const nap = ms => new Promise(r => setTimeout(r, ms));
+const rnd = () => Math.random().toString(36).slice(2);
+
+async function openOnce(i) {
+  const stage = document.getElementById('stage');
+  stage.innerHTML = '';
+  const thumb = document.createElement('img');
+  thumb.src = '/samples/thumb.jpg?t=' + rnd();
+  thumb.style.cssText = 'position:absolute;left:40px;top:60px;width:120px;height:160px;object-fit:cover';
+  stage.appendChild(thumb);
+  await new Promise(r => { thumb.onload = r; thumb.onerror = r; });
+  await nap(120);
+  // The click: the viewer's box starts at the thumbnail and grows to the picture's fitted size.
+  const r = { gap: [] };
+  const longs = [];
+  let po = null;
+  try { po = new PerformanceObserver(l => { for (const e of l.getEntries()) longs.push(Math.round(e.duration)); }); po.observe({ entryTypes: ['longtask'] }); } catch (e) {}
+  const big = document.createElement('img');
+  big.decoding = 'async';
+  big.src = '/samples/large.bin?t=' + rnd();
+  big.style.cssText = 'position:absolute;left:40px;top:60px;width:120px;height:160px;object-fit:cover;transform-origin:0 0;will-change:transform';
+  stage.appendChild(big);
+  const t0 = performance.now();
+  const fit = Math.min(innerWidth / 3024, innerHeight / 4032);
+  big.animate([{ transform: 'scale(1)' }, { transform: `scale(${fit * 3024 / 120})` }], { duration: 350, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'forwards' });
+  await new Promise(res => { big.onload = () => { r.loadMs = Math.round(performance.now() - t0); res(); }; big.onerror = () => { r.error = 'load'; res(); }; });
+  const t1 = performance.now();
+  let last = t1;
+  await new Promise(res => {
+    const tick = t => { r.gap.push(Math.round(t - last)); last = t; if (!r.paintedAt && big.complete && big.naturalWidth) r.paintedAt = Math.round(t - t0); if (t - t1 < 1400) requestAnimationFrame(tick); else res(); };
+    requestAnimationFrame(tick);
+  });
+  if (po) po.disconnect();
+  r.firstFrameAfterLoadMs = r.gap[0];
+  r.worstFrameMs = Math.max(...r.gap);
+  r.slowFrames = r.gap.filter(g => g > 34).length;
+  r.frames = r.gap.length;
+  r.longTasks = longs.slice(0, 8);
+  R.opens.push(r);
+  stage.innerHTML = '';
+  await nap(200);
+}
+
+(async () => {
+  try { for (let i = 0; i < 6; i++) await openOnce(i); } catch (e) { R.error = String(e && e.stack || e); }
+  const text = JSON.stringify(R);
+  document.getElementById('out').textContent = text;
+  navigator.sendBeacon('/result?tag=' + TAG, text);
+  document.title = 'ZOOM-READY ' + TAG;
+})();
+</script>

@@ -10,7 +10,7 @@ from pathlib import Path
 import sys
 source = Path("Sources/Cra/UI/Settings/MaxPane.swift").read_text()
 assignments = [line.strip() for line in source.splitlines() if line.strip().startswith("store.settings.") and line.strip().endswith(" = on")]
-assert len(assignments) == 7  # the six on-device features and ChatGPT in the Command Bar (#828)
+assert len(assignments) == 7  # 司南（fork）：六个端侧功能 + 命令栏里的 ChatGPT（#828）；上游的第 8 个（Tidy Group Names）按评估单不移植
 Path(sys.argv[1]).write_text("@MainActor func applyProductionMaxSwitch(_ store: SidebarStore, _ on: Bool) {\n" + "\n".join(assignments) + "\n}\n")
 PYMAX
 xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} \
@@ -18,8 +18,9 @@ xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} \
   Sources/Cra/Services/Import/*.swift Sources/Cra/Services/SidebarStore.swift Sources/Cra/App/L10n.swift Sources/Cra/Services/SidebarIntegrity.swift \
   Sources/Cra/Services/Persistence.swift Tests/Support/LegacyLiveFolderResults.swift Sources/Cra/Services/FaviconCache.swift \
   Sources/Cra/Services/SafeStorage.swift Sources/Cra/App/EngineFramework.swift Sources/Cra/Services/CraLog.swift Sources/Cra/Services/Scheduler.swift \
-  Sources/Cra/Services/TidyTabsService.swift Sources/Cra/Services/MaxLocal.swift Sources/Cra/Services/LocalRuntime.swift Sources/Cra/Services/MaxProvider.swift Sources/Cra/Services/ModelDownloader.swift Sources/Cra/Services/TidyTabsModel.swift Sources/Cra/Services/AskOnPageService.swift \
-  Tests/Support/ManualScheduler.swift Tests/AskOnPageSupport/BrowserServices.swift \
+  Sources/Cra/Services/TidyTabsService.swift Sources/Cra/Services/MaxLocal.swift Sources/Cra/Services/LocalRuntime.swift Sources/Cra/Services/MaxProvider.swift \
+  Sources/Cra/Services/ModelDownloader.swift Sources/Cra/Services/TidyTabsModel.swift Sources/Cra/Services/AskOnPageService.swift Tests/Support/ManualScheduler.swift \
+  Tests/AskOnPageSupport/BrowserServices.swift Sources/Cra/Services/AskOnPagePageSource.swift \
   Tests/AskOnPageSupport/RealStoreServices.swift "$TEST_DIR/ProductionMaxSwitch.swift" Tests/AskOnPageLifecycleTests.swift -o "$TEST_DIR/ask-lifecycle-tests"
 "$TEST_DIR/ask-lifecycle-tests" "$@"
 [ -z "${CRA_TEST_KEEP:-}" ] || cp "$TEST_DIR/ask-lifecycle-tests" "$CRA_TEST_KEEP/"

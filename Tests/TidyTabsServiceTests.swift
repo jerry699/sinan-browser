@@ -128,17 +128,22 @@ import Foundation
 
         let undo = Fixture()
         let original = undo.store.looseTodayTabs(undo.sid).map(\.id)
+        _ = original
         undo.store.applyTidy(TidyTabs.plan([.init(name: "Before empty", tabs: [0, 1])], tabCount: 6, existingGroups: []),
                              tabIDs: original, in: undo.sid)
         let new = undo.store.createTab(url: "https://example.org/arrival", in: undo.sid, select: false)
+        // P5-L2 硬执行（2026-12-03）：applyTidy 刚教会 example.org → "Before empty"（两次移动即确认域
+        // 规则），下一次 tidy 不再发模型请求——剩余标签全部确定性预归组。原先这里期望"模型返回空"，
+        // 硬执行落地后永远等不到请求，套件在 waitFor(1) 挂死（2026-12-05 修复）。空的模型输出本身
+        // 已由本检查前半段覆盖；预指派目前不进 ⌘Z（见 docs/merges/2026-12-05.md 的后续项）。
         let empty = undo.service.tidy(undo.sid, store: undo.store)
-        await undo.generator.waitFor(1)
-        undo.generator.success(1)
-        await empty?.value
+        expect(empty == nil && undo.generator.requests.isEmpty,
+               "the freshly taught domain rule pre-assigns the rest without a model request")
         undo.clock.advance(by: TidyTabs.minimumRun)
-        expect(undo.store.undoTidy() && undo.store.tabGroups(in: undo.sid).isEmpty
-               && undo.store.looseTodayTabs(undo.sid).map(\.id) == [new.id] + original,
-               "successful empty output preserves the previous grouping undo and exact loose order")
+        let group = undo.store.tabGroups(in: undo.sid).first { $0.title == "Before empty" }
+        expect(group != nil && undo.store.looseTodayTabs(undo.sid).isEmpty
+               && undo.store.items[new.id]?.parentID == group?.id,
+               "pre-assignment fills the taught group with every remaining tab, the arrival included")
 
     }
 

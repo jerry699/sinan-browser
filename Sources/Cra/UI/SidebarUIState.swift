@@ -9,13 +9,15 @@ import UniformTypeIdentifiers
 final class SidebarUIState {
     /// The browser window this sidebar belongs to (its space and open tab, see WindowSession).
     @ObservationIgnored var windowID = UUID()
+    /// The tab whose tooltip carries "Double-click to rename" in this window (Arc's renameHintItemID, #944).
+    @ObservationIgnored var renameHintItemID: UUID?
+    /// The window is incognito: its downloads tray and Library list only its own downloads (#899).
+    @ObservationIgnored var isIncognito = false
     /// The tab whose last click in the sidebar went back to its pinned page from its favicon: the
     /// second press of that double-click does nothing (#345). Kept per window: held on the row
     /// view, it was gone by the second press of a real double-click.
     @ObservationIgnored var iconWentBack: UUID?
     var renamingID: UUID?
-    /// Rename Space… chosen in the dock (#339): that space's header turns its name into a field.
-    var renamingSpaceID: UUID?
     /// The ⌘T bar is open for a new tab: the focused space's New Tab row is the active row,
     /// filled like the selected tab, which loses its fill (Arc: isCommandBarNewTabPlaceholderActive).
     var newTabPlaceholderActive = false
@@ -26,6 +28,9 @@ final class SidebarUIState {
     /// Loading progress per tab (0...1), fed by the browser manager.
     var progress: [UUID: Double] = [:]
     var loadedTabIDs: Set<UUID> = []
+    /// Tabs with a live page in some window: loaded and not discarded by tab sleeping ("Fade pinned tabs that aren’t
+    /// loaded", UnloadedTabFade).
+    var awakeTabIDs: Set<UUID> = []
     /// Tabs using the camera or microphone (Arc's recording indicator).
     var capturingTabIDs: Set<UUID> = []
     /// The tabs calls share (Arc's yellow ring, TabSharing), and the ones a call can switch to instead.
@@ -33,6 +38,10 @@ final class SidebarUIState {
     var shareInsteadTabIDs: Set<UUID> = []
     /// Tabs an MCP agent works in (MCPServer, MCPServer.linger after its last call): a face on the row.
     var agentTabIDs: Set<UUID> = []
+    /// The agent tabs' cards (Settings ▸ Agents ▸ Agent card in the sidebar, Discussion #1123), oldest step first, and each
+    /// worked-in tab's agent by name (for the space's face tooltip). Fed by MCPServer.
+    var agentCards: [MCPAgentPresence.AgentCard] = []
+    var agentNames: [UUID: String] = [:]
     /// Recently audible tabs, held for 2 s after sound stops so the speaker stays steady.
     var audibleTabIDs: Set<UUID> = []
     /// Immediate sound state for favorite music notes.
@@ -64,6 +73,10 @@ final class SidebarUIState {
     var downloadsListOpen = false
     @ObservationIgnored var libraryHovered = false
     @ObservationIgnored var downloadsListHovered = false
+    /// The pointer is over this window's sidebar, Library pages included (SidebarView's tracking area): the line above
+    /// Today shows ↓ Clear then, as in Arc (TodayClear.buttonShown). Not observed, so the lists don't rebuild on every
+    /// pass of the pointer; SpaceListView.sidebarHoverChanged tells their lines.
+    @ObservationIgnored var pointerInSidebar = false
     @ObservationIgnored var downloadsListWork: DispatchWorkItem?
     /// The Library page this window's sidebar shows, nil while it shows the tabs (Arc keeps the
     /// Library per window and reopens it on the page last shown).
@@ -217,11 +230,15 @@ enum SplitDropTarget: Equatable {
 @MainActor
 final class SidebarActions {
     var openCommandBar: (CommandBarMode) -> Void = { _ in }
+    /// The + row of a closed group's preview (Open folders on cards): ⌘T's bar, whose tab goes at the group's end.
+    var newTabInGroup: (UUID) -> Void = { _ in }
     /// A click on the sidebar's address: Arc's panel hanging from it (#663).
     var openAddressPanel: (CommandBarMode) -> Void = { _ in }
     var closeTab: (UUID) -> Void = { _ in }
     /// Close Tab in a Favorite's right-click menu: it unloads, where ⌘W only deselects it (CloseSuccessor.pinnedClose).
     var closeTabFromItsMenu: (UUID) -> Void = { _ in }
+    /// The row's ✕ on a tab it archives: the page is asked first, as for ⌘W (#944).
+    var archiveTab: (UUID) -> Void = { _ in }
     /// A tab dragged out of every Cra window and let go there (screen point): Arc opens it in a
     /// Blank Window where it was dropped (GitHub #219).
     var tearOffTab: (UUID, NSPoint) -> Void = { _, _ in }
@@ -233,7 +250,11 @@ final class SidebarActions {
     /// (#416). The tab is a split pane's, or nil for the one in front.
     var showBackForwardMenu: (UUID?, BackForwardMenu.Direction, NSView) -> Void = { _, _, _ in }
     var reload: () -> Void = {}
-    var editSpace: (Space?) -> Void = { _ in }
+    /// Whether the focused page's site refreshes ignoring the cache, and picking it in Developer Mode's ⌄ menu (#942).
+    var refreshIgnoresCache: () -> Bool = { false }
+    var setRefreshIgnoresCache: (Bool) -> Void = { _ in }
+    /// New Space… on the Library's Spaces page.
+    var newSpace: () -> Void = {}
     /// Move to ▸ New Space… on picked tabs: the new space sheet, and the tabs go to the space it makes.
     var newSpaceWith: ([UUID]) -> Void = { _ in }
     /// Arc's Create a Space page: leave it, make the space, open the theme editor beside the row
@@ -243,12 +264,13 @@ final class SidebarActions {
     var chooseCreationTheme: (NSRect) -> Void = { _ in }
     var newProfileForCreation: () -> Void = {}
     var closeCreationPanels: () -> Void = {}
-    /// Arc's space menu: the icon picker under the header, the theme editor, a new profile for
-    /// the space, the Library's Spaces page, and deleting this space (not the focused one).
+    /// Arc's space menu: the icon picker under the header, the rename dialog, the theme editor, a new
+    /// profile for the space, the Library's Spaces page, and deleting this space (not the focused one).
     var changeSpaceIcon: (Space, NSView) -> Void = { _, _ in }
+    var renameSpace: (Space) -> Void = { _ in }
     var editSpaceTheme: (Space) -> Void = { _ in }
-    /// The theme editor beside a Spaces page card.
-    var editSpaceThemeBeside: (Space, NSView) -> Void = { _, _ in }
+    /// The theme editor beside a Spaces page card (the second view), opened by its brush (the third).
+    var editSpaceThemeBeside: (Space, NSView, NSView) -> Void = { _, _, _ in }
     var newProfile: (UUID) -> Void = { _ in }
     var manageSpaces: () -> Void = {}
     var deleteSpace: (Space) -> Void = { _ in }
@@ -257,6 +279,8 @@ final class SidebarActions {
     /// The Library in the sidebar: open it on a page, leave it, restore an archived tab from it.
     var showLibrary: (LibraryPage) -> Void = { _ in }
     var closeLibrary: () -> Void = {}
+    /// The Library's gift button: Share Cra with a Friend, as a sheet on this window.
+    var shareCra: () -> Void = {}
     var restoreArchived: (UUID) -> Void = { _ in }
     var resetPinnedTab: (UUID) -> Void = { _ in }
     /// Arc's "Share this tab instead" on a row (TabSharing): the call shares that tab, which shows.
@@ -286,6 +310,8 @@ final class SidebarActions {
     var showExtensionsMenu: () -> Void = {}
     /// W5：收藏夹智能整理，对这个 space 的收藏夹出预览卡（docs/W5-DESIGN-2026-11-25）。
     var organizeFavorites: (UUID) -> Void = { _ in }
+    /// The developer bar's puzzle piece: Arc's Extensions popover under it, for the pane (#944).
+    var showDeveloperExtensions: (UUID?, NSRect?) -> Void = { _, _ in }
     /// Arc's translate popover for a tab (#310), hung under its button (screen rect).
     var showTranslate: (UUID, NSRect?) -> Void = { _, _ in }
     /// The blocked pop-ups menu for a tab, hung from the button's frame on screen (#357).

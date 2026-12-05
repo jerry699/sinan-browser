@@ -38,16 +38,16 @@ struct PrivacyPane: View {
                                   detail: L10n.tr("Sites that tell browsers apart by reading back drawings, 3D graphics or sound get faint noise in what they read, different for each site and each time Cra opens. Sites also see 8 processor cores."),
                                   isOn: $store.settings.fingerprintingProtection)
                 SettingsCardDivider()
-                SettingsPlainRow("Block lists",
-                                   detail: "Pick lists one by one, add a list by its address or write your own filters."
+                SettingsPlainRow(L10n.tr("Block lists"),
+                                   detail: L10n.tr("Pick lists one by one, add a list by its address or write your own filters.")
                                        + (BlockLists.shared.inUse.map { " " + BlockListCount.inUse(rules: $0.rules, lists: $0.lists) } ?? ""),
-                                   trailing: { Button("Advanced…") { showsBlockLists = true } })
+                                   trailing: { Button(L10n.tr("Advanced…")) { showsBlockLists = true } })
             }
 
             SettingsHeader(L10n.tr("Connection security")).padding(.top, 20)
             SettingsFeatureCard {
                 SettingsToggleRow(L10n.tr("Always use secure connections"),
-                                  detail: "Pages load over HTTPS. Before opening a public site that doesn’t support it, Cra warns you first. Addresses on your own network, such as 192.168… or a .local name, load as they are.",
+                                  detail: L10n.tr("Pages load over HTTPS. Before opening a public site that doesn’t support it, Cra warns you first. Addresses on your own network, such as 192.168… or a .local name, load as they are."),
                                   isOn: $store.settings.httpsOnly)
                 SettingsCardDivider()
                 SecureDNSRows(error: $dnsError, footnote: dnsFootnote)
@@ -59,27 +59,7 @@ struct PrivacyPane: View {
                 SettingsPlainRow(L10n.tr("Clear browsing data"),
                                    detail: L10n.tr("Delete history, cookies and cached files for the current space’s profile. History you delete also leaves the command bar."),
                                    trailing: { Button(L10n.tr("Clear…")) { actions.openURL(BrowsingDataClear.pageURL) } })
-                SettingsCardDivider()
-                SettingsToggleRow(L10n.tr("Share anonymous usage stats"),
-                                  detail: L10n.tr("Once a day: your Cra and macOS versions, the kind of Mac, rough counts of spaces, tabs and extensions, and which settings you changed. Never the sites you visit, what you search or anything on a page. Each report has a new random ID, so reports can’t be tied together or to you."),
-                                  isOn: $store.settings.shareUsageStats) {
-                    HStack(spacing: 12) {
-                        Button(L10n.tr("Show What’s Sent")) { SharingService.shared.showStats() }
-                        Link(L10n.tr("How Cra handles your data"), destination: URL(string: SiteLinks.tagged("https://github.com/jerry699/sinan-browser#-设计哲学", from: .privacy))!)
-                    }
-                }
-                SettingsCardDivider()
-                SettingsPlainRow(L10n.tr("Crash reports"),
-                                   detail: L10n.tr("A report shows what Cra was doing when it crashed, without your name, file paths or anything that identifies this Mac."),
-                                   trailing: { EmptyView() }) {
-                    Picker(L10n.tr("Crash reports"), selection: $store.settings.crashReports) {
-                        Text(L10n.tr("Ask each time")).tag(CrashReportChoice.ask)
-                        Text(L10n.tr("Send automatically")).tag(CrashReportChoice.send)
-                        Text(L10n.tr("Never send")).tag(CrashReportChoice.never)
-                    }
-                    .labelsHidden()
-                    .fixedSize()
-                }
+                // 司南（fork）不向上游上报：上游的「分享匿名使用统计 / 崩溃报告」两行不显示（SharingService.mayReport 恒为 false）。
             }
         }
         .sheet(isPresented: $showsBlockLists) { BlockListsSheet().environment(store) }
@@ -102,14 +82,14 @@ private struct BlockListsSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Block lists").font(.system(size: 13, weight: .semibold))
+            Text(L10n.tr("Block lists")).font(.system(size: 13, weight: .semibold))
                 .padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 10)
             Divider()
             ScrollView { BlockListRows().padding(24) }
             Divider()
             HStack {
                 Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+                Button(L10n.tr("Done")) { dismiss() }.keyboardShortcut(.defaultAction)
             }
             .padding(16)
         }
@@ -130,17 +110,17 @@ private struct BlockListRows: View {
     var body: some View {
         @Bindable var store = store
         VStack(alignment: .leading, spacing: 0) {
-            SettingsHeader("Built-in lists")
+            SettingsHeader(L10n.tr("Built-in lists"))
             SettingsFeatureCard {
-                SettingsToggleRow("AdAway", detail: "Built in. Blocks third-party ad and tracker domains, including in-app advertising networks.", isOn: $store.settings.adAwayEnabled) {
+                SettingsToggleRow(L10n.tr("AdAway"), detail: L10n.tr("Built in. Blocks third-party ad and tracker domains, including in-app advertising networks."), isOn: $store.settings.adAwayEnabled) {
                     RuleCountLine(count: lists.builtInCounts["adaway"])
                 }
                 SettingsCardDivider()
-                SettingsToggleRow("Anudeep’s Blacklist", detail: "Built in. Blocks third-party connections to known advertising and tracking servers.", isOn: $store.settings.anudeepEnabled) {
+                SettingsToggleRow(L10n.tr("Anudeep’s Blacklist"), detail: L10n.tr("Built in. Blocks third-party connections to known advertising and tracking servers."), isOn: $store.settings.anudeepEnabled) {
                     RuleCountLine(count: lists.builtInCounts["anudeep"])
                 }
             }
-            SettingsHeader("Filter lists").padding(.top, 14)
+            SettingsHeader(L10n.tr("Filter lists")).padding(.top, 14)
             ForEach(DesktopFilterList.groups(selected: Set(store.settings.customBlocklists))) { group in
                 FilterListGroupCard(title: group.category.title, selected: group.selectedCount, total: group.entries.count,
                                     isExpanded: [.ads, .tracking, .security].contains(group.category)) {
@@ -150,16 +130,16 @@ private struct BlockListRows: View {
                     }
                 }.padding(.bottom, 6)
             }
-            SettingsFootnote("These lists block connections to third-party domains on pages you visit. Opening a listed address directly does not show a warning.")
+            SettingsFootnote(L10n.tr("These lists block connections to third-party domains on pages you visit. Opening a listed address directly does not show a warning."))
             HStack {
-                SettingsHeader("Manage lists")
+                SettingsHeader(L10n.tr("Manage lists"))
                 Spacer()
-                Button("Update Enabled Lists") { store.settings.customBlocklists.forEach { lists.fetch($0) } }
+                Button(L10n.tr("Update Enabled Lists")) { store.settings.customBlocklists.forEach { lists.fetch($0) } }
                     .disabled(store.settings.customBlocklists.isEmpty || !lists.fetching.isEmpty)
-                Button("Add List…") { error = nil; text = ""; adding = true }.disabled(adding)
+                Button(L10n.tr("Add List…")) { error = nil; text = ""; adding = true }.disabled(adding)
             }.padding(.top, 14)
             if !store.settings.customFilterAddresses.isEmpty || adding {
-                SettingsHeader("Your lists").padding(.top, 14)
+                SettingsHeader(L10n.tr("Your lists")).padding(.top, 14)
                 SettingsFeatureCard {
                     ForEach(store.settings.customFilterAddresses, id: \.self) { address in
                         listRow(address, name: lists.cached[address]?.name ?? address, detail: address, removable: true)
@@ -170,13 +150,13 @@ private struct BlockListRows: View {
             }
             if let failure = lists.networkFailure { SettingsFootnote(failure).foregroundStyle(.red) }
             if let error { SettingsFootnote(error).foregroundStyle(.red) }
-            SettingsFootnote("Enabled lists update automatically. Downloads contact each list’s host, which can see your IP address. Filtering happens on this Mac.")
-            SettingsHeader("Custom filters").padding(.top, 14)
+            SettingsFootnote(L10n.tr("Enabled lists update automatically. Downloads contact each list’s host, which can see your IP address. Filtering happens on this Mac."))
+            SettingsHeader(L10n.tr("Custom filters")).padding(.top, 14)
             SettingsFeatureCard {
-                SettingsToggleRow("Use my filters", detail: "Apply your saved rules.", isOn: $store.settings.personalFiltersEnabled)
+                SettingsToggleRow(L10n.tr("Use my filters"), detail: L10n.tr("Apply your saved rules."), isOn: $store.settings.personalFiltersEnabled)
                 SettingsCardDivider()
-                SettingsPlainRow("My filters", detail: "One domain, network rule, exception or element filter per line.", trailing: {
-                    Button("Edit…") { draft = store.settings.personalBlockFilters ?? ""; editingRules = true }
+                SettingsPlainRow(L10n.tr("My filters"), detail: L10n.tr("One domain, network rule, exception or element filter per line."), trailing: {
+                    Button(L10n.tr("Edit…")) { draft = store.settings.personalBlockFilters ?? ""; editingRules = true }
                         .disabled(editingRules)
                 }) {
                     RuleCountLine(count: lists.personalCount(store.settings.personalBlockFilters))
@@ -184,12 +164,12 @@ private struct BlockListRows: View {
                         TextEditor(text: $draft)
                             .font(.system(.body, design: .monospaced))
                             .frame(minHeight: 84)
-                            .accessibilityLabel("Custom filters")
-                        Text("To allow network requests on a site, enter @@||example.org^$document.")
+                            .accessibilityLabel(L10n.tr("Custom filters"))
+                        Text(L10n.tr("To allow network requests on a site, enter @@||example.org^$document."))
                             .font(.caption).foregroundStyle(.secondary)
                         HStack {
-                            Button("Cancel") { editingRules = false }
-                            Button("Save Changes") {
+                            Button(L10n.tr("Cancel")) { editingRules = false }
+                            Button(L10n.tr("Save Changes")) {
                                 store.settings.personalBlockFilters = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : draft
                                 editingRules = false
                             }
@@ -206,7 +186,7 @@ private struct BlockListRows: View {
             if lists.fetching.contains(address) { ProgressView().controlSize(.mini) }
             if removable {
                 Button { store.settings.forgetFilterList(address) } label: { Image(systemName: "minus.circle") }
-                    .buttonStyle(.borderless).help("Remove this list").accessibilityLabel("Remove " + name)
+                    .buttonStyle(.borderless).help(L10n.tr("Remove this list")).accessibilityLabel(L10n.tr("Remove ") + name)
             }
             Toggle(name, isOn: Binding(
                 get: { store.settings.customBlocklists.contains(address) },
@@ -223,12 +203,12 @@ private struct BlockListRows: View {
 
     private var addListRow: some View {
         SettingsCardRow {
-            TextField("List address", text: $text, prompt: Text("https://example.com/list.txt"))
+            TextField(L10n.tr("List address"), text: $text, prompt: Text("https://example.com/list.txt"))
                 .textFieldStyle(.roundedBorder).onSubmit(addTyped)
         } trailing: {
-            Button("Choose File…", action: chooseFile)
-            Button("Cancel") { adding = false; error = nil }
-            Button("Add", action: addTyped).keyboardShortcut(.defaultAction)
+            Button(L10n.tr("Choose File…"), action: chooseFile)
+            Button(L10n.tr("Cancel")) { adding = false; error = nil }
+            Button(L10n.tr("Add"), action: addTyped).keyboardShortcut(.defaultAction)
                 .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
         }
     }
@@ -286,7 +266,7 @@ private struct SecureDNSRows: View {
 
     var body: some View {
         SettingsPlainRow(L10n.tr("DNS over HTTPS"),
-                         detail: "Before a page loads, the site’s address is looked up over an encrypted connection, so the network you’re on can’t see or change it." + (footnote.map { " " + $0 } ?? ""),
+                         detail: L10n.tr("Before a page loads, the site’s address is looked up over an encrypted connection, so the network you’re on can’t see or change it.") + (footnote.map { " " + $0 } ?? ""),
                          trailing: { EmptyView() }) {
             DNSProviderMenu(choice: choice)            .fixedSize()
             .disabled(dns.prefs == nil || dns.isManaged)
@@ -296,7 +276,7 @@ private struct SecureDNSRows: View {
         if showsCustom {
             SettingsCardDivider()
             SettingsCardRow {
-                TextField(L10n.tr("Custom provider"), text: $customText, prompt: Text("https://dns.example/dns-query{?dns}"))
+                TextField(L10n.tr("Custom provider"), text: $customText, prompt: Text(L10n.tr("https://dns.example/dns-query{?dns}")))
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 12))
                     .onSubmit(saveCustom)

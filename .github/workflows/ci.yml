@@ -33,6 +33,10 @@ jobs:
       - name: Lint
         run: scripts/lint.py
 
+      # coverage.py runs every scripts/test-*.sh as a harness: each must be one (Tests/test_harnesses.py).
+      - name: Harness list
+        run: python3 Tests/test_harnesses.py
+
       # Every test once, compiled with coverage; a failing test fails this step with its output.
       # Gates: changed lines under test >= 70 %, CraCore >= 85 % (docs/testing.md).
       - name: CraCore, harnesses and coverage

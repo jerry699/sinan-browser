@@ -35,7 +35,8 @@ enum SidebarMenus {
 
     private static func submenu(_ menu: NSMenu, _ title: String, image: NSImage? = nil) -> NSMenu {
         let sub = Self.menu()
-        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        // 司南（fork）：子菜单标题和菜单项一样按英文原文查译文；已翻译过的标题再查一次只会原样返回。
+        let item = NSMenuItem(title: L10n.tr(title), action: nil, keyEquivalent: "")
         if let image {
             let icon = image.copy() as! NSImage
             icon.size = NSSize(width: 16, height: 16)
@@ -191,15 +192,18 @@ enum SidebarMenus {
             }
         }
         sub.addItem(.separator())
-        // The fork (P5): filing into a folder is a deliberate act that teaches the model,
-        // and creating a folder is the answer when no group matches. Restored from the
-        // pre-migration menu (upstream's Move to only lists Spaces).
-        let folders = store.children(of: store.focusedSpace(window: ui.windowID).pinnedContainerID).filter { $0.isFolder && !$0.isLiveFolder }
-        if !folders.isEmpty {
-            for f in folders {
-                add(sub, f.title ?? L10n.tr("Folder"), enabled: !ids.allSatisfy { store.item($0)?.parentID == f.id }) {
-                    store.moveItems(ids, to: f.id, index: nil)
+        // The fork (P5): filing into a folder is a deliberate act that teaches the model (moveItems is the path
+        // that records the lesson), and creating a folder is the answer when no group matches. Folders live in
+        // this one menu: upstream's separate "Move to Folder ▸" (40eb36a3) goes through moveTabToFolder, which
+        // teaches nothing, and listed the same folders a second time — its nested targets are taken instead.
+        let space = ids.first.flatMap { store.spaceID(ofItem: $0) }.flatMap(store.space) ?? store.focusedSpace(window: ui.windowID)
+        let targets = FolderMoveTarget.menu(in: space, children: { store.children(of: $0) })
+        if !targets.isEmpty {
+            for target in targets {
+                let row = add(sub, target.name, enabled: !ids.allSatisfy { store.item($0)?.parentID == target.folderID }) {
+                    store.moveItems(ids, to: target.folderID, index: nil)
                 }
+                row.indentationLevel = target.depth
             }
             sub.addItem(.separator())
         }
@@ -357,16 +361,42 @@ enum SidebarMenus {
         let requests = submenu(menu, entry?.presentation.menuTitle ?? item.title ?? L10n.tr("Live Folder"), image: entry?.icon)
         note(requests, manager.refreshing.contains(id) ? L10n.tr("Updating…") : LiveFolderText.lastUpdate(live))
         if let detail = live.plugin?.detailLabel { note(requests, detail) }
-        add(requests, L10n.tr("Refresh")) { manager.refresh(id) }
-        requests.addItem(.separator())
-        for filter in entry?.presentation.filters ?? [] {
-            let on = live.plugin?.filters.contains(filter.id) == true
-            add(requests, filter.title, on: on) {
-                store.updateLiveFolder(id) { live in
-                    if on { live.plugin?.filters.removeAll { $0 == filter.id } }
-                    else { live.plugin?.filters.append(filter.id) }
+        if let intervals = entry?.presentation.refreshIntervals, !intervals.isEmpty {
+            let sub = submenu(requests, L10n.tr("Fetch Interval"))
+            let defaultInterval = entry?.presentation.defaultRefreshInterval ?? LiveFolderManager.refreshInterval
+            let current = live.effectiveRefreshInterval(default: defaultInterval)
+            for seconds in intervals {
+                add(sub, intervalTitle(seconds), on: abs(current - seconds) < 1) {
+                    store.updateLiveFolder(id) { $0.refreshInterval = seconds }
+                    manager.refreshStale()
                 }
-                manager.refresh(id, force: true)
+            }
+        }
+        add(requests, L10n.tr("Refresh")) { manager.refresh(id) }
+        if !(entry?.presentation.filters ?? []).isEmpty {
+            requests.addItem(.separator())
+            for filter in entry?.presentation.filters ?? [] {
+                let on = live.plugin?.filters.contains(filter.id) == true
+                add(requests, filter.title, on: on) {
+                    store.updateLiveFolder(id) { live in
+                        if on { live.plugin?.filters.removeAll { $0 == filter.id } }
+                        else { live.plugin?.filters.append(filter.id) }
+                    }
+                    manager.refresh(id, force: true)
+                }
+            }
+        }
+        if let groups = entry?.presentation.optionGroups, !groups.isEmpty {
+            requests.addItem(.separator())
+            for group in groups {
+                let selected = live.plugin?.selectedOption(for: group)
+                let sub = submenu(requests, group.title)
+                for choice in group.choices {
+                    add(sub, choice.title, on: selected == choice.id) {
+                        store.updateLiveFolder(id) { $0.plugin?.settings[group.id] = choice.id }
+                        manager.refresh(id, force: true)
+                    }
+                }
             }
         }
         let repos = store.liveRepositories(id, fetched: manager.repositories[id])
@@ -462,6 +492,9 @@ enum SidebarMenus {
                     try await LiveFolderManager.shared.updateSignIn(&configuration, entry: entry)
                     guard let folder = store.createPluginFolder(configuration, title: entry.presentation.folderTitle, inSpace: space,
                         legacySource: entry.package.manifest.legacySource) else { return }
+                    if let interval = entry.presentation.defaultRefreshInterval {
+                        store.updateLiveFolder(folder.id) { $0.refreshInterval = interval }
+                    }
                     store.setExpanded(folder.id, true)
                     LiveFolderManager.shared.refresh(folder.id, force: true)
                 } catch { AppDialog(title: L10n.tr("Could not add live folder"), message: error.localizedDescription).runModal(over: window) }
@@ -475,7 +508,8 @@ enum SidebarMenus {
         dialog.present(over: window) { response in
             guard response == .alertFirstButtonReturn else { return }
             let input = (dialog.input ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard let address = LiveFolderPluginConfiguration.normalizedAddress(input.isEmpty ? setup.defaultValue : input) else {
+            guard let address = LiveFolderPluginConfiguration.normalizedAddress(input.isEmpty ? setup.defaultValue : input,
+                                                                                   allowQuery: setup.allowQuery == true) else {
                 DispatchQueue.main.async { AppDialog(title: setup.invalidTitle, message: setup.invalidMessage).runModal(over: window) }
                 return
             }
@@ -582,34 +616,26 @@ enum SidebarMenus {
 
     // MARK: The list
 
-    static func spaceList(_ list: SpaceListView) -> NSMenu {
-        let store = list.store, actions = list.actions
-        let space = list.spaceID
-        let menu = menu()
-        // Arc's sidebar menu starts with the space's look, as the header's does (#170).
-        if let s = store.space(space) {
-            if let header = list.header, !store.hidesSpaceHeader(space) {
-                add(menu, L10n.tr("Change Space Icon…")) { [weak header] in if let header { actions.changeSpaceIcon(s, header) } }
-                add(menu, L10n.tr("Rename Space…")) { [weak header] in header?.beginRename() }
-            }
-            add(menu, L10n.tr("Edit Theme Color…")) { actions.editSpaceTheme(s) }
-            menu.addItem(.separator())
+    /// A right-click on the list's empty part opens the header's menu, row for row, as in Arc 1.176.0 (captured
+    /// 30 Nov 2026); its Rename Space… opens Arc's dialog rather than the header's field. With the header hidden
+    /// (one space, or Settings ▸ Tabs ▸ Space header off) it is the header's menu still, offering Show Space Header
+    /// (SpaceMenuLayout).
+    static func spaceList(_ list: SpaceListView) -> NSMenu? {
+        list.header?.makeSpaceMenu(renamesInPlace: false)
+    }
+
+    /// The fork: a fetch interval's title in the interface language. LiveFolderRefreshInterval's English
+    /// ("5 minutes", "1 hour") is the number and its unit, each translated as a pair.
+    private static func intervalTitle(_ seconds: TimeInterval) -> String {
+        let parts = LiveFolderRefreshInterval.title(for: seconds).split(separator: " ")
+        guard parts.count == 2 else { return LiveFolderRefreshInterval.title(for: seconds) }
+        let count = String(parts[0])
+        switch parts[1] {
+        case "minute": return L10n.tr("%@ minute", count)
+        case "minutes": return L10n.tr("%@ minutes", count)
+        case "hour": return L10n.tr("%@ hour", count)
+        case "hours": return L10n.tr("%@ hours", count)
+        default: return LiveFolderRefreshInterval.title(for: seconds)
         }
-        add(menu, action: "newTab", L10n.tr("New Tab")) { actions.openCommandBar(.newTab) }
-        add(menu, action: "newFolder") { actions.performAction("newFolder") }
-        let liveFolders = submenu(menu, L10n.tr("Live Folders"))
-        addLiveFolderPlugins(to: liveFolders, space: space, store: store, window: list.window)
-        menu.addItem(.separator())
-        if let s = store.space(space), !store.children(of: s.todayContainerID).isEmpty {
-            add(menu, action: "clearToday") { store.clearToday(space, playing: list.ui.audibleTabIDs) }
-        }
-        if let s = store.space(space) {
-            add(menu, action: "editSpace") { actions.editSpace(s) }
-        }
-        // With the header hidden (one space), its menu items live here.
-        if store.hidesSpaceHeader(space) {
-            add(menu, L10n.tr("Show Space Header")) { store.settings.showSpaceHeaderOnSingleSpace = true }
-        }
-        return menu
     }
 }

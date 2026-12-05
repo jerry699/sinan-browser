@@ -18,6 +18,19 @@ public struct SplitPaneLayout {
         public var gaps: [CGRect] = []
         /// Factors after clamping to the minimum size; sum to 1.
         public var factors: [UUID: CGFloat] = [:]
+        /// Panes kept out of sight while another is in full screen (`fullscreenPane`); their frames stay the split's.
+        public var hidden: Set<UUID> = []
+        /// What each gap divides, in `gaps` order: in one row or column every divider has the split's
+        /// orientation and its index; a grid (`SplitGridLayout`) has both kinds.
+        public var dividers: [Divider] = []
+    }
+
+    /// A divider between two panes: `axis` is the way the panes it divides sit (`.horizontal`, side by
+    /// side, is dragged left and right), `index` the divider's place among that axis's dividers.
+    public struct Divider: Equatable, Sendable {
+        public var axis: SplitOrientation
+        public var index: Int
+        public init(axis: SplitOrientation, index: Int) { self.axis = axis; self.index = index }
     }
 
     public enum Constants {
@@ -37,6 +50,8 @@ public struct SplitPaneLayout {
     public var backingScaleFactor: CGFloat = 2
     public var gap: CGFloat = Constants.gap
     public var minimumPaneLength: CGFloat = Constants.minimumPaneLength
+    /// The pane whose page is in full screen (a video's full-screen button), or nil (#1111).
+    public var fullscreenPane: UUID?
 
     public init(panes: [Pane], orientation: SplitOrientation, containerSize: CGSize) {
         self.panes = panes
@@ -127,8 +142,17 @@ public struct SplitPaneLayout {
                 } else {
                     result.gaps.append(CGRect(x: 0, y: containerSize.height - gapEnd, width: cross, height: gapEnd - gapStart))
                 }
+                result.dividers.append(Divider(axis: orientation, index: i))
             }
             cursor += lengths[i] + gap
+        }
+        // A page in full screen takes the whole area, as Chrome and Arc show only the page that asked (#1111). The others
+        // keep their frames, out of sight, and the factors stay, so the split comes back as it was.
+        if let full = fullscreenPane, result.frames[full] != nil {
+            result.hidden = Set(panes.map(\.id)).subtracting([full])
+            result.frames[full] = CGRect(origin: .zero, size: containerSize)
+            result.gaps = []
+            result.dividers = []
         }
         return result
     }

@@ -25,7 +25,7 @@ struct ProfilesPane: View {
             HStack(alignment: .top, spacing: 10) {
                 list(current: current)
                     .frame(width: 205)
-                ScrollView(.vertical) { detail(for: current).padding(.bottom, 1) }
+                SettingsScrollView { detail(for: current).padding(.bottom, 1) }
                     .scrollIndicators(.automatic)
                     .frame(maxWidth: .infinity)
             }
@@ -55,12 +55,13 @@ struct ProfilesPane: View {
             HStack(spacing: 0) {
                 barButton("plus", help: L10n.tr("Create Profile…")) { actions.newProfile() }
                 barDivider
-                barButton(L10n.tr("minus"), help: current == nil ? "The default Profile cannot be deleted." : "Delete “\(name)”…") {                    if let p = store.profile(current) { delete(p) }
+                barButton("minus", help: current == nil ? L10n.tr("The default Profile cannot be deleted.") : L10n.tr("Delete “%@”…", name)) {
+                    if let p = store.profile(current) { delete(p) }
                 }
                 .disabled(current == nil || !store.spaces(usingProfile: current).isEmpty)
                 barDivider
                 // Arc renames every profile, its default one too (#666).
-                barButton(L10n.tr("rectangle.and.pencil.and.ellipsis"), help: "Rename “\(name)”…") { rename(current) }
+                barButton("rectangle.and.pencil.and.ellipsis", help: L10n.tr("Rename “%@”…", name)) { rename(current) }
                 Spacer(minLength: 0)
             }
             .frame(height: 33)
@@ -111,7 +112,7 @@ struct ProfilesPane: View {
             set: { store.settings.setAutoArchive($0, profileID: profileID, otherProfiles: store.profiles.map(\.id)) })
         VStack(alignment: .leading, spacing: 0) {
             SettingsCard {
-                SettingsCardRow { Text(L10n.tr("Search engine")).font(.system(size: 13)) } trailing: { SearchEnginePicker(store: store) }
+                SettingsCardRow { Text(L10n.tr("Search engine")).font(.system(size: 13)) } trailing: { SearchEnginePicker(store: store, profileID: profileID) }
                 SettingsCardDivider()
                 SettingsCardRow { Text(L10n.tr("Manage search")).font(.system(size: 13)) } trailing: {
                     Button(L10n.tr("Search Settings…")) { actions.openProfilePage(SearchEngines.settingsPage, profileID) }
@@ -125,9 +126,10 @@ struct ProfilesPane: View {
             SettingsCard {
                 SettingsCardRow { Text(L10n.tr("Archive tabs after")).font(.system(size: 13)) } trailing: {
                     Picker(L10n.tr("Archive tabs after"), selection: archive) {
-                        ForEach(AutoArchiveThreshold.allCases) { Text($0.label).tag(AutoArchiveChoice.after($0)) }
+                        ForEach(AutoArchiveThreshold.allCases) { Text(L10n.tr($0.label)).tag(AutoArchiveChoice.after($0)) }
                         Divider()
-                        Text(L10n.tr("Never")).tag(AutoArchiveChoice.never)                    }
+                        Text(L10n.tr("Never")).tag(AutoArchiveChoice.never)
+                    }
                     .labelsHidden().fixedSize()
                 }
                 SettingsCardDivider()
@@ -210,6 +212,8 @@ struct ProfilesPane: View {
                     guard panel.runModal() == .OK, let url = panel.url else { return }
                     l.folder = url.standardizedFileURL.path == DownloadDestinations.downloadsFolder.standardizedFileURL.path ? nil : url.path
                     l.askWhereToSave = false
+                    // A new folder is where the save panel starts too, as Chrome's does (#1091).
+                    l.lastSaveFolder = nil
                 }
                 store.settings.setDownloadLocation(l, profileID: profileID)
             })
@@ -265,14 +269,14 @@ struct ProfilesPane: View {
             set: { SpellCheckSetting.set($0, profilePath: path); spellCheckChanges += 1 })
         return SettingsCardRow {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Check spelling while typing").font(.system(size: 13))
-                Text("Underlines misspelled words in text fields, in the website languages above.")
+                Text(L10n.tr("Check spelling while typing")).font(.system(size: 13))
+                Text(L10n.tr("Underlines misspelled words in text fields, in the website languages above."))
                     .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         } trailing: {
-            Toggle("Check spelling while typing", isOn: on).toggleStyle(.arcSwitch).labelsHidden()
+            Toggle(L10n.tr("Check spelling while typing"), isOn: on).toggleStyle(.arcSwitch).labelsHidden()
                 .disabled(!hasSpace)
-                .help(hasSpace ? "" : "Set this Profile on a Space first.")
+                .help(hasSpace ? "" : L10n.tr("Set this Profile on a Space first."))
         }
     }
 
@@ -290,9 +294,10 @@ struct ProfilesPane: View {
 
     private func rename(_ id: UUID?) {
         guard let window = AppDialog.parentWindow else { return }
-        let dialog = AppDialog(title: "Rename your Profile",
-                               message: "This won’t affect the names of any of the Spaces associated with this Profile.",
-                               actions: [DialogAction("Save"), .cancel], input: store.profileName(id), placeholder: "Profile name", requiresInput: true,                               icon: .none, width: 496, buttonSpacing: 30, buttonOutset: 0)
+        let dialog = AppDialog(title: L10n.tr("Rename your Profile"),
+                               message: L10n.tr("This won’t affect the names of any of the Spaces associated with this Profile."),
+                               actions: [DialogAction(L10n.tr("Save")), .cancel], input: store.profileName(id), placeholder: L10n.tr("Profile name"), requiresInput: true,
+                               icon: .none, width: 496, buttonSpacing: 30, buttonOutset: 0)
         dialog.present(over: window) { response in
             guard response == .alertFirstButtonReturn, let name = dialog.input else { return }
             store.renameProfile(id, to: name)

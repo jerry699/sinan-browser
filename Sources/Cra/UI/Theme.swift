@@ -110,9 +110,11 @@ extension SpaceTheme {
         let glass = SidebarGlassSetting.shared.isOn
         let theme = resolved(systemDark: systemDark)
         let lightMaterial = usesLightMaterial(systemDark: systemDark, forcedDark: forcedDark)
-        var p = theme.fixedPalette(lightMaterial: lightMaterial, glass: glass)
-        // The glass's own material follows the theme's colours (SidebarGlass), not Arc's light/dark pick.
-        p.lightMaterial = glass ? !theme.isDark : lightMaterial
+        // Under the glass the space's Light or Dark (Auto: macOS) picks dark or pale glass and the text follows it,
+        // as Arc's appearance picks its material (SidebarGlass.isDark, #1144); elsewhere the colours pick the text.
+        let glassDark = glass ? SidebarGlass.isDark(self, systemDark: systemDark, forcedDark: forcedDark) : nil
+        var p = theme.fixedPalette(lightMaterial: lightMaterial, glass: glass, dark: glassDark)
+        p.lightMaterial = glassDark.map { !$0 } ?? lightMaterial
         p.darkGradient = !glass && theme.drawnOverDarkGradientMaterial
         p.glass = glass
         p.oneColour = !glass && theme.solid
@@ -122,8 +124,9 @@ extension SpaceTheme {
 
     /// The palette of a resolved theme (its appearance is light or dark, or judged by colour).
     /// `glass`: Settings ▸ Tabs ▸ "Translucent sidebar" (Ideas #366), every theme thin over SidebarGlass.
-    private func fixedPalette(lightMaterial: Bool, glass: Bool = false) -> SpacePalette {
-        let dark = isDark
+    /// `dark`: the glass's side when it decides the text (SidebarGlass.isDark), else the colours' own.
+    private func fixedPalette(lightMaterial: Bool, glass: Bool = false, dark glassDark: Bool? = nil) -> SpacePalette {
+        let dark = glassDark ?? isDark
         let base = colors.isEmpty ? ["#DDDDDD"] : colors
         // Over Arc's material (one colour, or a gradient made in the editor, #643): the colours at
         // Arc's one-colour opacity. Vibrant (an imported Arc theme): its stops at `intensity` over the blur.
@@ -194,6 +197,13 @@ final class SidebarGlassSetting: @unchecked Sendable {
     static let shared = SidebarGlassSetting()
     /// Written on the main thread only.
     var isOn = false
+}
+
+/// Settings ▸ Tabs ▸ Tab height and Text size (Discussions #637, TabSize): the windows' refresh copies them from
+/// the store, and the tab lists make their rows again when they change.
+enum SidebarDensitySetting {
+    /// Written on the main thread only.
+    nonisolated(unsafe) static var current: TabSize = .arc
 }
 
 /// The app's light or dark appearance, which an Auto space theme follows (Arc: appearanceBased):
@@ -449,8 +459,10 @@ final class PagedGradientView: NSView {
 
     private func swipeChanged() {
         if ui.spaceSwipe == 0 { pendingVelocity = ui.spaceSettleVelocity }
-        // Under the fingers the tint follows at once; a settle waits for the space change.
-        if ui.spaceSwipe != 0 { update() } else { needsLayout = true }
+        // Under the fingers the tint follows at once. A release has already switched the space, so its
+        // settle starts now too, on the render server, before that switch's work holds the main thread (#1069).
+        update()
+        if ui.spaceSwipe == 0 { needsLayout = true }
     }
 
     override func layout() {
@@ -537,9 +549,13 @@ final class PagedGradientView: NSView {
 /// Layout constants measured from Arc 1.168 at 2x (see docs).
 enum CraMetrics {
     static let sidebarDefaultWidth: CGFloat = 328
-    static let rowHeight: CGFloat = 40
-    static let rowSpacing: CGFloat = 1
-    static let rowCorner: CGFloat = 10
+    /// Arc's 40 pt row, 1 pt apart, with a 10 pt corner; Settings ▸ Tabs ▸ Tab height
+    /// (Discussions #637, TabSize) closes them up.
+    static var rowHeight: CGFloat { SidebarDensitySetting.current.rowHeight }
+    static var rowSpacing: CGFloat { SidebarDensitySetting.current.rowSpacing }
+    static var rowCorner: CGFloat { SidebarDensitySetting.current.rowCorner }
+    /// A tab, folder, split or New Tab row's title: Arc's 14 pt, Settings ▸ Tabs ▸ Text size makes it smaller.
+    static var titleSize: CGFloat { SidebarDensitySetting.current.textSize }
     static let favicon: CGFloat = 16
     /// A nested row's step in (Arc 1.171, measured at 1x: favicon 26 → 42, text 45 → 61; GitHub #139).
     static let indent: CGFloat = 16

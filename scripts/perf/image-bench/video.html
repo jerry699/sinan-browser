@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>video</title>
+<!-- A Weibo-style animated image: an MP4 that autoplays muted and loops. Time to its first frame, then how smoothly it plays. -->
+<body style="margin:0;background:#111">
+<video id="v" muted loop playsinline preload="auto" width="540" height="720" style="position:fixed;left:0;top:0"></video>
+<pre id="out" style="position:relative;margin-left:560px;white-space:pre-wrap;font:13px -apple-system,sans-serif;color:#ddd">running…</pre>
+<script>
+const TAG = new URLSearchParams(location.search).get('tag') || 'x';
+const R = { tag: TAG, chrome: (navigator.userAgent.match(/Chrome\/(\S+)/) || [])[1], visibility: document.visibilityState, runs: [], error: null };
+const nap = ms => new Promise(r => setTimeout(r, ms));
+const raf = () => new Promise(r => requestAnimationFrame(r));
+
+async function once(i) {
+  const v = document.getElementById('v');
+  const src = '/samples/anim.mp4?run=' + i + '&t=' + Math.random();
+  const t0 = performance.now();
+  let loadMs = 0;
+  await new Promise(res => { v.onloadeddata = () => { loadMs = performance.now() - t0; res(); }; v.onerror = () => res(); v.src = src; v.load(); });
+  const r = { loadMs: Math.round(loadMs) };
+  const t1 = performance.now();
+  let first = 0, presented = 0, lastMedia = -1, stalls = 0;
+  const frames = [];
+  const tick = (now, meta) => { if (!first) { first = performance.now() - t1; r.firstFrameMs = Math.round(first); } presented++; frames.push(now); lastMedia = meta.mediaTime; v.requestVideoFrameCallback(tick); };
+  v.requestVideoFrameCallback(tick);
+  try { await v.play(); } catch (e) { r.playError = e.name; }
+  const stamps = []; let stop = false;
+  const loop = t => { stamps.push(t); if (!stop) requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+  await nap(3200); stop = true;
+  v.pause(); v.removeAttribute('src'); v.load();
+  r.presentedFrames = presented;
+  r.videoFps = +(presented / 3.0).toFixed(1);
+  const d = []; for (let k = 1; k < frames.length; k++) d.push(frames[k] - frames[k - 1]);
+  d.sort((a, b) => a - b);
+  r.frameGapP95 = d.length ? +d[Math.floor(d.length * 0.95)].toFixed(1) : null;
+  r.frameGapMax = d.length ? +d[d.length - 1].toFixed(1) : null;
+  R.runs.push(r);
+  await nap(150);
+}
+
+(async () => {
+  try { for (let i = 0; i < 4; i++) await once(i); } catch (e) { R.error = String(e && e.stack || e); }
+  const text = JSON.stringify(R);
+  document.getElementById('out').textContent = text;
+  navigator.sendBeacon('/result?tag=' + TAG, text);
+  document.title = 'VIDEO-READY ' + TAG;
+})();
+</script>

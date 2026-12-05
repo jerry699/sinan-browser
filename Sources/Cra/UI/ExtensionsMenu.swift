@@ -13,7 +13,7 @@ final class ExtensionsMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
     init(app: AppDelegate) { self.app = app }
 
     func makeMenu() -> NSMenu {
-        let menu = NSMenu(title: "Extensions")
+        let menu = NSMenu(title: L10n.tr("Extensions"))
         menu.delegate = self
         return menu
     }
@@ -34,17 +34,17 @@ final class ExtensionsMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
         }
         if !entries.isEmpty { menu.addItem(.separator()) }
 
-        let add = NSMenuItem(title: "Add Extension…", action: #selector(addExtension), keyEquivalent: "")
+        let add = NSMenuItem(title: L10n.tr("Add Extension…"), action: #selector(addExtension), keyEquivalent: "")
         add.target = self
         add.image = NSImage(systemSymbolName: "plus", accessibilityDescription: nil)
         menu.addItem(add)
-        let manage = NSMenuItem(title: "Manage Extensions…", action: #selector(manageExtensions), keyEquivalent: "")
+        let manage = NSMenuItem(title: L10n.tr("Manage Extensions…"), action: #selector(manageExtensions), keyEquivalent: "")
         manage.target = self
         menu.addItem(manage)
 
         // Dia's checklist; the Site Control Center's tiles pin the same list (Arc).
-        let pin = NSMenuItem(title: "Pin Extensions…", action: nil, keyEquivalent: "")
-        let pinMenu = NSMenu(title: "Pin Extensions")
+        let pin = NSMenuItem(title: L10n.tr("Pin Extensions…"), action: nil, keyEquivalent: "")
+        let pinMenu = NSMenu(title: L10n.tr("Pin Extensions"))
         for e in entries {
             let item = NSMenuItem(title: e.name, action: #selector(togglePin(_:)), keyEquivalent: "")
             item.target = self
@@ -57,8 +57,8 @@ final class ExtensionsMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
         pin.isEnabled = !entries.isEmpty
         menu.addItem(pin)
 
-        let icons = NSMenuItem(title: "Toolbar Icons", action: nil, keyEquivalent: "")
-        let iconsMenu = NSMenu(title: "Toolbar Icons")
+        let icons = NSMenuItem(title: L10n.tr("Toolbar Icons"), action: nil, keyEquivalent: "")
+        let iconsMenu = NSMenu(title: L10n.tr("Toolbar Icons"))
         for e in entries {
             let item = NSMenuItem(title: e.name, action: nil, keyEquivalent: "")
             item.image = Self.menuIcon(store.toolbarIcon(for: e, profile: profile, tab: tab))
@@ -204,10 +204,10 @@ final class ExtensionsMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
         let style = store.iconStyle(id)
         let menu = NSMenu(title: e.name)
 
-        let original = BlockMenuItem(title: "Original Icon") { store.setIconStyle(id, .init()) }
+        let original = BlockMenuItem(title: L10n.tr("Original Icon")) { store.setIconStyle(id, .init()) }
         original.state = style == .init() ? .on : .off
         menu.addItem(original)
-        let mono = BlockMenuItem(title: "Monochrome") {
+        let mono = BlockMenuItem(title: L10n.tr("Monochrome")) {
             var s = store.iconStyle(id)
             s.monochrome.toggle()
             s.symbol = nil
@@ -217,8 +217,8 @@ final class ExtensionsMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
         menu.addItem(mono)
         menu.addItem(.separator())
 
-        let symbols = NSMenuItem(title: "Symbol", action: nil, keyEquivalent: "")
-        let symbolMenu = NSMenu(title: "Symbol")
+        let symbols = NSMenuItem(title: L10n.tr("Symbol"), action: nil, keyEquivalent: "")
+        let symbolMenu = NSMenu(title: L10n.tr("Symbol"))
         for name in ExtensionStore.iconSymbols {
             let item = BlockMenuItem(title: name) {
                 var s = store.iconStyle(id)
@@ -233,7 +233,7 @@ final class ExtensionsMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
         symbols.submenu = symbolMenu
         symbols.state = style.symbol != nil ? .on : .off
         menu.addItem(symbols)
-        let choose = BlockMenuItem(title: "Choose Image…") {
+        let choose = BlockMenuItem(title: L10n.tr("Choose Image…")) {
             let panel = NSOpenPanel()
             panel.allowedContentTypes = [.image]
             panel.message = "Choose an icon for \(e.name)'s toolbar button"
@@ -287,5 +287,22 @@ final class ExtensionsMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
         app.store.createTab(url: url, select: true)
         app.main.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+}
+
+extension ExtensionStore {
+    /// A pinned extension's button on the page (`protectedMedia`: the WebKit page's service, nil on a
+    /// Chromium page). On a WebKit page one with a popup still works, its popup in a window of its own
+    /// (1Password's, to copy a login, Discord 30 Nov); one without dims and says why
+    /// (ExtensionLaunch.runsOnWebKitPage).
+    func pinButton(_ id: String, protectedMedia: String?, help: String) -> (help: String, enabled: Bool) {
+        guard let service = protectedMedia else { return (help, true) }
+        let runs = entries.first { $0.extensionID == id }.map(Self.runsOnWebKitPage) ?? false
+        return runs ? (help, true) : (Self.offOnProtectedMedia(service), false)
+    }
+
+    /// Whether the extension does something on a WebKit page: only its popup opens there (ExtensionLaunch).
+    static func runsOnWebKitPage(_ e: Entry) -> Bool {
+        ExtensionLaunch.runsOnWebKitPage(.init(id: e.extensionID, popupPath: e.popupPath, optionsPath: e.optionsPath))
     }
 }

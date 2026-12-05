@@ -124,6 +124,7 @@ enum BrowserManagerLifecycleTests {
 
     @MainActor
     static func main() async {
+        mainDocumentLoadingCase()
         downloadSourceAdoptionCase()
         fullscreenTabClosedCase()
         await sparePagesCase()
@@ -239,6 +240,9 @@ enum BrowserManagerLifecycleTests {
         await sleepCountsCase()
         shortTimerCase()
         recentlyAudibleCase()
+        speakerHoldsQuietGapsCase()
+        speakerHoldMovesWithItsTabCase()
+        adoptedPlayingPageHoldsItsFirstPauseCase()
         await audiblePageStaysAwakeCase()
         await suspendedMediaSleepsCase()
         await sweepThatClosesNothingCase()
@@ -249,6 +253,7 @@ enum BrowserManagerLifecycleTests {
         await translationCase()
         await beforeUnloadCase()
         nowPlayingCase()
+        await visibleVideoPlaybackCase()
         await nowPlayingAfterSleepCase()
         await nowPlayingResumeWithinHoldCase()
         musicNotesPauseWithinHoldCase()
@@ -258,6 +263,7 @@ enum BrowserManagerLifecycleTests {
         nowPlayingFollowsMediaSessionCase()
         await nowPlayingIslandReadsMediaCase()
         await leaveVideoTabPictureInPictureCase()
+        await returnTakesBackUnheardPictureInPictureCase()
         await webKitPictureInPictureCase()
         webKitPictureInPictureBackToTabCase()
         await pictureInPicturePerSiteCase()
@@ -268,6 +274,9 @@ enum BrowserManagerLifecycleTests {
         pictureInPictureBackToTabSpaceCase()
         await callPictureInPictureCase()
         await playerMediaSessionCase()
+        await playerCallCase()
+        await playerPausesOutsideDocumentCase()
+        await islandHidesOutsideDocumentTimeCase()
         pageColoursCase()
         await toolbarSampleCase()
         syncedDocumentKeepsLivePagesCase()
@@ -278,6 +287,8 @@ enum BrowserManagerLifecycleTests {
         await protectedVideoCase()
         await widevineFailureCase()
         await backgroundTabToastCase()
+        backgroundTabsBelowCurrentCase()
+        tidyGroupLinkCase()
         linkRouteCase()
         backgroundPageStartsHiddenCase()
         pageHistoryCase()
@@ -288,6 +299,7 @@ enum BrowserManagerLifecycleTests {
         findCorrelationCase()
         await linkAndRedirectSpaceRoutingCase()
         await linkTabLeftBehindCase()
+        blockedPopupsFromSharedFavoriteCase()
         print("Browser manager lifecycle: \(checks) checks passed")
     }
 
@@ -700,6 +712,105 @@ enum BrowserManagerLifecycleTests {
         manager.closeAll()
     }
 
+    // promise: #532
+    /// Settings ▸ Links ▸ "Open background tabs below the current tab" decides where a link's background tab goes,
+    /// read at each click, and off by default (Victor, 18 and 30 Nov 2026; PR #953 asked for Arc's on). Off, a
+    /// ⌘-click or middle click (Chromium's new page) goes where new tabs go, and Open Link in New Tab straight
+    /// under its page. On, both go below the page after the tabs it opened before. A tab opened in front (a
+    /// target=_blank click, window.open, ⇧⌘-click) goes below its page after the tabs it opened before either way, as
+    /// Arc 1.175 puts every tab a page opens (#1106).
+    @MainActor
+    private static func backgroundTabsBelowCurrentCase() {
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        let source = store.createTab(url: "https://example.test/source").id
+        manager.show(source, focus: false)
+        let page = manager.runtime(for: source)!.browser
+        let below = SidebarStore.LinkSlot(parent: UUID(), index: 3)
+        store.linkSlot = below
+        func opened(_ url: String) -> (parent: UUID?, index: Int?)? {
+            store.items.values.first { $0.tab?.url == url }.flatMap { store.createdAt[$0.id] }
+        }
+        expect(!store.settings.backgroundTabsBelowCurrent, "off by default, as Victor asked")
+
+        _ = manager.browser(page, popupHostForURL: "https://example.test/off-click", inBackground: true)
+        expect(store.linkSlotRequests.isEmpty && opened("https://example.test/off-click").map { $0.parent == nil && $0.index == nil } == true,
+               "off: a ⌘-clicked link's tab goes where new tabs go")
+        manager.browser(page, requestsNewTabWithURL: "https://example.test/off-menu", inBackground: true)
+        expect(store.linkSlotRequests.last.map { $0.source == source && !$0.afterEarlierLinks } == true,
+               "off: Open Link in New Tab goes straight under its page, as before #532")
+
+        store.settings.backgroundTabsBelowCurrent = true
+        store.linkSlotRequests = []
+        _ = manager.browser(page, popupHostForURL: "https://example.test/on-click", inBackground: true)
+        expect(store.linkSlotRequests.count == 1 && store.linkSlotRequests[0].source == source && store.linkSlotRequests[0].afterEarlierLinks,
+               "on: a ⌘-clicked link asks for the slot below its page, after the tabs it opened before")
+        expect(opened("https://example.test/on-click").map { $0.parent == below.parent && $0.index == below.index } == true,
+               "on: the ⌘-clicked link's tab is created in that slot")
+        manager.browser(page, requestsNewTabWithURL: "https://example.test/on-menu", inBackground: true)
+        expect(store.linkSlotRequests.last.map { $0.afterEarlierLinks } == true
+               && opened("https://example.test/on-menu").map { $0.parent == below.parent && $0.index == below.index } == true,
+               "on: Open Link in New Tab behind the page lines up after the earlier links too")
+
+        store.linkSlotRequests = []
+        _ = manager.browser(page, popupHostForURL: "https://example.test/front", inBackground: false)
+        expect(store.linkSlotRequests.count == 1 && store.linkSlotRequests[0].source == source && store.linkSlotRequests[0].afterEarlierLinks
+               && opened("https://example.test/front").map { $0.parent == below.parent && $0.index == below.index } == true,
+               "on: a tab opened in front goes below its page, after the tabs it opened before (#1106)")
+        store.linkSlotRequests = []
+
+        store.settings.backgroundTabsBelowCurrent = false
+        _ = manager.browser(page, popupHostForURL: "https://example.test/off-again", inBackground: true)
+        expect(store.linkSlotRequests.isEmpty && opened("https://example.test/off-again").map { $0.parent == nil } == true,
+               "turned off again, the next ⌘-click follows it")
+        _ = manager.browser(page, popupHostForURL: "https://example.test/off-front", inBackground: false)
+        expect(store.linkSlotRequests.count == 1 && store.linkSlotRequests[0].source == source && store.linkSlotRequests[0].afterEarlierLinks
+               && opened("https://example.test/off-front").map { $0.parent == below.parent && $0.index == below.index } == true,
+               "off: a tab opened in front goes below its page too, as in Arc (#1106)")
+        manager.closeAll()
+    }
+
+    /// A link from a tab in a Tidy Tabs group stays in the group (Discord, EPIC Cy, 1 Dec 2026): with "Open background
+    /// tabs below the current tab" off, a ⌘-click went to the top of Today, out of the group. A link opened in front
+    /// (a target=_blank click, ⇧⌘-click) joins it too. With the setting on, the slot below the source wins, and that
+    /// is in the group already (LinkTabPlacementTests).
+    @MainActor
+    private static func tidyGroupLinkCase() {
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        let source = store.createTab(url: "https://example.test/grouped").id
+        manager.show(source, focus: false)
+        let page = manager.runtime(for: source)!.browser
+        let group = SidebarStore.LinkSlot(parent: UUID(), index: 0)
+        store.tabGroupSlot = group
+        func opened(_ url: String) -> (parent: UUID?, index: Int?)? {
+            store.items.values.first { $0.tab?.url == url }.flatMap { store.createdAt[$0.id] }
+        }
+        func inGroup(_ url: String) -> Bool { opened(url).map { $0.parent == group.parent && $0.index == group.index } == true }
+
+        _ = manager.browser(page, popupHostForURL: "https://example.test/cmd-click", inBackground: true)
+        expect(store.tabGroupSlotRequests == [source] && inGroup("https://example.test/cmd-click"),
+               "a ⌘-clicked link's tab goes into its source's Tidy group")
+        _ = manager.browser(page, popupHostForURL: "https://example.test/blank-target", inBackground: false)
+        expect(inGroup("https://example.test/blank-target"), "a link opened in front joins the group too")
+
+        store.tabGroupSlot = nil
+        _ = manager.browser(page, popupHostForURL: "https://example.test/loose", inBackground: true)
+        expect(opened("https://example.test/loose").map { $0.parent == nil && $0.index == nil } == true,
+               "a source in no group: where new tabs go, as before")
+
+        store.tabGroupSlot = group
+        store.settings.backgroundTabsBelowCurrent = true
+        let below = SidebarStore.LinkSlot(parent: UUID(), index: 3)
+        store.linkSlot = below
+        _ = manager.browser(page, popupHostForURL: "https://example.test/below", inBackground: true)
+        expect(opened("https://example.test/below").map { $0.parent == below.parent && $0.index == below.index } == true,
+               "with the setting on, the slot below the source wins")
+        store.settings.backgroundTabsBelowCurrent = false
+        store.linkSlot = nil
+        manager.closeAll()
+    }
+
     // promise: #868
     /// A link a page opens in a new tab goes through Air Traffic Control like one from another app: once the
     /// new page's address matches a route to another space (after Google's /url?q= hop or a redirect), the
@@ -1108,6 +1219,31 @@ enum BrowserManagerLifecycleTests {
             old.browser.reply(to: "Page.captureScreenshot", with: "{\"data\":\"\(pixels)\"}")
         }
         expect(manager.runtime(for: id)?.snapshot == nil, "a late thumbnail cannot overwrite the replacement page's snapshot")
+        manager.closeAll()
+    }
+
+    // promise: #1155
+    @MainActor
+    private static func mainDocumentLoadingCase() {
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        let url = "https://example.test/document"
+        let browser = manager.ensureRuntime(for: store.createTab(url: url).id)!.browser
+        browser.hasCommittedLoad = true
+        browser.setLoading(true)
+        expect(browser.showsPageLoading, "a committed document still loading shows the bar")
+        manager.browser(browser, didFinishLoadingURL: url, title: "Ready", statusCode: 200)
+        expect(browser.isLoading && !browser.showsPageLoading, "main document completion clears the bar while a child loads")
+
+        browser.hasCommittedLoad = false
+        manager.browser(browser, didChangeCommittedLoad: false)
+        manager.browser(browser, didFinishLoadingURL: url, title: "Previous", statusCode: 200)
+        expect(browser.showsPageLoading, "a late finish cannot hide a replacement navigation to the same URL")
+        browser.hasCommittedLoad = true
+        expect(browser.showsPageLoading, "the replacement keeps the bar through commit")
+        browser.setLoading(false)
+        browser.setLoading(true)
+        expect(!browser.showsPageLoading, "a restored document stays finished when a child starts loading")
         manager.closeAll()
     }
 
@@ -1725,6 +1861,152 @@ enum BrowserManagerLifecycleTests {
         manager.closeAll()
     }
 
+    /// A tab's audible state, as its row's speaker reads it, holds 2 s after the page goes quiet, as Chrome's tab
+    /// speaker does. The engine says a page's sound as it is, so a video of someone talking blinked the speaker
+    /// on and off with every pause. A WebKit page holds its own 2 s and gets no more.
+    @MainActor
+    private static func speakerHoldsQuietGapsCase() {
+        let clock = ManualScheduler()
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView(), clock: clock)
+        let observer = Observer()
+        manager.delegate = observer
+        let id = store.createTab(url: "https://example.test/talk").id
+        let runtime = manager.ensureRuntime(for: id)!
+        // A page of Chrome's framework, the engine that reports the media session.
+        runtime.browser.reportsMediaSession = true
+        // As the engine's bridge does it: its own state, then its delegate.
+        func sound(_ rt: TabRuntime, _ on: Bool) {
+            rt.browser.isAudible = on
+            manager.browser(rt.browser, didChangeAudible: on)
+        }
+        sound(runtime, true)
+        expect(runtime.isAudible, "a page making sound is audible")
+        sound(runtime, false)
+        expect(runtime.isAudible, "a page that goes quiet stays audible: its tab's speaker holds 2 s, it doesn't blink with every pause")
+        clock.advance(by: 1.9)
+        expect(runtime.isAudible, "and 1.9 s into the quiet")
+        sound(runtime, true)
+        clock.advance(by: 1)
+        expect(runtime.isAudible, "sound coming back calls the wait off: playing on, it stays audible")
+        sound(runtime, false)
+        clock.advance(by: 1.9)
+        expect(runtime.isAudible, "the 2 s count from when it last went quiet")
+        observer.updatedTabs = []
+        clock.advance(by: 0.2)
+        expect(!runtime.isAudible && observer.updatedTabs == [id], "quiet for 2 s it no longer is, and the window hears of it")
+
+        let player = store.createTab(url: "https://open.spotify.com/").id
+        let webKit = manager.ensureRuntime(for: player)!
+        expect(webKit.browser is WebKitBrowser, "a DRM service's tab opens in WebKit")
+        sound(webKit, true)
+        sound(webKit, false)
+        expect(!webKit.isAudible, "a WebKit page says it is quiet after its own 2 s: the manager adds none")
+        let cef = manager.ensureRuntime(for: store.createTab(url: "https://example.test/cef").id)!
+        sound(cef, true)
+        sound(cef, false)
+        expect(!cef.isAudible, "as the bridge on CEF does")
+        manager.closeAll()
+    }
+
+    /// A tab that goes quiet and is shown in another window within its 2 s still goes quiet 2 s after its page did.
+    /// The window it left stops the wait (release), and nothing started it again where it arrived, so its speaker
+    /// stayed on, and tab sleeping passed it over, until it played and stopped again (review of #962).
+    @MainActor
+    private static func speakerHoldMovesWithItsTabCase() {
+        let clock = ManualScheduler()
+        let store = SidebarStore()
+        let source = BrowserManager(store: store, favicons: FaviconCache(), container: NSView(), clock: clock)
+        let destination = BrowserManager(store: store, favicons: FaviconCache(), container: NSView(), clock: clock)
+        let sourceObserver = Observer(), destinationObserver = Observer()
+        source.delegate = sourceObserver
+        destination.delegate = destinationObserver
+        destination.takeRuntimeFromOtherWindow = { source.release($0) }
+        source.takeRuntimeFromOtherWindow = { destination.release($0) }
+        let id = store.createTab(url: "https://example.test/talk").id
+        let runtime = source.ensureRuntime(for: id)!
+        runtime.browser.reportsMediaSession = true
+        // As the engine's bridge does it, to whichever window the page is in now.
+        func sound(_ on: Bool) {
+            runtime.browser.isAudible = on
+            (runtime.browser.delegate as? BrowserManager)?.browser(runtime.browser, didChangeAudible: on)
+        }
+        sound(true)
+        sound(false)
+        clock.advance(by: 1)
+        expect(destination.ensureRuntime(for: id) === runtime, "the page moves to the other window")
+        expect(runtime.isAudible, "1 s into the quiet, shown in another window, it is still audible")
+        sourceObserver.updatedTabs = []
+        destinationObserver.updatedTabs = []
+        clock.advance(by: 0.9)
+        expect(runtime.isAudible, "and just under the 2 s since it went quiet")
+        clock.advance(by: 0.2)
+        expect(!runtime.isAudible, "a tab that went quiet and moved to another window loses its speaker 2 s after its page went quiet")
+        expect(destinationObserver.updatedTabs == [id] && !sourceObserver.updatedTabs.contains(id),
+               "the window it arrived in hears of it, once; the one it left does not")
+
+        sound(true)
+        sound(false)
+        clock.advance(by: 1)
+        expect(source.ensureRuntime(for: id) === runtime, "and moves back")
+        clock.advance(by: 0.5)
+        sound(true)
+        clock.advance(by: 3)
+        expect(runtime.isAudible, "sound coming back in the new window calls the rest of the wait off")
+        sound(false)
+        clock.advance(by: 1.9)
+        expect(runtime.isAudible, "a later stop holds 2 s again")
+        clock.advance(by: 0.2)
+        expect(!runtime.isAudible, "and then goes quiet")
+        source.closeAll()
+        destination.closeAll()
+    }
+
+    /// A page that is playing as it becomes a tab (a Little Window made one, a page handed over by a window that
+    /// closes) keeps its speaker through its first pause. Its new runtime's hold began empty, so the first pause
+    /// had nothing to hold and the speaker went at once: the blink the 2 s are there to stop (review of #962).
+    @MainActor
+    private static func adoptedPlayingPageHoldsItsFirstPauseCase() {
+        let clock = ManualScheduler()
+        let store = SidebarStore()
+        let origin = BrowserManager(store: store, favicons: FaviconCache(), container: NSView(), clock: clock)
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView(), clock: clock)
+        let observer = Observer()
+        manager.delegate = observer
+        // A live page from elsewhere, already in the state its engine left it; this window heard none of it.
+        func page(_ url: String, mediaSession: Bool, audible: Bool) -> (UUID, CraBrowser) {
+            let id = store.createTab(url: url).id
+            let browser = origin.ensureRuntime(for: id)!.browser
+            _ = origin.release(id)
+            browser.reportsMediaSession = mediaSession
+            browser.isAudible = audible
+            return (id, browser)
+        }
+        func sound(_ rt: TabRuntime, _ on: Bool) {
+            rt.browser.isAudible = on
+            manager.browser(rt.browser, didChangeAudible: on)
+        }
+        let (id, playing) = page("https://example.test/talk", mediaSession: true, audible: true)
+        let runtime = manager.adopt(playing, for: id, from: "a Little Window's")
+        expect(runtime.isAudible, "a page playing as it becomes a tab is audible")
+        sound(runtime, false)
+        expect(runtime.isAudible, "a page that was playing as it became a tab keeps its speaker through its first pause: 2 s, as any other")
+        clock.advance(by: 1.9)
+        expect(runtime.isAudible, "and 1.9 s into it")
+        observer.updatedTabs = []
+        clock.advance(by: 0.1)
+        expect(!runtime.isAudible && observer.updatedTabs == [id], "quiet for 2 s it no longer is, and the window hears of it once")
+
+        let (quietID, quiet) = page("https://example.test/quiet", mediaSession: true, audible: false)
+        expect(!manager.adopt(quiet, for: quietID).isAudible, "a page that arrives quiet shows no speaker")
+        let (cefID, cef) = page("https://example.test/cef", mediaSession: false, audible: true)
+        let cefRuntime = manager.adopt(cef, for: cefID)
+        sound(cefRuntime, false)
+        expect(!cefRuntime.isAudible, "a page whose engine holds its own 2 s gets none added here")
+        origin.closeAll()
+        manager.closeAll()
+    }
+
     // promise: #28
     /// A tab playing sound, Web Audio included (Chromium's own audible state, #28), is never put
     /// to sleep, however long it has been out of sight, and one that starts playing while it is
@@ -2045,6 +2327,58 @@ enum BrowserManagerLifecycleTests {
         clock.advance(by: 4)
         manager.performNowPlaying(a, .refreshMedia)
         expect(ra.browser.lastIsolatedParams == before, "back on Arc's cards, nothing is read")
+        manager.closeAll()
+    }
+
+    // promise: #1007
+    @MainActor
+    private static func visibleVideoPlaybackCase() async {
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        let left = store.createTab(url: "https://example.test/left").id
+        let right = store.createTab(url: "https://example.test/right").id
+        manager.show([left, right], focused: left, focus: false)
+        let a = manager.runtime(for: left)!.browser, b = manager.runtime(for: right)!.browser
+        func videoReply(_ page: CraBrowser) -> (String?, String?) -> Void {
+            // The harness records every isolated expression and its callback in the same order.
+            // Other page features also leave a watch pending after a load.
+            guard let index = page.isolatedParams.lastIndex(where: { $0.contains("__craVideo") }) else {
+                expect(false, "the visible page watches playback after it loads")
+                return { _, _ in }
+            }
+            return page.replies.filter { $0.method.hasSuffix(":Runtime.evaluate") }[index].completion
+        }
+        let playing = #"{"result":{"type":"string","value":"playing"}}"#
+        let idle = #"{"result":{"type":"string","value":"idle"}}"#
+        @MainActor final class Changes { var values: [Bool] = [] }
+        let changes = Changes()
+        let token = NotificationCenter.default.addObserver(forName: BrowserManager.visibleVideoPlaybackDidChange,
+                                                            object: manager, queue: nil) { _ in
+            MainActor.assumeIsolated { changes.values.append(manager.isShowingPlayingVideo) }
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+        expect(!manager.isShowingPlayingVideo, "a newly shown page has no playing video")
+        for page in [a, b] {
+            manager.browser(page, didFinishLoadingURL: page.currentURL, title: "Page", statusCode: 200)
+        }
+        videoReply(b)(playing, nil)
+        await drainMainQueue()
+        expect(manager.isShowingPlayingVideo, "video in the unfocused split pane protects the window")
+        videoReply(a)(playing, nil)
+        await drainMainQueue()
+        manager.show([left], focused: left, focus: false, autoPictureInPicture: false)
+        expect(changes.values == [true], "a second player and hiding the first leave the window playing")
+        videoReply(a)(idle, nil)
+        await drainMainQueue()
+        expect(!manager.isShowingPlayingVideo, "a video in a hidden tab does not protect the window")
+        manager.show([right], focused: right, focus: false, autoPictureInPicture: false)
+        expect(manager.isShowingPlayingVideo, "showing the playing tab protects the window again")
+        let oldDocument = videoReply(b)
+        manager.browser(b, didChangeCommittedLoad: true)
+        oldDocument(playing, nil)
+        await drainMainQueue()
+        expect(changes.values == [true, false, true, false] && !manager.isShowingPlayingVideo,
+               "navigation clears playback and a late answer from the old document cannot restore it")
         manager.closeAll()
     }
 
@@ -2438,6 +2772,69 @@ enum BrowserManagerLifecycleTests {
         manager.closeAll()
     }
 
+    /// Back on a tab Cra asked for its video on leaving, the video comes out of Picture in Picture even when Cra
+    /// never heard the window open (#1061: YouTube stayed on "Playing in picture-in-picture" after a few switches).
+    /// Once the tab is in front the page is asked, through a guarded evaluation, what it has in Picture in Picture;
+    /// "out" is logged and every frame gets the exit. A tab left again before the page answers is left alone, and
+    /// a tab Cra never asked isn't asked on the way back.
+    // promise: #1061
+    @MainActor
+    private static func returnTakesBackUnheardPictureInPictureCase() async {
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        let a = store.createTab(url: "https://example.test/video").id, b = store.createTab(url: "https://example.test/other").id
+        let ra = manager.ensureRuntime(for: a)!, rb = manager.ensureRuntime(for: b)!
+        store.settings.autoPictureInPicture = true
+        manager.show(a, focus: false)
+        await drainMainQueue()
+        let world = "\(PageScript.world):Runtime.evaluate"
+        rb.browser.guardedEvaluations.removeAll()
+
+        // Left: Cra asks for the video. The window opens, but Cra never hears it.
+        manager.show(b, focus: false)
+        expect(ra.browser.automaticPictureInPictureRequests == 0 && ra.browser.hasPending("Runtime.evaluate"),
+               "leaving the tab looks for its video")
+        let exits = ra.browser.pictureInPictureExits
+        manager.show(a, focus: false)
+        expect(ra.browser.pictureInPictureExits == exits && ra.browser.guardedEvaluations.isEmpty,
+               "the page is asked only once the switch back has finished")
+        await drainMainQueue()
+        expect(ra.browser.guardedEvaluations.count == 1, "back in front, the page is asked what it has in Picture in Picture")
+        expect(ra.browser.guardedEvaluations.removeFirst()(), "the tab is in front, so the question goes")
+        expect(ra.browser.hasPending(world) && ra.browser.lastIsolatedParams.contains("exitPictureInPicture"),
+               "the page's own world checks for a video in Picture in Picture and lets it go")
+        ra.browser.reply(to: world, with: #"{"result":{"type":"string","value":"out"}}"#)
+        await drainMainQueue()
+        expect(ra.browser.pictureInPictureExits == exits + 1, "a video Cra never heard enter Picture in Picture comes home")
+
+        // Left and back again, then left once more before the page is asked: the video stays in its window.
+        manager.show(b, focus: false)
+        manager.show(a, focus: false)
+        await drainMainQueue()
+        manager.show(b, focus: false)
+        expect(ra.browser.guardedEvaluations.count == 1 && !ra.browser.guardedEvaluations.removeFirst()(),
+               "a tab out of sight again by the time the page is asked isn't asked")
+        await drainMainQueue()
+        expect(ra.browser.pictureInPictureExits == exits + 1, "and its video stays in Picture in Picture")
+
+        // A tab Cra didn't ask on leaving (the setting off) isn't asked on the way back.
+        store.settings.autoPictureInPicture = false
+        manager.show(a, focus: false)
+        await drainMainQueue()
+        ra.browser.guardedEvaluations.removeAll()   // the return from the leave above, which did ask
+        manager.show(b, focus: false)
+        manager.show(a, focus: false)
+        await drainMainQueue()
+        expect(ra.browser.guardedEvaluations.isEmpty, "a tab Cra didn't ask on leaving isn't asked on the way back")
+
+        // cra://debug?pipForget=1 forgets a window Cra heard open, as if it never had (the scenario's way in).
+        ra.browser.isInPictureInPicture = true
+        manager.browser(ra.browser, didChangePictureInPicture: true)
+        manager.debugForgetPictureInPicture()
+        expect(manager.nowPlaying?.pictureInPicture.contains(a) != true, "forgetting drops the player's Picture in Picture mark")
+        manager.closeAll()
+    }
+
     /// The Site Control Center's Automatic Picture-In-Picture switch is per site (GitHub #326): a tab
     /// on a site turned off goes out of sight without Picture in Picture, and a tab on another site
     /// still opens it.
@@ -2460,9 +2857,11 @@ enum BrowserManagerLifecycleTests {
         manager.closeAll()
     }
 
-    /// ⌥Return in the command bar (or Add Split View) on a pinned video tab: the split shows a Today
-    /// copy of the page, and the pinned tab goes to sleep instead of opening its video in Picture in
-    /// Picture, so one video plays (Arc; X report, 4 Nov 2026). A plain tab switch still opens it.
+    /// ⌥Return in the command bar (or Add Split View) on a pinned video tab: the split's Today copy takes over the
+    /// pinned tab's live page, so one video plays, in the split, and nothing opens in Picture in Picture (Arc; X
+    /// report, 4 Nov 2026). The copy loaded the page anew and the pinned tab's page slept until #1113 (Discord,
+    /// 2 Dec 2026), which lost its history, sessionStorage and a sign-in held there. A plain tab switch still opens it.
+    // promise: #1113
     @MainActor
     private static func splitCopySleepsPinnedTabCase() async {
         let store = SidebarStore()
@@ -2482,8 +2881,9 @@ enum BrowserManagerLifecycleTests {
         store.items[split.id] = split
         manager.show([copy.id, empty], focused: empty, focus: false)
         expect(!rp.browser.replies.contains { $0.method == "Runtime.evaluate" }, "the pinned tab's video doesn't open in Picture in Picture")
-        expect(rp.browser.replies.contains { $0.method == "Cra.discard" }, "the pinned tab the split copied goes to sleep")
-        rp.browser.reply(to: "Cra.discard", with: discardedReply)
+        expect(manager.runtime(for: copy.id)?.browser === rp.browser, "the split's copy shows the pinned tab's own page, not a new one")
+        expect(manager.runtime(for: pinned) == nil, "the pinned tab is left without a page")
+        expect(!rp.browser.replies.contains { $0.method == "Cra.discard" }, "the page the copy took isn't put to sleep")
         await drainMainQueue()
         expect(manager.sleptTabs.contains(pinned), "the pinned tab is asleep, its page loads again when selected")
 
@@ -2630,6 +3030,204 @@ enum BrowserManagerLifecycleTests {
         ra.browser.reply(to: "cra:Runtime.evaluate", with: #"{"result":{"type":"string","value":"playing"}}"#)
         await drainMainQueue()
         expect(np.entries.first?.playing == true, "the card shows it playing")
+        manager.closeAll()
+    }
+
+    // promise: #1054
+    /// A tab in a call (Google Meet) gets a card in the sidebar player with the call's microphone and camera,
+    /// as Arc's (#1054): the capture makes it, though a call's sound makes no music card; it reads the call from
+    /// Chromium's media session (`Cra.mediaSession`), again when the engine says the call changed; its buttons
+    /// run the page's own handlers, and the card goes when the call ends.
+    @MainActor
+    private static func playerCallCase() async {
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        let np = NowPlaying()
+        manager.nowPlaying = np
+        let a = store.createTab(url: "https://meet.example.test/abc-defg-hij").id, b = store.createTab(url: "https://example.test/other").id
+        let ra = manager.ensureRuntime(for: a)!
+        manager.show(b, focus: false)
+        ra.browser.reportsMediaSession = true
+        let call = #"{"actions":["togglemicrophone","togglecamera","hangup"],"pictureInPicture":false,"microphone":"on","camera":"on"}"#
+        let both = PlayerCall(microphoneOn: true, cameraOn: true, canToggleMicrophone: true, canToggleCamera: true)
+
+        // The call's sound (WebRTC) is no controllable media session: no music card.
+        manager.browser(ra.browser, didChangeMediaSessionState: .active, controllable: false)
+        expect(np.entries.isEmpty, "a call's sound alone makes no card")
+        ra.browser.isCapturingMedia = true
+        manager.browser(ra.browser, didChangeMediaCapture: true)
+        expect(np.entries.map(\.id) == [a], "the capture makes the call's card")
+        ra.browser.reply(to: "Cra.mediaSession", with: call)
+        await drainMainQueue()
+        expect(np.entries.first?.call == both, "with the call's microphone and camera, both on")
+        ra.browser.replies.removeAll()
+
+        manager.performNowPlaying(a, .call(.microphone))
+        expect(ra.browser.lastParams == #"{"action":"togglemicrophone"}"#, "the microphone button runs the page's own handler")
+        ra.browser.reply(to: "Cra.mediaSession", with: #"{"handled":true,"pictureInPicture":false}"#)
+        await drainMainQueue()
+        expect(ra.browser.lastParams == "{}", "and the card reads the call again")
+        ra.browser.reply(to: "Cra.mediaSession", with: call.replacingOccurrences(of: #""microphone":"on""#, with: #""microphone":"off""#))
+        await drainMainQueue()
+        expect(np.entries.first?.call?.microphoneOn == false, "the card shows the microphone muted, as the page says")
+        ra.browser.replies.removeAll()
+
+        // Turned off in the page itself (Meet's own button): the engine says the call changed.
+        manager.browserDidChangeMediaSessionCall(ra.browser)
+        expect(ra.browser.lastParams == "{}", "a change of the call reads it again")
+        ra.browser.reply(to: "Cra.mediaSession", with: call.replacingOccurrences(of: #""camera":"on""#, with: #""camera":"off""#))
+        await drainMainQueue()
+        expect(np.entries.first?.call == PlayerCall(microphoneOn: true, cameraOn: false, canToggleMicrophone: true, canToggleCamera: true),
+               "the card follows the page")
+        ra.browser.replies.removeAll()
+
+        manager.performNowPlaying(a, .call(.camera))
+        expect(ra.browser.lastParams == #"{"action":"togglecamera"}"#, "the camera button runs the page's handler")
+        ra.browser.reply(to: "Cra.mediaSession", with: #"{"handled":true,"pictureInPicture":false}"#)
+        await drainMainQueue()
+        ra.browser.replies.removeAll()
+
+        // A session ending under the call doesn't take its card.
+        manager.browser(ra.browser, didChangeMediaSessionState: .inactive, controllable: false)
+        expect(np.entries.map(\.id) == [a], "the call keeps its card")
+
+        // The call ends: its card goes.
+        ra.browser.isCapturingMedia = false
+        manager.browser(ra.browser, didChangeMediaCapture: false)
+        expect(np.entries.isEmpty, "the call's card leaves with the call")
+
+        // Music that played before the call keeps its card after it, as a music card.
+        manager.browser(ra.browser, didChangeMediaSessionState: .active, controllable: true)
+        ra.browser.reply(to: "Cra.mediaSession", with: #"{"actions":["play","pause"],"pictureInPicture":false}"#)
+        await drainMainQueue()
+        ra.browser.isCapturingMedia = true
+        manager.browser(ra.browser, didChangeMediaCapture: true)
+        ra.browser.reply(to: "Cra.mediaSession", with: #"{"actions":["play","pause"],"pictureInPicture":false}"#)
+        await drainMainQueue()
+        expect(np.entries.first?.call == PlayerCall(canToggleMicrophone: false, canToggleCamera: false),
+               "a capture without call handlers shows both buttons, dimmed")
+        ra.browser.isCapturingMedia = false
+        manager.browser(ra.browser, didChangeMediaCapture: false)
+        expect(np.entries.map(\.id) == [a] && np.entries.first?.call == nil, "the music card stays, a music card again")
+        ra.browser.replies.removeAll()
+
+        // A tab with no card: a call change has nothing to read.
+        let c = store.createTab(url: "https://meet.example.test/other").id
+        let rc = manager.ensureRuntime(for: c)!
+        manager.show(b, focus: false)
+        manager.browserDidChangeMediaSessionCall(rc.browser)
+        expect(!rc.browser.replies.contains { $0.method == "Cra.mediaSession" }, "no card, nothing read")
+        manager.closeAll()
+    }
+
+    // promise: #1188
+    /// Pause on the card of a page that plays outside the document (#1188): Spotify (a WebKit page)
+    /// and SoundCloud play from an element they never add to it, and set no media session state, so
+    /// the playing card decides and Pause pauses. Before, the page read as paused and Pause played
+    /// it again. A page whose media session says it is paused is played, whatever the card shows.
+    @MainActor
+    private static func playerPausesOutsideDocumentCase() async {
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        let np = NowPlaying()
+        manager.nowPlaying = np
+        let spotify = store.createTab(url: "https://open.spotify.com/").id
+        let cloud = store.createTab(url: "https://soundcloud.example.test/").id
+        let other = store.createTab(url: "https://example.test/other").id
+        manager.show(other, focus: false)
+        let rs = manager.ensureRuntime(for: spotify)!, rc = manager.ensureRuntime(for: cloud)!
+        expect(rs.browser is WebKitBrowser && !(rc.browser is WebKitBrowser), "Spotify plays in WebKit, the other page in Chromium")
+        let world = "\(PageScript.world):Runtime.evaluate", state = "navigator.mediaSession.playbackState"
+        func answer(_ s: String) -> String { #"{"result":{"type":"string","value":"\#(s)"}}"# }
+        for rt in [rs, rc] {
+            rt.browser.isAudible = true
+            manager.browser(rt.browser, didChangeSoundPlaying: true)
+            manager.browser(rt.browser, didChangeAudible: true)
+            while rt.browser.hasPending("Cra.mediaSession") {
+                rt.browser.reply(to: "Cra.mediaSession", with: #"{"actions":["play","pause","nexttrack"],"pictureInPicture":false}"#)
+            }
+            while rt.browser.hasPending(world) { rt.browser.reply(to: world, with: nil) }
+        }
+        await drainMainQueue()
+        expect(np.entries.map(\.id) == [spotify, cloud] && np.entries.allSatisfy(\.playing), "both cards play")
+        rs.browser.replies.removeAll()
+        rc.browser.replies.removeAll()
+
+        manager.performNowPlaying(spotify, .togglePlayback)
+        expect(rs.browser.lastIsolatedParams.contains(state), "Pause first reads the WebKit page's session and elements")
+        rs.browser.reply(to: world, with: answer("none paused"))
+        await drainMainQueue()
+        expect(rs.browser.lastIsolatedParams.contains(#"(\"pause\")"#), "a page with only a paused clip in it is paused, through its handler")
+        rs.browser.reply(to: world, with: answer("paused"))
+        await drainMainQueue()
+        expect(np.entries.first { $0.id == spotify }?.playing == false, "the Spotify card shows paused")
+
+        manager.performNowPlaying(spotify, .togglePlayback)
+        rs.browser.reply(to: world, with: answer("none paused"))
+        await drainMainQueue()
+        expect(rs.browser.lastIsolatedParams.contains(#"(\"play\")"#), "pressed again, it plays")
+        rs.browser.reply(to: world, with: answer("playing"))
+        await drainMainQueue()
+
+        manager.performNowPlaying(cloud, .togglePlayback)
+        expect(rc.browser.lastIsolatedParams.contains(state), "Pause first reads the Chromium page's session and elements")
+        rc.browser.reply(to: world, with: answer("none none"))
+        await drainMainQueue()
+        expect(rc.browser.lastParams == #"{"action":"pause"}"#, "a page with no element at all is paused through its handler")
+        rc.browser.reply(to: "Cra.mediaSession", with: #"{"handled":true,"pictureInPicture":false}"#)
+        await drainMainQueue()
+        expect(np.entries.first { $0.id == cloud }?.playing == false, "the SoundCloud card shows paused")
+
+        np.update(cloud) { $0.playing = true }
+        manager.performNowPlaying(cloud, .togglePlayback)
+        rc.browser.reply(to: world, with: answer("paused none"))
+        await drainMainQueue()
+        expect(rc.browser.lastParams == #"{"action":"play"}"#, "a page whose session says paused is played, though the card shows playing")
+        rc.browser.reply(to: "Cra.mediaSession", with: #"{"handled":true,"pictureInPicture":false}"#)
+        await drainMainQueue()
+        manager.closeAll()
+    }
+
+    // promise: #1188
+    /// The island's time for a page that plays outside the document (#1188): Spotify's page holds a
+    /// paused 7 s clip, whose 0:04 stood on the playing card. The card shows the track's title and
+    /// no time, playing or paused, until an element of the page plays.
+    @MainActor
+    private static func islandHidesOutsideDocumentTimeCase() async {
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        let np = NowPlaying()
+        manager.nowPlaying = np
+        store.settings.nowPlayingStyle = .island
+        defer { store.settings.nowPlayingStyle = .arc }
+        let a = store.createTab(url: "https://music.example.test/").id, b = store.createTab(url: "https://example.test/b").id
+        manager.show(b, focus: false)
+        let ra = manager.ensureRuntime(for: a)!
+        ra.browser.isAudible = true
+        manager.browser(ra.browser, didChangeSoundPlaying: true)
+        manager.browser(ra.browser, didChangeAudible: true)
+        let world = "\(PageScript.world):Runtime.evaluate"
+        func read(paused: Bool, position: Double) async {
+            let media = #"{"title":"Say So","artist":"Doja Cat","album":"","artwork":[],"position":\#(position),"duration":7,"rate":1,"paused":\#(paused)}"#
+            let answer = String(data: try! JSONSerialization.data(withJSONObject: ["result": ["value": media]]), encoding: .utf8)!
+            manager.performNowPlaying(a, .refreshMedia)
+            while ra.browser.hasPending("Cra.mediaSession") { ra.browser.reply(to: "Cra.mediaSession", with: #"{"actions":[],"pictureInPicture":false}"#) }
+            while ra.browser.hasPending(world) { ra.browser.reply(to: world, with: answer) }
+            await drainMainQueue()
+        }
+        await read(paused: true, position: 4)
+        var card = np.entries.first { $0.id == a }
+        expect(card?.playing == true && card?.media?.title == "Say So", "the playing card shows the track")
+        expect(card?.media?.position == nil && card?.media?.duration == nil && card?.clock == nil,
+               "and not the time of the paused clip in the page")
+        np.update(a) { $0.playing = false }
+        await read(paused: true, position: 4)
+        card = np.entries.first { $0.id == a }
+        expect(card?.media?.position == nil, "paused, the clip's time stays hidden")
+        np.update(a) { $0.playing = true }
+        await read(paused: false, position: 5)
+        card = np.entries.first { $0.id == a }
+        expect(card?.media?.position == 5 && card?.media?.duration == 7, "an element that plays shows its time")
         manager.closeAll()
     }
 
@@ -3391,6 +3989,33 @@ enum BrowserManagerLifecycleTests {
         manager.closeAll()
     }
 
+    /// Open All on a favorite that Home and Work share, with new tabs at the bottom: the pop-ups open first to last,
+    /// so the first, which a route sends to Work, is shown before the others open and takes the window to Work. The
+    /// others still open in Home, the space the page was in when Open All began, not in the one a shared favorite
+    /// reads as once the window has moved.
+    @MainActor
+    private static func blockedPopupsFromSharedFavoriteCase() {
+        let store = SidebarStore()
+        let home = UUID(), work = UUID()
+        store.spaces = [home, work]
+        store.focusedSpace = home
+        store.settings.newTabsAtTop = false
+        store.settings.linkRoutes = [LinkRoute(match: .contains, text: "work.example", destination: .space(work))]
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        let favorite = store.createTab(url: "https://news.example/", in: home, select: true).id
+        store.favoriteItems.insert(favorite)
+        store.sharedFavoriteItems.insert(favorite)
+        manager.show(favorite, focus: false)
+        let urls = ["https://work.example/p1", "https://news.example/p2", "https://news.example/p3"]
+        manager.browser(manager.runtime(for: favorite)!.browser, didChangeBlockedPopups: [1, 2, 3].map { NSNumber(value: $0) }, urls: urls)
+        manager.openBlockedPopups(favorite)
+        let spaces = urls.map { url in store.items.values.first { $0.tab?.url == url }.flatMap { store.spaceID(ofItem: $0.id) } }
+        expect(spaces[0] == work && store.focusedSpace == work, "Open All shows the routed pop-up first, in Work")
+        expect(spaces[1] == home && spaces[2] == home,
+               "the pop-ups with no route open in Home, where the shared favorite was when Open All began, not in Work")
+        manager.closeAll()
+    }
+
     @MainActor
     private static func drainMainQueue() async {
         await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
@@ -3412,7 +4037,8 @@ private final class Observer: BrowserManagerDelegate {
     var activatedByPage: [Bool] = []
     var onPageWindowsChanged: (() -> Void)?
     var onDownload: ((CraDownloadInfo) -> Void)?
-    func browserManagerDidUpdate(_ tabID: UUID) {}
+    var updatedTabs: [UUID] = []
+    func browserManagerDidUpdate(_ tabID: UUID) { updatedTabs.append(tabID) }
     func browserManager(statusMessage: String, tabID: UUID?) {}
     var findStates: [AskOnPage.FindState] = []
     var findActions: [CraFindAction] = []

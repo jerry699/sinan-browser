@@ -43,4 +43,22 @@ struct PermissionPromptTests {
         #expect(PermissionPrompt.message(origin: site, kinds: 0) == "https://www.messenger.com/ 正在请求浏览器权限")
         #expect(PermissionPrompt.message(origin: site, kinds: 8 | 16) == "https://www.messenger.com/ 想要显示通知 和 使用其他浏览器权限")
     }
+
+    /// The popover from the site controls asks Arc's question: "Allow <host> to access your camera, microphone?".
+    /// 司南 (fork): the question is written in Chinese in place (CraCore has no L10n), as `message` is.
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/943"))
+    func thePopoverAsksArcsQuestion() {
+        #expect(PermissionPrompt.question(origin: "https://meet.google.com/", kinds: 1 | 2)
+                == "允许 meet.google.com 使用你的摄像头、麦克风?")
+        #expect(PermissionPrompt.question(origin: "https://maps.example", kinds: 4) == "允许 maps.example 使用你的位置?")
+        #expect(PermissionPrompt.question(origin: "http://127.0.0.1:47127/", kinds: 1 << 13)
+                == "允许 127.0.0.1:47127 控制和重新编程你的 MIDI 设备?")
+        #expect(PermissionPrompt.question(origin: "https://chat.example/", kinds: 2 | 8)
+                == "允许 chat.example 使用你的麦克风 和 显示通知?")
+        #expect(PermissionPrompt.question(origin: "https://odd.example/", kinds: 16) == "允许 odd.example 使用浏览器权限?")
+        #expect(PermissionPrompt.symbol(kinds: 1 | 2) == "camera.fill")
+        #expect(PermissionPrompt.symbol(kinds: 2) == "mic.fill")
+        #expect(PermissionPrompt.symbol(kinds: 1 << 13) == "pianokeys")
+        #expect(PermissionPrompt.symbol(kinds: 1 << 26) == "hand.raised.fill")
+    }
 }

@@ -1,0 +1,95 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>bench</title>
+<style>
+  body { font: 13px/1.5 -apple-system, sans-serif; background: #fff; margin: 12px; }
+  #anim { position: fixed; left: 0; top: 0; width: 480px; height: 640px; }
+  pre { position: relative; margin-left: 500px; white-space: pre-wrap; }
+</style>
+<img id="anim" alt="" width="480" height="640" hidden>
+<pre id="out">running…</pre>
+<script>
+const q = new URLSearchParams(location.search);
+const TAG = q.get('tag') || 'x';
+const R = { tag: TAG, chrome: (navigator.userAgent.match(/Chrome\/(\S+)/) || [])[1], cores: navigator.hardwareConcurrency,
+            visibility: document.visibilityState, dpr: devicePixelRatio };
+const raf = () => new Promise(r => requestAnimationFrame(r));
+const nap = ms => new Promise(r => setTimeout(r, ms));
+async function timed(f) { const t0 = performance.now(); const v = await f(); return [v, performance.now() - t0]; }
+const r1 = x => +x.toFixed(1);
+
+async function staticJpeg() {
+  const url = '/samples/large.bin?t=' + Math.random();
+  const [buf, fetchMs] = await timed(() => fetch(url).then(r => r.arrayBuffer()));
+  const blob = new Blob([buf], { type: 'image/jpeg' });
+  const off = [], scaled = [];
+  for (let i = 0; i < 5; i++) {
+    const [, a] = await timed(() => createImageBitmap(blob));
+    off.push(r1(a));
+    const [, b] = await timed(() => createImageBitmap(blob, { resizeWidth: 480, resizeHeight: 640, resizeQuality: 'high' }));
+    scaled.push(r1(b));
+    await nap(60);
+  }
+  // Main thread, the way a page shows it: <img src> → load event → two frames.
+  const main = [];
+  for (let i = 0; i < 3; i++) {
+    const t0 = performance.now(); let tLoad = 0;
+    await new Promise(res => {
+      const im = new Image();
+      im.onload = () => { tLoad = performance.now() - t0; raf().then(raf).then(res); };
+      im.src = URL.createObjectURL(blob);
+    });
+    main.push({ loadMs: r1(tLoad), paintedMs: r1(performance.now() - t0) });
+    await nap(100);
+  }
+  return { bytes: buf.byteLength, localFetchMs: r1(fetchMs), decodeFull12MPMs: off, decodeScaledMs: scaled, imgElement: main };
+}
+
+async function animated(name, type, playMs) {
+  const url = '/samples/' + name + '?t=' + Math.random();
+  const [buf, fetchMs] = await timed(() => fetch(url).then(r => r.arrayBuffer()));
+  const res = { bytes: buf.byteLength, localFetchMs: r1(fetchMs) };
+  if ('ImageDecoder' in window) {
+    const dec = new ImageDecoder({ data: buf, type });
+    await dec.tracks.ready;
+    const n = dec.tracks.selectedTrack.frameCount;
+    const t0 = performance.now(), per = [];
+    for (let i = 0; i < n; i++) {
+      const s = performance.now();
+      const { image } = await dec.decode({ frameIndex: i });
+      per.push(performance.now() - s);
+      image.close();
+    }
+    res.decode = { frames: n, totalMs: r1(performance.now() - t0), firstMs: r1(per[0]), avgMs: r1(per.reduce((a, b) => a + b, 0) / n) };
+  }
+  // The way a page plays it: an <img> animating while the main thread runs a rAF loop.
+  const im = document.getElementById('anim');
+  await new Promise(res => { im.onload = res; im.src = URL.createObjectURL(new Blob([buf], { type })); });
+  im.hidden = false;
+  const stamps = [], longTasks = [];
+  let po = null;
+  try { po = new PerformanceObserver(l => { for (const e of l.getEntries()) longTasks.push(r1(e.duration)); }); po.observe({ entryTypes: ['longtask'] }); } catch (e) {}
+  await new Promise(res => { const t0 = performance.now(); const tick = t => { stamps.push(t); if (t - t0 < playMs) requestAnimationFrame(tick); else res(); }; requestAnimationFrame(tick); });
+  if (po) po.disconnect();
+  im.hidden = true; im.removeAttribute('src');
+  const d = []; for (let i = 1; i < stamps.length; i++) d.push(stamps[i] - stamps[i - 1]);
+  d.sort((a, b) => a - b);
+  const pct = p => d.length ? +d[Math.min(d.length - 1, Math.floor(d.length * p))].toFixed(1) : null;
+  res.playback = { visible: document.visibilityState, rafFrames: stamps.length, fps: +(stamps.length / (playMs / 1000)).toFixed(1),
+                   p50: pct(.5), p95: pct(.95), max: d.length ? +d[d.length - 1].toFixed(1) : null, longTasks: longTasks.slice(0, 10) };
+  return res;
+}
+
+(async () => {
+  try {
+    R.static = await staticJpeg();
+    R.gif = await animated('anim.gif', 'image/gif', 4000);
+    R.webp = await animated('anim.webp', 'image/webp', 4000);
+    R.gif2 = await animated('anim.gif', 'image/gif', 4000);
+  } catch (e) { R.error = String(e && e.stack || e); }
+  const text = JSON.stringify(R);
+  document.getElementById('out').textContent = text;
+  navigator.sendBeacon('/result?tag=' + TAG, text);
+  document.title = 'BENCH-READY ' + TAG;
+})();
+</script>

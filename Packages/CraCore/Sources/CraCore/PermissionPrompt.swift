@@ -1,3 +1,5 @@
+import Foundation
+
 /// The question Cra's permission sheet asks for a page's request. `kinds` is CraCEF's bit set:
 /// 1 camera, 2 microphone, 4 location, 8 notifications, 16 a type CraCEF can't name, and from
 /// 1 << 5 Chrome's other types. Notifications ask like the others (Arc asks too; Messenger and
@@ -44,6 +46,37 @@ public enum PermissionPrompt {
         if kinds & 16 != 0, !wants.isEmpty { wants.append("使用其他浏览器权限") }
         return wants.isEmpty ? "\(origin) 正在请求浏览器权限"
                              : "\(origin) 想要\(list(wants))"
+    }
+
+    /// Arc 1.174's question in the popover that hangs from the address field's site controls (#943): "允许
+    /// meet.google.com 使用你的摄像头、麦克风?". The camera, microphone and location are what it
+    /// accesses, listed with commas as Arc does; every other kind keeps Chrome's words. The site is its host.
+    /// 司南: written in Chinese here in place, as `message` above is (CraCore has no L10n).
+    public static func question(origin: String, kinds: UInt) -> String {
+        var devices: [String] = []
+        if kinds & 1 != 0 { devices.append("摄像头") }
+        if kinds & 2 != 0 { devices.append("麦克风") }
+        if kinds & 4 != 0 { devices.append("位置") }
+        var wants = devices.isEmpty ? [] : ["使用你的" + devices.joined(separator: "、")]
+        wants += requests.filter { kinds & $0.kind != 0 }.map(\.wants)
+        if kinds & 16 != 0, !wants.isEmpty { wants.append("使用其他浏览器权限") }
+        let site = host(origin)
+        return wants.isEmpty ? "允许 \(site) 使用浏览器权限?" : "允许 \(site) \(list(wants))?"
+    }
+
+    /// The site as the popover names it: the origin's host, with its port when it has one.
+    public static func host(_ origin: String) -> String {
+        guard let parts = URLComponents(string: origin), let host = parts.host, !host.isEmpty else {
+            return origin.hasSuffix("/") ? String(origin.dropLast()) : origin
+        }
+        return parts.port.map { "\(host):\($0)" } ?? host
+    }
+
+    /// The SF Symbol in the popover's round badge: the first thing the request asks for (Arc: a camera).
+    public static func symbol(kinds: UInt) -> String {
+        let symbols: [(UInt, String)] = [(1, "camera.fill"), (2, "mic.fill"), (4, "location.fill"), (8, "bell.fill"),
+                                         (1 << 13, "pianokeys"), (1 << 5, "doc.on.clipboard.fill"), (1 << 7, "network")]
+        return symbols.first { kinds & $0.0 != 0 }?.1 ?? "hand.raised.fill"
     }
 
     /// "a", "a和b", "a、b和c".

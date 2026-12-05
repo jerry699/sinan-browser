@@ -235,7 +235,8 @@ final class TidyTabsService {
     func tidy(_ sid: UUID, store: SidebarStore, auto: Bool = false) -> Task<Void, Never>? {
         let key = Key(store: ObjectIdentifier(store), space: sid)
         if runs[key] != nil || store.tidyingSpaces.contains(sid) {
-            cancel(sid, store: store)
+            // 司南（fork）：整理进行中的再次按压忽略——双击不该误杀耗时一分钟的本地整理；
+            // 取消走运行中分行自己的 Cancel（service.cancel）。上游的语义是"再按一次 = 取消"。
             return nil
         }
         guard store.settings.tidyTabs, eligibleModel, store.canTidy(sid), let space = store.space(sid) else { return nil }
@@ -280,7 +281,12 @@ final class TidyTabsService {
             store.applyPreAssignment(preAssigned, in: sid)
             CraLog.note(String(format: "Tidy Tabs: %d tabs pre-assigned by domain rules", preAssigned.count))
         }
-        let loose = Array(unknown.prefix(TidyTabs.maximumTabs))
+        // 未见过优先（P5：fitted prefix 不得饿死 unseen 标签——store 的 tidyCandidates 文档同款约束）：
+        // 模型只看 unknown 里没考虑过的在前、已考虑过的垫后（各自保持 Today 顺序）。
+        // 预指派仍然扫全部 loose 标签（规则对每个标签都硬执行，与请求窗口无关）。
+        let order = TidyTabs.requestOrder(looseTabs: unknown.map(\.id), tidied: store.tidiedTabs[sid])
+        let byID = Dictionary(uniqueKeysWithValues: unknown.map { ($0.id, $0) })
+        let loose = Array(order.compactMap { byID[$0] }.prefix(TidyTabs.maximumTabs))
         guard !loose.isEmpty else {
             // Every loose tab was pre-assigned by rules: no model call at all.
             CraLog.note(String(format: "Tidy Tabs: all %d tabs pre-assigned by domain rules — done without the model", preAssigned.count))

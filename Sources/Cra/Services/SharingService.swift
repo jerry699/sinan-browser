@@ -30,10 +30,12 @@ final class SharingService {
         return URLSession(configuration: config)
     }()
 
+    /// 司南（fork）不向上游上报：使用统计、崩溃报告、每日签到一概不发。上游按它自己的 bundle id 放行
+    /// （dk.kildahl.cra），而 fork 至今带着同一个 id，所以这里另设一道门——只有被 CRA_SHARING_ENDPOINT
+    /// 指向本地服务器的测试副本才上报。
     var mayReport: Bool {
-        Sharing.mayReport(hasUpdateFeed: Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil,
-                          testDataFolder: ProcessInfo.processInfo.environment["CRA_DATA_DIR"] != nil,
-                          bundleID: Bundle.main.bundleIdentifier, endpointOverride: endpointBase != nil)
+        let endpoint = ProcessInfo.processInfo.environment["CRA_SHARING_ENDPOINT"] ?? ""
+        return !endpoint.isEmpty && endpointBase != nil
     }
 
     func start(store: SidebarStore, clock: Scheduler) {

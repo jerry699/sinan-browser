@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>view</title>
+<!-- Real-use shape: a navigation that shows the real 12MP photo, then keeps animating (rAF) for 5 s. -->
+<body style="margin:0;background:#111">
+<img id="big" src="/samples/large.bin" style="position:fixed;left:0;top:0;height:100vh" alt="">
+<script>
+const q = new URLSearchParams(location.search), TAG = q.get('tag') || 'x';
+const t0 = performance.now(), gaps = [], longs = [];
+let po = null;
+try { po = new PerformanceObserver(l => { for (const e of l.getEntries()) longs.push([Math.round(e.startTime), Math.round(e.duration)]); }); po.observe({ entryTypes: ['longtask'] }); } catch (e) {}
+let last = performance.now(), n = 0, loadAt = null;
+document.getElementById('big').onload = () => { loadAt = Math.round(performance.now() - t0); };
+function done() {
+  const e = performance.getEntriesByType('navigation')[0];
+  const r = { tag: TAG, frames: n, imgLoadAt: loadAt, gaps, longs,
+              nav: e ? { dcl: Math.round(e.domContentLoadedEventEnd), load: Math.round(e.loadEventEnd) } : null };
+  navigator.sendBeacon('/result?tag=' + TAG, JSON.stringify(r));
+  document.title = 'VIEW-READY ' + TAG;
+}
+function tick(t) { n++; const g = t - last; last = t; if (g > 24) gaps.push([Math.round(t - t0), Math.round(g)]); if (t - t0 < 5000) requestAnimationFrame(tick); else done(); }
+requestAnimationFrame(tick);
+</script>

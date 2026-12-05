@@ -3,8 +3,9 @@ import SwiftUI
 
 /// Settings ▸ Advanced: Dia's Advanced pane (Automatically update, Address Bar routing, When
 /// quitting) plus Arc's Advanced switches (sound effects, theme data, window dragging, Boosts)
-/// and Cra's own (page engine, import and export, local agents). None of them changes how Cra
-/// looks, so each is a plain row (name, what it does, control); About closes the pane.
+/// and Cra's own (page engine, import and export). Local agents moved to their own tab, Settings ▸ Agents
+/// (1 Dec 2026). None of them changes how Cra looks, so each is a plain row (name, what it does, control);
+/// About closes the pane.
 struct AdvancedPane: View {
     let actions: SettingsActions
     private static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
@@ -21,6 +22,9 @@ struct AdvancedPane: View {
                 SettingsTileRow(L10n.tr("Play Cra sound effects"), symbol: "speaker.wave.2.fill", tile: .blue, isOn: $store.settings.soundEffects)
                 SettingsCardDivider()
                 SettingsTileRow(L10n.tr("Haptic feedback when reordering tabs"), symbol: "hand.tap.fill", tile: .blue, isOn: $store.settings.hapticFeedbackOnReorder)
+                SettingsCardDivider()
+                // GitHub #1003, not in Arc: off, a sideways swipe or wheel over the sidebar (a Magic Mouse's drift) switches nothing.
+                SettingsTileRow(L10n.tr("Swipe between spaces in the sidebar"), symbol: "hand.draw.fill", tile: .blue, isOn: $store.settings.swipeBetweenSpaces)
             }
             SettingsCard {
                 SettingsTileRow(L10n.tr("When opening Cra, restore windows from previous session"), symbol: "macwindow", tile: .green, isOn: $store.settings.restoreWindows)
@@ -32,6 +36,12 @@ struct AdvancedPane: View {
             .padding(.top, 9)
             SettingsCard {
                 SettingsTileRow(L10n.tr("Enable Picture in Picture when you leave a video tab"), symbol: "play.square", tile: .purple, isOn: $store.settings.autoPictureInPicture)
+                // GitHub #1044, not in Arc: the video follows you to another space too.
+                if store.settings.autoPictureInPicture {
+                    SettingsCardDivider()
+                    SettingsTileRow(L10n.tr("Also when you switch to another space"), symbol: "square.stack", tile: .purple,
+                                    isOn: $store.settings.autoPictureInPictureOnSpaceSwitch)
+                }
                 SettingsCardDivider()
                 SettingsTileRow(L10n.tr("Allow websites to get your theme data"), symbol: "paintpalette.fill", tile: .purple, isOn: $store.settings.shareThemeWithWebsites)
                 SettingsCardDivider()
@@ -42,6 +52,8 @@ struct AdvancedPane: View {
                 Button(L10n.tr("More Settings…")) { actions.openURL("chrome://settings") }
                 ResetTranslatedSitesButton(reset: actions.resetTranslatedSitePrompts)
                 Spacer(minLength: 0)
+                // Arc 1.176's Export Data, at the row's trailing edge (GitHub #1200).
+                Button(L10n.tr("Export Data")) { SidebarExport.runDataExport(store, in: NSApp.keyWindow) }
             }
             .padding(.top, 14)
 
@@ -59,11 +71,11 @@ struct AdvancedPane: View {
                 }
                 SettingsCardDivider()
                 // GitHub #476, not in Arc: a version that breaks something stays on New until it's fixed.
-                SettingsPlainRow("Update channel",
-                                 detail: "New gets each version of Cra the day it comes out. Stable gets a version once it has held up on New.",
+                SettingsPlainRow(L10n.tr("Update channel"),
+                                 detail: L10n.tr("New gets each version of 司南 the day it comes out. Stable gets a version once it has held up on New."),
                                  trailing: {
-                                     Picker("Update channel", selection: $updater.channel) {
-                                         ForEach(UpdateChannel.allCases, id: \.self) { Text($0.title).tag($0) }
+                                     Picker(L10n.tr("Update channel"), selection: $updater.channel) {
+                                         ForEach(UpdateChannel.allCases, id: \.self) { Text(L10n.tr($0.title)).tag($0) }
                                      }
                                      .labelsHidden().fixedSize()
                                      .disabled(!updater.isAvailable)
@@ -71,25 +83,35 @@ struct AdvancedPane: View {
                     // Sparkle never installs an older version: going back to Stable now is a download.
                     if let stable = updater.olderStable, let diskImage = stable.diskImageURL {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("Stable is Cra \(stable.version). This Mac stays on Cra \(Self.version) until Stable passes it, or you can install Stable now.")
+                            Text(L10n.tr("Stable is 司南 %@. This Mac stays on 司南 %@ until Stable passes it, or you can install Stable now.", stable.version, Self.version))
                                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                            Button("Download Cra \(stable.version)") { actions.openURL(diskImage) }
+                            Button(L10n.tr("Download 司南 %@", stable.version)) { actions.openURL(diskImage) }
                         }
                     }
                 }
                 .onAppear { updater.lookUpStable() }
                 SettingsCardDivider()
                 SettingsToggleRow(L10n.tr("Chrome engine for pages"),
-                                  detail: "Pages run on Chromium, with Chrome extensions and Chrome DevTools. Takes effect when Cra restarts.",
+                                  detail: L10n.tr("Pages run on Chromium, with Chrome extensions and Chrome DevTools. Takes effect when Cra restarts."),
                                   isOn: $store.settings.chromeEngine)
+                SettingsCardDivider()
+                // GitHub #1068, not in Arc: the see-through window's shadow kept macOS redrawing an idle window on some Macs.
+                SettingsPlainRow(L10n.tr("Power saving mode"),
+                                 detail: L10n.tr("See-through windows go without their shadow, so macOS doesn’t keep redrawing an idle window. On some Macs that saves a few watts. The window loses its outline against what’s behind it. On battery keeps the shadow while the Mac is plugged in."),
+                                 trailing: {
+                                     Picker(L10n.tr("Power saving mode"), selection: $store.settings.powerSaving) {
+                                         ForEach(PowerSaving.allCases, id: \.self) { Text(L10n.tr($0.title)).tag($0) }
+                                     }
+                                     .labelsHidden().fixedSize()
+                                 })
             }
 
             // The search engine and its suggestions are in Profiles, where Arc has them.
             SettingsHeader(L10n.tr("Command bar")).padding(.top, 20)
             SettingsFeatureCard {
                 // GitHub #457, not in Arc: Arc's bar stays neutral, with the site in the pill and a short wash.
-                SettingsSwitchRow("Fill the command bar with the site’s color",
-                                  detail: "When Tab starts a search on a site, like YouTube or GitHub, the command bar takes that site’s color until you leave the search.",
+                SettingsSwitchRow(L10n.tr("Fill the command bar with the site’s color"),
+                                  detail: L10n.tr("When Tab starts a search on a site, like YouTube or GitHub, the command bar takes that site’s color until you leave the search."),
                                   isOn: $store.settings.commandBarSiteColor) { SettingsArt.commandBarSiteColor }
                 SettingsCardDivider()
                 // GitHub #307, not in Arc: ⌘T finds tabs in the window's space only.
@@ -123,69 +145,6 @@ struct AdvancedPane: View {
                                    trailing: { Button(L10n.tr("Export…")) { SidebarExport.run(store, in: NSApp.keyWindow) } })
             }
 
-            SettingsHeader(L10n.tr("Agents")).padding(.top, 20)
-            SettingsFeatureCard {
-                SettingsToggleRow(L10n.tr("Allow local agents to control Cra"),
-                                  detail: L10n.tr("AI agents on this Mac can read pages and act using your signed-in sessions, through MCP."),
-                                  isOn: Binding(get: { MCPServer.shared.enabled }, set: { MCPServer.shared.setEnabled($0) })) {
-                    Text(MCPServer.shared.status)
-                    if MCPServer.shared.enabled {
-                        Text(L10n.tr("Last tool: %@", MCPServer.shared.lastTool.isEmpty ? "None" : MCPServer.shared.lastTool))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                if MCPServer.shared.enabled {
-                    SettingsCardDivider()
-                    MCPAgentTiles()
-                    SettingsCardDivider()
-                    SettingsCardRow {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(L10n.tr("Let agents run JavaScript in pages")).font(.system(size: 13))
-                            Text(L10n.tr("A script can read anything a page holds, including passwords Cra fills in."))
-                                .font(.system(size: 11)).foregroundStyle(.secondary)
-                        }
-                    } trailing: {
-                        Toggle(L10n.tr("Let agents run JavaScript in pages"), isOn: Binding(
-                            get: { MCPServer.shared.allowsScripts }, set: { MCPServer.shared.allowsScripts = $0 }))
-                            .toggleStyle(.arcSwitch).labelsHidden()
-                    }
-                    SettingsCardDivider()
-                    SettingsCardRow {
-                        Text(L10n.tr("Let agents read your history")).font(.system(size: 13))
-                    } trailing: {
-                        Toggle(L10n.tr("Let agents read your history"), isOn: Binding(
-                            get: { MCPServer.shared.allowsHistory }, set: { MCPServer.shared.allowsHistory = $0 }))
-                            .toggleStyle(.arcSwitch).labelsHidden()
-                    }
-                    SettingsCardDivider()
-                    // Discussion #862: agents think for seconds between steps.
-                    SettingsCardRow {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(L10n.tr("Keep an agent on screen for")).font(.system(size: 13))
-                            Text(L10n.tr("How long the agent’s pill, cursor and face stay after its last step, so they don’t come and go while it thinks."))
-                                .font(.system(size: 11)).foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    } trailing: {
-                        Picker(L10n.tr("Keep an agent on screen for"), selection: Binding(
-                            get: { MCPServer.shared.linger }, set: { MCPServer.shared.linger = $0 })) {
-                            ForEach(MCPAgentPresence.Linger.allCases, id: \.self) { Text($0.title).tag($0) }
-                        }
-                        .labelsHidden().fixedSize()                    }
-                    ForEach(MCPServer.shared.agents) { agent in
-                        SettingsCardDivider()
-                        SettingsCardRow {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(agent.via.isEmpty ? agent.name : L10n.tr("%@ in %@", agent.name, agent.via)).font(.system(size: 13))
-                                Text(agent.allowed ? L10n.tr("Allowed") : L10n.tr("Not allowed")).font(.system(size: 11)).foregroundStyle(.secondary)
-                            }
-                        } trailing: {
-                            Button(L10n.tr("Forget")) { MCPServer.shared.forget(agent) }
-                        }
-                    }
-                }
-            }
-
             SettingsHeader(L10n.tr("About")).padding(.top, 20)
             SettingsFeatureCard {
                 HStack(spacing: 14) {
@@ -193,11 +152,11 @@ struct AdvancedPane: View {
                     VStack(alignment: .leading, spacing: 3) {
                         // A click copies the version with its build and engine, for a bug report (GitHub #461).
                         Button(action: actions.copyVersion) {
-                            Text("Cra \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev")")
+                            Text(L10n.tr("司南 %@", Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"))
                                 .font(.system(size: 14, weight: .semibold))
                         }
                         .buttonStyle(.plain)
-                        .help("Copy the Cra version")
+                        .help(L10n.tr("Copy the 司南 version"))
                         .editorPointer(.link)
                         Text(EngineVersion.label(chromium: CraCEFRuntime.chromiumVersion(), cef: CraCEFRuntime.cefVersion()))
                             .font(.system(size: 12)).foregroundStyle(.secondary)
@@ -212,7 +171,7 @@ struct AdvancedPane: View {
     }
 
     private var importDetail: String {
-        let names = ImportSource.allCases.filter { $0.kind != .safari && $0.isAvailable }.map(\.name)
+        let names = ImportSource.allCases.filter { !$0.kind.takesExportedFile && $0.isAvailable }.map(\.name)
         return names.isEmpty
             ? L10n.tr("Bring bookmarks, open tabs, passwords and sign-ins over from Safari.")
             : L10n.tr("Bring spaces, tabs, folders, favorites, passwords, sign-ins and extensions over from %@, Safari and more.", names.joined(separator: ", "))
@@ -224,6 +183,8 @@ struct AdvancedPane: View {
 /// the default. The page adds, edits and removes the rest.
 struct SearchEnginePicker: View {
     let store: SidebarStore
+    /// The profile whose card this is (nil is Default): the pick is that profile's own, as in Arc (#1057).
+    let profileID: UUID?
     @State private var engines: [ChromiumSearchEngine] = []
     @State private var selected = ""
 
@@ -234,19 +195,22 @@ struct SearchEnginePicker: View {
         .labelsHidden()
         .fixedSize()
         .onAppear(perform: reload)
+        .onChange(of: profileID) { reload() }
     }
 
     private func reload() {
-        let current = SearchEngines.shared.defaultEngine(profilePath: nil, legacy: store.settings.searchEngine)
-        var list = SearchEngines.shared.keywords(profilePath: nil).filter(\.isBuiltIn)
-        if !list.contains(where: { $0.keyword == current.keyword }) { list.insert(current, at: 0) }
-        engines = list
+        let path = store.profilePath(profile: profileID)
+        let current = SearchEngines.shared.defaultEngine(profilePath: path, legacy: store.settings.searchEngine)
+        // A profile that never loaded has no list of its own yet: Default's built-in engines are the same ones.
+        var list = SearchEngines.shared.keywords(profilePath: path).filter(\.isBuiltIn)
+        if list.isEmpty { list = SearchEngines.shared.keywords(profilePath: nil).filter(\.isBuiltIn) }
+        engines = ChromiumSearchEngine.settingsChoices(builtIn: list, current: current)
         selected = current.keyword
     }
 
     private func pick(_ keyword: String) {
         guard let engine = engines.first(where: { $0.keyword == keyword }) else { return }
-        SearchEngines.shared.setDefault(engine, store: store)
+        SearchEngines.shared.setDefault(engine, profileID: profileID, store: store)
         selected = keyword
     }
 }

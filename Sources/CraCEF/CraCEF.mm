@@ -3179,6 +3179,7 @@ static BOOL g_makingSpare = NO;
 
 - (double)zoomLevel { return _browser ? _browser->GetHost()->GetZoomLevel() : 0; }
 - (void)setZoomLevel:(double)level { if (_browser) _browser->GetHost()->SetZoomLevel(level); }
+- (BOOL)chromeZoomBubbleShowing { return NO; }
 
 - (void)findText:(NSString*)text forward:(BOOL)forward matchCase:(BOOL)matchCase findNext:(BOOL)findNext
     generation:(NSUUID*)generation quote:(BOOL)quote {
@@ -3409,6 +3410,12 @@ static NSView* FindRenderWidgetHostView(NSView* root) {
 - (NSDictionary<NSString*, id>*)extensionSiteAccess:(NSString*)extensionID { return nil; }
 - (BOOL)setExtensionSiteAccess:(NSString*)access extension:(NSString*)extensionID { return NO; }
 - (BOOL)uninstallExtension:(NSString*)extensionID { return NO; }
+- (void)prepareAppInstall:(void (^)(NSDictionary<NSString*, id>*))completion {
+  completion(nil);
+}
+- (void)finishAppInstallNamed:(NSString*)name completion:(void (^)(NSString*))completion {
+  completion(nil);
+}
 - (void)allowAppLinkScheme:(NSString*)scheme fromOrigin:(NSString*)origin {}
 - (BOOL)runChromeCommand:(NSString*)name {
     if (!_browser) return NO;
@@ -3425,6 +3432,12 @@ static NSView* FindRenderWidgetHostView(NSView* root) {
 - (void)probeBackgroundColor {
     if (_browser) RunPageScript(_browser->GetMainFrame(), "bg", kBackgroundProbe);
 }
+
+// Scenarios disconnect the host on the Chromium engine only.
+- (void)disconnectDevToolsHost:(void (^)(NSString*))completion {
+  completion(@"not on CEF");
+}
+
 - (void)sendDevToolsMethod:(NSString*)method params:(NSString*)params
                 completion:(void (^)(NSString* _Nullable, NSString* _Nullable))completion {
     if (!_browser) { completion(nil, @"no browser"); return; }
@@ -3805,6 +3818,10 @@ static void MarkProfileExitedCleanly(NSString* profileDir) {
 }
 + (void)setAppLinkHandler:(BOOL (^)(CraBrowser*, NSString*, BOOL))handler { g_appLinkHandler = [handler copy]; }
 + (NSString*)appLinkInitiatingOrigin { return nil; }
++ (NSArray<NSDictionary<NSString*, id>*>*)linkHandlersForProfile:(NSString*)profilePath { return @[]; }
++ (BOOL)removeLinkHandler:(NSString*)scheme url:(NSString*)url blocked:(BOOL)blocked profilePath:(NSString*)profilePath {
+  return NO;
+}
 + (BOOL)appLinkOriginIsRememberable { return NO; }
 + (BOOL)appLinkAllowedWithoutAsking { return NO; }
 + (void)setViewSourceHandler:(void (^)(CraBrowser*, NSString*))handler { g_viewSourceHandler = [handler copy]; }
@@ -3893,6 +3910,12 @@ static void MarkProfileExitedCleanly(NSString* profileDir) {
 + (BOOL)uninstallExtension:(NSString*)extensionID profilePath:(NSString*)profilePath { return NO; }
 + (void)setSharedExtensionStorage:(NSDictionary<NSString*, NSDictionary<NSString*, id>*>*)homes {}
 + (BOOL)setExtensionEnabled:(NSString*)extensionID enabled:(BOOL)enabled profilePath:(NSString*)profilePath { return NO; }
++ (NSString*)debugFreeWhileDefaultZoneMoves {
+  return @"CEF";
+}
++ (NSInteger)pageHostTabAnimations {
+  return 0;  // CEF has no Chrome tab strip
+}
 + (NSString*)extensionSettingsForProfile:(NSString*)profilePath {
     // Quitting: the contexts are going away, and ProfileContext would make a new one.
     if (!g_contextInitialized || g_quitting) return nil;
@@ -3952,6 +3975,16 @@ static void MarkProfileExitedCleanly(NSString* profileDir) {
     if ([g_readyProfiles containsObject:profilePath]) return 2;
     return g_profileContexts.count(profilePath.UTF8String) ? 1 : 0;
 }
++ (NSArray<NSDictionary<NSString*, id>*>*)installedAppsForProfile:(NSString*)profilePath {
+  return @[];
+}
++ (void)uninstallApp:(NSString*)appID profilePath:(NSString*)profilePath completion:(void (^)(BOOL))completion {
+  completion(NO);
+}
++ (BOOL)launchApp:(NSString*)appID profilePath:(NSString*)profilePath {
+  return NO;
+}
++ (void)setInstalledAppLinkHandler:(BOOL (^)(NSString*, NSString*, NSString*))handler {}
 + (void)setProfileLoadedHandler:(void (^)(NSString*))handler {
     g_profileLoadedHandler = [handler copy];
 }
@@ -4212,3 +4245,14 @@ static BOOL CraIsSystemHotKey(NSEvent* event) {
 - (void)cancelTerminate:(id)sender {}
 
 @end
+
+// CraCEF.h: Picture in Picture's overlay goes on with AppKit's exceptions caught (crash-pip-attach-exception).
+NSString *CraAttachChildWindow(NSWindow *parent, NSWindow *child, NSWindowOrderingMode place) {
+  @try {
+    [parent addChildWindow:child ordered:place];
+    [child orderFront:nil];
+    return nil;
+  } @catch (NSException *exception) {
+    return [NSString stringWithFormat:@"%@: %@", exception.name, exception.reason];
+  }
+}

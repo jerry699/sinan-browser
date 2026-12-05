@@ -50,7 +50,13 @@ final class SoftwareUpdater: NSObject {
     /// Found by a background check while automatic updates are off.
     private(set) var foundRelease: Release?
     /// The first launch after an update: "Cra Updated!" with See What's New.
-    private(set) var updatedTo: String?
+    private(set) var updatedTo: String? {
+        // The card's rows are settled when it appears, so a click on Star on GitHub saves the
+        // answer without the row leaving the card under the pointer.
+        didSet { if updatedTo != nil, oldValue == nil { updatedRows = UpdatedCardRow.rows(app?.store.settings ?? AppSettings()) } }
+    }
+    /// The "Cra updated!" card's rows (UpdatedCardRow.rows).
+    private(set) var updatedRows: [UpdatedCardRow] = UpdatedCardRow.allCases
     func debugUpdated(_ v: String?) { updatedTo = v }
     /// Shows the "An update is ready!" banner for `version` (screenshots, cra://debug?bannerReady=).
     func debugReady(_ version: String?) { readyRelease = version.map { Release(version: $0, build: $0) } }
@@ -95,16 +101,19 @@ final class SoftwareUpdater: NSObject {
     private(set) var olderStable: AppcastRelease?
     /// Settings ▸ Advanced, next to Check for Updates: when Sparkle last looked.
     var lastCheckSummary: String {
-        guard isAvailable else { return "Development builds don’t update." }
-        guard let date = updater?.lastUpdateCheckDate else { return "Not checked yet." }
-        return "Last checked " + RelativeDateTimeFormatter().localizedString(for: date, relativeTo: Date()) + "."
+        guard isAvailable else { return L10n.tr("Development builds don’t update.") }
+        guard let date = updater?.lastUpdateCheckDate else { return L10n.tr("Not checked yet.") }
+        return L10n.tr("Last checked %@.", RelativeDateTimeFormatter().localizedString(for: date, relativeTo: Date()))
     }
     /// This launch came from an automatic restart, so it should not take focus.
     private(set) var launchedByAutoUpdate = false
 
-    /// What's new on the "Cra updated!" card, tagged so the site can count visits from it.
+    /// What's new on the "司南 updated!" card: 司南's own Releases page, the Help ▸ Release Notes link's address.
+    /// (Upstream's crabrowser.app page, its visit counting and its go-links are not ours: CraCore's
+    /// UpdatedCardRow.url is not read here.)
     static let releaseNotesURL = SiteLinks.tagged("https://github.com/jerry699/sinan-browser/releases", from: .whatsNew)
-    static let downloadURL = "https://github.com/VictorKildahl/cra/releases/latest"
+    /// The updater window's "Download Manually": 司南's own latest release, the channel Info.plist's feed reads.
+    static let downloadURL = "https://github.com/jerry699/sinan-browser/releases/latest"
 
     @ObservationIgnored private var updater: SPUUpdater?
     @ObservationIgnored private weak var app: AppDelegate?
@@ -315,12 +324,23 @@ final class SoftwareUpdater: NSObject {
         }
     }
 
+    /// The updated banner's sponsors row (Arc's "Gift Arc"): straight to GitHub, as before the merge. Upstream's
+    /// crabrowser.app/go/… redirect (UpdatedCardRow.sponsor.url) is there so its site can count the click.
     static let sponsorsURL = "https://github.com/sponsors/VictorKildahl"
 
-    /// The updated banner's "Sponsor Cra" row (Arc's "Gift Arc").
     func openSponsors() {
         guard let app else { return }
         app.store.createTab(url: Self.sponsorsURL, select: true)
+        app.main.showWindow(nil)
+    }
+
+    /// The updated banner's "Star on GitHub" row (in Arc's referral row's place): 司南's own repository (the Help
+    /// menu's Project Home), not upstream's through its counted go-link (UpdatedCardRow.star.url). Once clicked
+    /// it doesn't come back on later updates.
+    func openRepository() {
+        guard let app else { return }
+        app.store.settings.answerStarRow()
+        app.store.createTab(url: "https://github.com/jerry699/sinan-browser", select: true)
         app.main.showWindow(nil)
     }
 

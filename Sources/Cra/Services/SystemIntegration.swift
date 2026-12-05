@@ -24,11 +24,30 @@ final class SystemIntegration {
     }
 
     private init() {
-        refresh()
+        // 司南（fork）：首次访问不再同步查系统。三连 IPC 在冷启动时实测阻塞主线程 450 ms
+        // （2026-12-05 冷启动采样：SMAppService.status 的 XPC 在系统忙时最慢）。先读上次留下的
+        // 快照，再后台刷新；观察这些属性的界面会在刷新落地时自己更新。
+        if let s = Self.snapshot() { apply(s) }
+        refreshAsync()
         // The default browser and login items can change in System Settings while Cra runs.
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.refresh() }
+            Task { @MainActor in self?.refreshAsync() }
         }
+    }
+
+    private static let snapshotKey = "SystemIntegration.snapshot"
+
+    /// The state the last refresh saw, read on the main thread at launch in place of the IPCs.
+    private static func snapshot() -> (isCra: Bool, handler: URL?, docked: Bool, login: Bool)? {
+        guard let d = UserDefaults.standard.dictionary(forKey: snapshotKey),
+              let isCra = d["default"] as? Bool, let docked = d["dock"] as? Bool, let login = d["login"] as? Bool else { return nil }
+        return (isCra, (d["handler"] as? String).flatMap(URL.init(fileURLWithPath:)), docked, login)
+    }
+
+    private static func save(_ s: (isCra: Bool, handler: URL?, docked: Bool, login: Bool)) {
+        var d: [String: Any] = ["default": s.isCra, "dock": s.docked, "login": s.login]
+        if let handler = s.handler { d["handler"] = handler.path }
+        UserDefaults.standard.set(d, forKey: snapshotKey)
     }
 
     /// 系统状态三连查询（LaunchServices + Dock 持久列表 + SMAppService）全是系统 IPC，
@@ -48,6 +67,7 @@ final class SystemIntegration {
         if defaultBrowserURL != s.handler { defaultBrowserURL = s.handler }
         if isInDock != s.docked { isInDock = s.docked }
         if launchesAtLogin != s.login { launchesAtLogin = s.login }
+        Self.save(s)
     }
 
     func refresh() {

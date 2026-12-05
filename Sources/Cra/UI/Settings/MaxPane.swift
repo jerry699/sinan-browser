@@ -102,7 +102,7 @@ struct MaxPane: View {
         let downloadsAvailable = available || (ms == .local && MaxLocal.canTidyTabs)
         let sourceLabel = ModelDownloader.preferredSource.label
         let features = [store.settings.tidyTabs, store.settings.tidyTabTitles, store.settings.tidyDownloads, store.settings.fiveSecondPreviews, store.settings.askOnPage, store.settings.instantLinks, store.settings.chatGPTInCommandBar]
-        ScrollView(.vertical) {
+        SettingsScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 MaxBanner()
                 VStack(alignment: .leading, spacing: 0) {
@@ -520,7 +520,7 @@ private struct TidyDownloadsPicture: View {
                     Image(systemName: "arrow.uturn.backward").font(.system(size: 4.5, weight: .semibold)).foregroundStyle(grey)
                     Image(systemName: "xmark").font(.system(size: 4.5, weight: .semibold)).foregroundStyle(grey)
                 }
-                Text("Navan Itinerary.pdf").font(.system(size: 6, weight: .medium)).foregroundStyle(.black).lineLimit(1).fixedSize()
+                Text(L10n.tr("Navan Itinerary.pdf")).font(.system(size: 6, weight: .medium)).foregroundStyle(.black).lineLimit(1).fixedSize()
                 Text("387494875.pdf").font(.system(size: 4.5)).strikethrough().foregroundStyle(grey).lineLimit(1).fixedSize()
             }
             .padding(.horizontal, 5).padding(.vertical, 4)
@@ -541,7 +541,7 @@ private struct TidyTabTitlesPicture: View {
                 RoundedRectangle(cornerRadius: 1.5).fill(Color(red: 0.32, green: 0.12, blue: 0.36))
                     .frame(width: 8, height: 6)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Interior Design Book").font(.system(size: 6, weight: .medium)).foregroundStyle(ink)
+                    Text(L10n.tr("Interior Design Book")).font(.system(size: 6, weight: .medium)).foregroundStyle(ink)
                         .lineLimit(1).fixedSize()
                     Text("Double-click to rename").font(.system(size: 4.5)).foregroundStyle(ink.opacity(0.8))
                         .lineLimit(1).fixedSize()
@@ -663,7 +663,7 @@ private struct MaxBanner: View {
             }
             HStack(spacing: 10) {
                 BrandMark(size: 64)
-                Text("Max").font(.system(size: 52, weight: .black, design: .rounded)).foregroundStyle(.white)
+                Text(L10n.tr("Max")).font(.system(size: 52, weight: .black, design: .rounded)).foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.18), radius: 0, x: 2, y: 2)
             }
             .offset(y: -3)

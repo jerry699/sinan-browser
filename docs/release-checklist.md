@@ -15,8 +15,11 @@ built release app with a test profile. Note anything that fails in the release's
 - **#739:** with Settings ▸ General ▸ App Icon on Segments (check `defaults read dk.kildahl.cra appIcon`: a pick is
   drawn as it is, by design), System Settings ▸ Appearance ▸ Icon & widget style set to Dark, then Clear and Tinted,
   turns Cra's Dock icon dark, glassy and tinted like the other apps' (the Icon Composer icon, resources/AppIcon.icon,
-  compiled into Assets.car; AppIconCatalogTests). Default is Gilad's white glass tile. On macOS 14 or 15 the .icns
-  rendered from the same icon shows. Built on Xcode 27, check it on macOS 26 too, not only 27.
+  compiled into Assets.car; AppIconCatalogTests). Default is Gilad's white glass tile, with the white border round the
+  C in every style (PR #935). On macOS 14 or 15 the .icns rendered from the same icon shows. Built on Xcode 27, check it on macOS 26 too, not only 27.
+- **#1107:** the browser window's traffic lights are red, yellow and green with another app in front and with a page
+  focused, on macOS 26 and later as on 14 and 15, while the docked sidebar still turns to its inactive look (#156). The
+  `window-buttons-colour` scenario checks what the buttons ask the window; this is how they look.
 - **#372:** Settings opens at 684 × 650 pt on the first tab (your first name, "Cra" without one) every time, whatever tab it was closed on, and ⌘W closes it. Go through the
   ten tabs in dark and in light: the window is the system's window colour (not Arc's navy, Victor 12 Nov 2026), the chosen tab's pill
   (white 10 % with a hairline in dark, white with a shadow in light), 36 × 16 pt switches, the cards, Max's banner (Cra's mark and "Max"),
@@ -97,9 +100,20 @@ built release app with a test profile. Note anything that fails in the release's
 - **PR #889:** open the Boost editor beside Arc's on the same site, untinted and then tinted: the frame's
   width and corners, the ring's colours, the dot grid, the faint colour wash on the face and the hairline
   round each handle look the same. CraCore pins the ring's colour stops; the drawing needs an eye.
+- **The Web Store Boost:** on a new test profile, open an extension's page on chromewebstore.google.com (uBlock
+  Origin Lite): the install button reads "Add to Cra", and no "Switch to Chrome to install extensions and themes"
+  banner shows, as in Arc 1.176.0. Nor does Google's newer "Switch to Chrome?" popup under the account bar, which Arc
+  still shows (Google shows it to a new visitor: clear the test profile's cookies first; turned off, it comes back).
+  Library ▸ Boosts lists "Add to Cra" for the store; its right-click menu has Turn
+  Off and no Rename or Delete, and the Site Control Center's row has no chevron. Turned off, a reload brings the banner
+  and "Add to Chrome" back. CraCore pins the merge, the switch and the script on a stand-in page (BuiltInBoostsTests);
+  google.com's HSTS keeps the store off the scenarios' plain-HTTP server, so the real page needs a person.
 
 ### Sidebar, tabs and the command bar
 
+- **Discussions #637:** with Settings ▸ Tabs ▸ Tab height at 28 pt and Text size at 11 and at 14, a busy sidebar (favorites,
+  pinned folders, a split, a tab playing sound, developer-mode rows with their host line) looks tidy: titles, favicons, the
+  close button and the speaker are centred and not clipped, and dragging either slider changes every open window at once.
 - **#794:** with Japanese (Romaji) input on, the Kana key (or Karabiner's ⌘ tap that sends it) switches to Japanese and Eisu back,
   in the command bar, a tab's rename field and the find bar as on a web page (kana-key-cra-fields checks the routing).
 - **#483:** with no selected tab and the sidebar saved hidden, it comes straight out floating and
@@ -128,6 +142,11 @@ built release app with a test profile. Note anything that fails in the release's
   a quote the page doesn't have says "Quote not found" when the answer is done. Ask a follow-up; past 450 pt the conversation scrolls
   with fades. Esc or ✕ closes it and the next ⌘F starts over. Compare with Arc's card on the same page
   (Arc's own numbers are in arc-reverse-engineering.md; its placement, corner and colours weren't read).
+
+- **#1097, Ask on Page in a Peek:** the same settings, ⇧-click a link to a long article so it opens in a
+  Peek, and ⌘F there: the same card over the Peek's page, top trailing, in the space's colour. Ask a
+  question, then Find on Page: the quote is selected and scrolled to in the Peek, not in the tab behind it.
+  Esc closes the card and leaves the Peek open. `ask-on-page-peek` covers the rest with the test model.
 
 - **#417, Ask on Page follow-ups:** on a long article ask something the page can't answer ("why did el
   salvador succeed?"), then "Summarize the key points of this article in bullet points": the second answer
@@ -246,6 +265,10 @@ built release app with a test profile. Note anything that fails in the release's
   still pointer leave the top row selected too; move the pointer a little and the row under it
   takes the selection. HoverGateTests pins the rule; this checks AppKit's events on a real screen.
 
+- **#1217:** in Google Sheets (signed in), put `60%` in A1 and `0.04` in A2, copy A1, select A2 and press ⌥⌘V: A2
+  shows `4%` (Paste format only), as in Chrome. In a plain field on another site ⌥⌘V still pastes, and with nothing
+  focused it opens the copied link (#610). The `paste-and-go` scenario checks a field that keeps the key; this is Sheets.
+
 ### Peek, Little Window, Picture in Picture, split view, Capture
 
 - **#741:** with a video in Picture in Picture and another app in front, pinch over the window: nothing happens, as in
@@ -253,6 +276,12 @@ built release app with a test profile. Note anything that fails in the release's
   browser window shows even for a moment, and a pinch now resizes it, again and again. The other app's windows stay
   in front of Cra's browser window. Do it once from another app's full-screen Space too (#206): you stay on that Space.
   (`pip-pinch-background` checks the click's decision in a test copy, which never comes forward.)
+- **#1061:** play a YouTube video aloud, then switch away and back quickly a dozen times (about 1.5 s on the other tab,
+  sometimes right after switching to another video). Every return puts the video back in the page, never "Playing in
+  picture-in-picture" over a black player; if one ever sticks, `document.exitPictureInPicture()` in DevTools settles at
+  once and the video comes home. Needs YouTube: a plain video passes 12 fast returns, and the stuck state (the page
+  keeps its video in Picture in Picture after the browser's session is gone) was never reached in a test copy. The fix is
+  in the engine (`cra-pip-session-gone.patch`: a session the browser drops ends Picture in Picture in the page).
 - **#373:** with Settings ▸ Links ▸ "⌥⌘-click opens a Little Window" on (it is off by default), hold ⌥ and ⌘ and
   click a link on a page with the pointer: the link opens in a Little Window and the page stays where it is, from
   a normal tab, a pinned tab, a target=_blank link and a WebKit tab (a DRM site, whose page gets no posted click). With the switch off, ⌥⌘-click opens Split View (#298);
@@ -363,6 +392,10 @@ built release app with a test profile. Note anything that fails in the release's
   dragging them doesn't bring Cra forward.
 - **#198:** in a Meet call with automatic picture-in-picture on, leaving the tab opens Meet's
   PiP and coming back closes it. The tab shows the recording dot and doesn't sleep.
+- **#1054:** in a real Meet call with automatic picture-in-picture off, switch to another tab: the
+  sidebar player shows the call's card (the tab's icon, a microphone and a camera). Its microphone
+  mutes Meet and shows `mic.slash`; Meet's own mute button changes the card too; its camera turns
+  Meet's camera off (`video.slash.fill`). Leaving the call removes the card.
 - **#134:** with another app in front, the PiP edges show resize cursors, and a click on play
   doesn't move the window.
 - **#516:** on a trackpad, swipe the PiP with two fingers hard into each edge of the screen, into
@@ -432,6 +465,10 @@ built release app with a test profile. Note anything that fails in the release's
   and Claude works in it: no "Claude isn't available on this page" and no "Can't reach Claude
   in Chrome". The scenario covers what the extension checks, but only an account gets past
   claude.ai's sign-in.
+- **PR #996:** with Claude's panel open on one tab, switch to another tab: the panel goes, and
+  comes back as it was when the first tab returns. A second tab opens its own panel. MetaMask's
+  panel stays on every tab. extension-side-panel-tab-switch covers this with a stand-in
+  extension; only the real one shows what Claude in Chrome sets up.
 
 ### Profiles, privacy, media and the engine
 
@@ -454,13 +491,14 @@ built release app with a test profile. Note anything that fails in the release's
   Cancel cancels the download.
 - **#574:** what a page shows over itself needs a real site or macOS's own prompts, so the
   scenarios (`page-dialogs`, `page-dialog-sign-in`, …) can't reach these: on meet.google.com,
-  Present now shows Chrome's picker over the page (after macOS's Screen Recording prompt the first
-  time), and Cancel ends it; on webauthn.io, Register shows Chrome's passkey dialog over the page,
+  Present now shows macOS's own sharing picker (no Screen Recording prompt, #1194), and Cancel ends it; on webauthn.io, Register shows Chrome's passkey dialog over the page,
   then Touch ID; a site that asks for a client certificate shows the certificate picker over the page.
 - **Web features without a scenario** (docs/web-features.md: macOS's own prompts or a real site; each
   line names its row in Tests/web-features.tsv):
-  - web feature: screen share picker. On meet.google.com, Present now ▸ A window shows the picker over
-    the page and shares the window picked; Stop sharing ends it.
+  - **#1194:** on macOS 15 or later, with Cra not allowed in System Settings ▸ Privacy ▸ Screen Recording, Present
+    now on meet.google.com (or a Slack huddle's share screen) shows macOS's own picker, not Chrome's dialog of
+    thumbnails, and asks for no permission; the window or screen picked is shared, and Stop sharing ends it.
+    (`page-share-screen-native-picker` shares through Chromium's fake picker: macOS's own needs a human.)
   - web feature: passkey with Touch ID. On webauthn.io, Register and then Authenticate each show the
     passkey sheet over the page and take Touch ID.
   - web feature: client certificate. On a site that asks for one (badssl.com's client certificate
@@ -534,6 +572,21 @@ built release app with a test profile. Note anything that fails in the release's
   unfolded: App Settings from the tab switcher's gear opens at full height; the bottom bar's tab and menu buttons sit
   within 540 pt in the middle; the onboarding Next button and the Spaces sync intro's buttons are no wider than 540 pt;
   the tab switcher shows a phone-sized card in the middle with its neighbours. Folded, everything is as on an iPhone.
+- **#939, pinch on a page that forbids zooming:** on a TestFlight build on an iPhone with iOS 17 or 18, open a page
+  whose viewport says `maximum-scale=1, user-scalable=no` (ads.vk.com was the report's) and pinch out, then turn to
+  landscape and pinch in: the page zooms both ways, as in Safari. iOS 27's WebKit zooms such pages anyway, so
+  `testAPinchZoomsAPageThatForbidsZooming` passes there with or without `ignoresViewportScaleLimits`, and Xcode 27.2
+  offers no iOS 18 simulator to see it fail.
+- **#1002, Page Zoom fills the screen:** on a TestFlight build on a real iPhone (an open iPhone Duo in landscape if
+  one is at hand), open apple.com, ⋯ › Display Options › Page Zoom − to 50 %: the page is laid out again wider and
+  fills the screen, as in Safari, not shrunk into part of it with white beside it. The simulators never showed the
+  shrink (WebKit zoomed the page back in there, so the stepper seemed to do nothing); `PageZoomTests` measures the
+  layout width instead.
+- **#1071, x.com stays in Cra:** on a TestFlight build on a real iPhone with the X app removed, Open App Links in...
+  set to Cra, type x.com in the bar: X's own page loads in the tab, with no "Open this page in another app?" and no
+  Safari. Before, x.com took the app's bare WebKit user agent for an in-app web view and redirected it to
+  `x-safari-https://redirect.x.com`. `testAPageThatSendsInAppWebViewsToSafariStaysInCra` checks a page that does the same
+  check; only the real x.com shows X still uses that check.
 - **#504:** on a TestFlight build with the default-browser entitlement, Settings ▸ Set Cra as
   Default Browser opens Cra's page in iOS Settings with a "Default Browser App" row; picking Cra
   there makes a link tapped in Messages open in Cra. Settings ▸ Apps ▸ Default Apps ▸ Browser App
