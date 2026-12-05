@@ -153,9 +153,11 @@ private struct DockArt: View {
         let fallbacks = ImportSource.allCases.map(\.bundleID)  // Arc, Dia, then the rest
         let defaultID = defaultBrowser.flatMap { Bundle(url: $0)?.bundleIdentifier }
         let installed = Set((fallbacks + [defaultID].compactMap { $0 }).filter { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil })
-        let own = Bundle.main.bundleIdentifier ?? "dk.kildahl.cra"
+        let own = Bundle.main.bundleIdentifier ?? "cn.sinanbrowser.sinan"
         return ImportSourceList.dockNeighbours(defaultBrowser: defaultID, installed: installed,
-                                               isCra: { $0 == own || $0.hasPrefix("dk.kildahl.cra") }, fallbacks: fallbacks)
+                                               // 新旧两个身份都认：迁移期的旧安装（dk.kildahl.cra）也是司南自己。
+                                               isCra: { $0 == own || $0.hasPrefix("cn.sinanbrowser.sinan") || $0.hasPrefix("dk.kildahl.cra") },
+                                               fallbacks: fallbacks)
     }
 
     private static func icon(bundleID: String) -> NSImage? {

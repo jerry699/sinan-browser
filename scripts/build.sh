@@ -18,7 +18,7 @@
 #                               takes the engine from a local scripts/build-chromium.sh build instead
 #   CRA_ENGINE=cef scripts/build.sh
 #                               builds on CEF (vendor/cef, scripts/fetch-cef.sh), as before the switch
-#   CRA_ENGINE_TEST=1           a test app of its own (dk.kildahl.cra.engine, executable CraEngine,
+#   CRA_ENGINE_TEST=1           a test app of its own (cn.sinanbrowser.sinan.engine, executable CraEngine,
 #                               build/engine/Cra.app) that never meets an installed Cra
 # Dev builds are version 0.0.0-dev and stay unregistered with LaunchServices, so
 # opening Cra (or a cra:// link) always picks the installed release.
@@ -116,7 +116,7 @@ sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" resources/Info.
 # The executable's name must match Info.plist or macOS shows the stale one everywhere.
 /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable $EXE" "$APP/Contents/Info.plist"
 if [ "$EXE" = CraEngine ]; then
-  /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier dk.kildahl.cra.engine" "$APP/Contents/Info.plist"
+  /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier cn.sinanbrowser.sinan.engine" "$APP/Contents/Info.plist"
 fi
 echo -n "APPL????" > "$APP/Contents/PkgInfo"
 # 司南（fork）的图标走自己的 .icns（印章图），不用上游的 Icon Composer 管线：

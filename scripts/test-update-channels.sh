@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 DIR="$(mktemp -d /tmp/cra-channels.XXXXXX)"
-DOMAIN=dk.kildahl.cra.feedcheck
+DOMAIN=cn.sinanbrowser.sinan.feedcheck
 PORT=$((20000 + RANDOM % 20000))
 SERVER=""
 cleanup() {

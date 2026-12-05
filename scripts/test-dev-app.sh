@@ -71,7 +71,7 @@ dev() { env -u CRA_ENGINE CRA_DEV_BIN="$T/bin" CRA_ENGINE_FRAMEWORKS="$ENG" perl
 
 out="$(dev)" || fail "the engine build failed: $out"
 [ "$($PB -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")" = CraDev ] || fail "the executable isn't CraDev"
-[ "$($PB -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")" = dk.kildahl.cra.dev ] || fail "the bundle id isn't CraDev's"
+[ "$($PB -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")" = cn.sinanbrowser.sinan.dev ] || fail "the bundle id isn't CraDev's"
 $PB -c 'Print :CFBundleURLTypes' "$APP/Contents/Info.plist" >/dev/null 2>&1 && fail "CraDev claims cra:// or http links"
 $PB -c 'Print :SUFeedURL' "$APP/Contents/Info.plist" >/dev/null 2>&1 && fail "CraDev has an update feed"
 carries "$APP/Contents/MacOS/CraDev" built-cra-main || fail "MacOS/CraDev isn't the built Cra"

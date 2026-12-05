@@ -3270,11 +3270,13 @@ final class SidebarStore {
     func applyPreAssignment(_ moves: [(item: SidebarItem, group: String)], in sid: UUID) {
         guard let space = spaces[sid] else { return }
         let today = space.todayContainerID
+        let before = items[today]?.children ?? []
         learningSuppressed = true
         defer { learningSuppressed = false }
         // 记忆是硬执行不是建议（2026-12-03 用户实例"订单管理 → 阿里云时灵时不灵"）：
         // 目标分组不在了就新建——绝不因分组缺席而把用户教过的书签静默交回模型发挥。
         var created: [UUID] = []
+        var moved: [UUID] = []
         for (item, group) in moves {
             let target: UUID
             if let existing = tabGroups(in: sid).first(where: { $0.title == group }) {
@@ -3292,7 +3294,11 @@ final class SidebarStore {
                 target = ng.id
             }
             moveItems([item.id], to: target, index: nil)
+            moved.append(item.id)
         }
+        // 纯预指派的整理也进 ⌘Z（2026-12-05）：撤销只还原这一次的归组；lessons 留空——
+        // 驱动预指派的域规则是用户亲手教的，撤销一次运行不能把记忆本身抹掉。
+        lastTidy = moved.isEmpty ? nil : (sid, before, moved, [])
     }
 
     /// One-time bootstrap of the preference memory from the groups that exist: the ⌘Z wipe

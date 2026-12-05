@@ -52,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     // MARK: Lifecycle
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        BundleMigration.runIfNeeded()
         atexit(sinanAtExitLog)
         bootstrapIfNeeded()
         // The auto-tidy poller: watches Today's loose-tab counts for TidyTabsService.
@@ -442,7 +443,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private static let autoArchiveNoticeKey = "autoArchiveNoticePending"
     /// Arc's toast after an archive pass, held until someone is at Cra (AutoArchiveNotice). Kept in the defaults, so
     /// the count from before an update restart overnight is still said in the morning. A test instance (CRA_DATA_DIR) keeps
-    /// it in a file in its own data folder, as Picture in Picture's placement: scenarios run as dk.kildahl.cra, so every
+    /// it in a file in its own data folder, as Picture in Picture's placement: scenarios run as cn.sinanbrowser.sinan now, so every
     /// archive pass in one added to the count the installed Cra would toast, and to the next scenario's.
     private static let autoArchiveNoticeTestFile = ProcessInfo.processInfo.environment["CRA_DATA_DIR"] == nil
         ? nil : AppPaths.file("auto-archive-notice.plist")

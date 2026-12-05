@@ -326,7 +326,7 @@ final class SoftwareUpdater: NSObject {
 
     /// The updated banner's sponsors row (Arc's "Gift Arc"): straight to GitHub, as before the merge. Upstream's
     /// crabrowser.app/go/… redirect (UpdatedCardRow.sponsor.url) is there so its site can count the click.
-    static let sponsorsURL = "https://github.com/sponsors/VictorKildahl"
+    static let sponsorsURL = "https://github.com/sponsors/jerry699"
 
     func openSponsors() {
         guard let app else { return }

@@ -97,7 +97,7 @@ MainActor.assumeIsolated {
     // Chromium didn't start: another Cra is running and got our command line (just activate it), or it failed.
     @MainActor func didNotStart() -> Never {
         if CraCEFRuntime.anotherInstanceWasNotified() {
-            NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "dk.kildahl.cra")
+            NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "cn.sinanbrowser.sinan")
                 .first { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }?
                 .activate()
             exit(0)

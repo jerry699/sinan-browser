@@ -5,7 +5,7 @@
 #   guard && rec reorder 6 && glide w:300 m:$((WX+113)),$((WY+676)),800 d m:...,1400 u; waitrec
 #
 # Then encode with cra-website's scripts/release-clip.sh (FPS=120 for these recordings).
-# CraClip is a renamed copy of /Applications/Cra.app (bundle id dk.kildahl.cra.clip) with its
+# CraClip is a renamed copy of /Applications/Cra.app (bundle id cn.sinanbrowser.sinan.clip) with its
 # own CRA_DATA_DIR, so it never touches the real Cra; drive it with CRA_COMMAND_FILE lines
 # (`cmd`), plain keys (`key`), ⌘ shortcuts via cliclick, and the pointer via `glide`.
 # Everything here moves the real pointer and keyboard: only run it when Victor has handed
@@ -25,7 +25,7 @@ if [[ ! -d "$APP" ]]; then
   ditto /Applications/Cra.app "$APP"
   (
     cd "$APP/Contents" && mv MacOS/Cra MacOS/CraClip
-    /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable CraClip" -c "Set :CFBundleIdentifier dk.kildahl.cra.clip" -c "Set :CFBundleName CraClip" Info.plist
+    /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable CraClip" -c "Set :CFBundleIdentifier cn.sinanbrowser.sinan.clip" -c "Set :CFBundleName CraClip" Info.plist
     /usr/libexec/PlistBuddy -c "Delete :CFBundleURLTypes" Info.plist 2>/dev/null
     cd Frameworks
     for h in "Cra Helper"*.app; do
@@ -33,11 +33,11 @@ if [[ ! -d "$APP" ]]; then
       mv "$n/Contents/MacOS/${h%.app}" "$n/Contents/MacOS/${n%.app}"
       id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$n/Contents/Info.plist")
       /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable ${n%.app}" -c "Set :CFBundleName ${n%.app}" \
-        -c "Set :CFBundleIdentifier ${id/dk.kildahl.cra/dk.kildahl.cra.clip}" "$n/Contents/Info.plist"
+        -c "Set :CFBundleIdentifier ${id/cn.sinanbrowser.sinan/cn.sinanbrowser.sinan.clip}" "$n/Contents/Info.plist"
     done
   )
   codesign --force --deep -s - "$APP" >/dev/null 2>&1
-  defaults write dk.kildahl.cra.clip SUEnableAutomaticChecks -bool NO
+  defaults write cn.sinanbrowser.sinan.clip SUEnableAutomaticChecks -bool NO
 fi
 
 nap() { perl -e "select(undef,undef,undef,$1)"; }
@@ -51,7 +51,7 @@ isfront() { [[ "$(osascript -e 'tell application "System Events" to unix id of f
 
 # Quits CraClip, writes a fresh demo profile and relaunches it; waits $1 s (default 3) for pages.
 reset() {
-  osascript -e 'tell application id "dk.kildahl.cra.clip" to quit' >/dev/null 2>&1
+  osascript -e 'tell application id "cn.sinanbrowser.sinan.clip" to quit' >/dev/null 2>&1
   for _ in $(seq 1 15); do clip_pid >/dev/null || break; nap 0.5; done
   rm -rf "$CLIPS/data"
   python3 "$CLIPS_SRC/seed-demo.py" "$CLIPS/data" "{{540, 60}, {1100, 700}}" >/dev/null
@@ -89,4 +89,4 @@ rec() {
 waitrec() { wait $RECPID; keys_up; }
 
 # Quit CraClip when done; it can come to the front on Victor's screen.
-clip_quit() { osascript -e 'tell application id "dk.kildahl.cra.clip" to quit' >/dev/null 2>&1; }
+clip_quit() { osascript -e 'tell application id "cn.sinanbrowser.sinan.clip" to quit' >/dev/null 2>&1; }

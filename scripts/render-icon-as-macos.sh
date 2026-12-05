@@ -14,7 +14,7 @@ case "$OUT" in /*) ;; *) OUT="$PWD/$OUT" ;; esac
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/cra-icon-render.XXXXXX")"
 # A unique app id and path per run: macOS caches an app's icon by both.
-ID="dk.kildahl.cra.icon-render.$$.$RANDOM"
+ID="cn.sinanbrowser.sinan.icon-render.$$.$RANDOM"
 APP="$TMP/IconRender.app"
 trap '"$LSREGISTER" -u "$APP" >/dev/null 2>&1 || true; rm -rf "$TMP"' EXIT
 

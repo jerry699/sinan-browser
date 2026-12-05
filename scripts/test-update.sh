@@ -13,7 +13,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 DIR="$ROOT/build/update-test"
-DOMAIN=dk.kildahl.cra.updatetest
+DOMAIN=cn.sinanbrowser.sinan.updatetest
 PORT=8889
 MODE="${1:-auto}"
 

@@ -128,7 +128,6 @@ import Foundation
 
         let undo = Fixture()
         let original = undo.store.looseTodayTabs(undo.sid).map(\.id)
-        _ = original
         undo.store.applyTidy(TidyTabs.plan([.init(name: "Before empty", tabs: [0, 1])], tabCount: 6, existingGroups: []),
                              tabIDs: original, in: undo.sid)
         let new = undo.store.createTab(url: "https://example.org/arrival", in: undo.sid, select: false)
@@ -144,6 +143,13 @@ import Foundation
         expect(group != nil && undo.store.looseTodayTabs(undo.sid).isEmpty
                && undo.store.items[new.id]?.parentID == group?.id,
                "pre-assignment fills the taught group with every remaining tab, the arrival included")
+        // ⌘Z 撤销预指派（2026-12-05）：这一次的归组还原（arrival + 2…5 回到 Today 原位），
+        // 早前 applyTidy 放进组的 0 和 1 不动，域规则记忆保留。
+        expect(undo.store.undoTidy()
+               && undo.store.tabGroups(in: undo.sid).contains { $0.title == "Before empty" && $0.children == [original[0], original[1]] }
+               && undo.store.looseTodayTabs(undo.sid).map(\.id) == [new.id] + Array(original.dropFirst(2)),
+               "undo restores the pre-assigned run's tabs and order, keeps the earlier grouping and the rules")
+        expect(undo.generator.requests.isEmpty, "undoing a pre-assigned run still never calls the model")
 
     }
 
