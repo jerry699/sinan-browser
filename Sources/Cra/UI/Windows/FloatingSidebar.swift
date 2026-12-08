@@ -223,15 +223,6 @@ final class FloatingSidebarController {
         if isShown, placedFor != window.frame {
             reposition()
         }
-        // 司南（fork，2026-12-08）：全屏下 AppKit 不定期重新显示真红绿灯（#1177 同族），
-        // 发现就再隐藏（面板内的副本灯本来就随全屏隐藏）。
-        if window.styleMask.contains(.fullScreen) {
-            for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-                if window.standardWindowButton(type)?.isHidden == false {
-                    window.standardWindowButton(type)?.isHidden = true
-                }
-            }
-        }
         let screenPoint = mouseLocation
         pointerSample(at: shell.convert(window.convertPoint(fromScreen: screenPoint), from: nil),
                       isOverWindow: pointerHitsWindow(at: screenPoint))
