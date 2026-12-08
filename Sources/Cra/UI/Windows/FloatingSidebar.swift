@@ -448,6 +448,7 @@ final class FloatingSidebarController {
         slider.frame = slideFrame(shown: true)
         CATransaction.commit()
         placeShadow()
+        onLightsReposition?()
     }
 
     /// One look at the pointer while the sidebar is in. Arriving in the strip stages the sidebar (in its
@@ -481,6 +482,8 @@ final class FloatingSidebarController {
     var keyWindow: () -> NSWindow? = { NSApp.isActive ? NSApp.keyWindow : nil }
     /// 司南（fork）：多屏环境下"指针停在邻屏贴边带 → 侧栏保持在外"的开关；测试注入覆盖。
     lazy var neighbourBesideKeepOut: () -> Bool = { NSScreen.screens.count > 1 }
+    /// 司南（fork）：面板重摆/显隐后通知主窗口重定位红绿灯（全屏时红绿灯随面板头部）。
+    var onLightsReposition: (() -> Void)?
 
     /// A Chromium page, DevTools or floating panel can take keys or receive pointer events
     /// on the browser window's behalf.

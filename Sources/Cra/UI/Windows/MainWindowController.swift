@@ -4132,6 +4132,23 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     private func installFloatingSidebar() {
         guard let window, floatingSidebar == nil else { return }
+        // 司南（fork，2026-12-08）：全屏 + 侧栏在外 → 红绿灯定位到面板头部（Arc 式，灯随侧栏）；
+        // 面板重摆时跟随。
+        if let craWindow = window as? CraWindow {
+            craWindow.sidebarLightOrigin = { [weak self, weak craWindow] in
+                guard let self, let fs = self.floatingSidebar, fs.isShown, let panelWindow = fs.panelWindow,
+                      let w = craWindow else { return NSPoint(x: 0, y: 0) }
+                let headerScreen = panelWindow.convertToScreen(
+                    NSRect(origin: NSPoint(x: TrafficLightLayout.leading + 8,
+                                           y: panelWindow.frame.height - CraMetrics.titleRowCenter), size: .zero))
+                // 窗口坐标 = 全局坐标 − 窗口原点（灯的 superview 与窗口原点重合，y 轴同为自下而上）
+                return NSPoint(x: headerScreen.origin.x - w.frame.origin.x,
+                               y: headerScreen.origin.y - w.frame.origin.y)
+            }
+            floatingSidebar?.onLightsReposition = { [weak craWindow] in
+                craWindow?.placeSidebarLights()
+            }
+        }
         let f = FloatingSidebarController(shell: shell, window: window, palette: { [weak self] in
             self?.focusedSpace.theme.palette ?? SpaceTheme.presets[0].palette
         })
@@ -7903,6 +7920,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 /// Window with Arc's taller title row: the traffic lights sit 24pt from the top.
 /// They always show in colour, like Dia (Arc mutes them to grey discs until hovered).
 final class CraWindow: NSWindow {
+    /// 司南（fork）：全屏 + 浮动侧栏在外时，红绿灯的目标原点（红绿灯 superview 坐标系）。
+    /// 由 MainWindowController 提供面板头部的位置；nil = 全屏无侧栏，交给系统放置。
+    var sidebarLightOrigin: (() -> NSPoint?)?
+    func placeSidebarLights() {
+        positionTrafficLights()
+    }
     /// While Cra comes forward for a press on Picture in Picture's window (#741), a browser window takes neither the
     /// keyboard nor main: the window's overlay has the keyboard, and the browser windows stay behind the app in use
     /// (PictureInPictureChrome.pressed).
@@ -8216,8 +8239,21 @@ final class CraWindow: NSWindow {
 
     /// Also from the shell's layout while the sidebar is on the right, where the lights go with it.
     func positionTrafficLights() {
-        // Full screen is the system's to place, except lights still out of the window (#449).
         let fullScreen = styleMask.contains(.fullScreen)
+        // 司南（fork，2026-12-08）：全屏 + 浮动侧栏在外 → 红绿灯随侧栏（面板头部左上，Arc 式）。
+        // 上游语义让系统把它们放在页面左上，侧栏滑出后半透明叠在页面上（用户实测"灰点先闪动、
+        // 侧栏出现后叠在一起"）。目标原点由 MainWindowController 经 sidebarLightOrigin 提供。
+        if fullScreen, let origin = sidebarLightOrigin?() {
+            let riderButtons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { standardWindowButton($0) }
+            for b in riderButtons {
+                guard let sv = b.superview else { continue }
+                let target = sv.convert(origin, from: nil)
+                if abs(b.frame.origin.x - target.x) > 0.5 || abs(b.frame.origin.y - target.y) > 0.5 {
+                    b.setFrameOrigin(target)
+                }
+            }
+            return
+        }
         // The system's spacing between the buttons stays (20 pt on macOS 15, 23 on 26, #445).
         let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { standardWindowButton($0) }
         // In the sidebar's top row, wherever the sidebar docks (#464). Parked lights wait left of the
