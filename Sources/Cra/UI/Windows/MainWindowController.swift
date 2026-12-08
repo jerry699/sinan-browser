@@ -8181,8 +8181,11 @@ final class CraWindow: NSWindow {
     }
 
     private func updateTrafficLights(animated: Bool, fullScreenChanged: Bool = false) {
+        // 司南（fork，2026-12-08 用户定案）：全屏时红绿灯保持可见、定位在顶部条左上
+        //（上游合并的语义是全屏隐藏 + 压制 macOS 重显示——用户实测左上角全空）。
         let hide = TrafficLightLayout.windowButtonsHidden(sidebarHidden: trafficLightsHidden, fullScreen: styleMask.contains(.fullScreen),
                                                           leavingFullScreen: leavingFullScreen)
+            && !styleMask.contains(.fullScreen)
         // The end of a way into or out of full screen sets them again: AppKit can show them as it puts the title bar
         // back, and hidden as the exit started they stayed over the toolbar in the window (#1177).
         guard TrafficLightLayout.setsWindowButtons(hidden: hide, applied: appliedTrafficLightsHidden,
@@ -8263,7 +8266,6 @@ final class CraWindow: NSWindow {
         let xs = TrafficLightLayout.originsX(system: buttons.map { Double($0.frame.minX) }, leading: TrafficLightLayout.leading + offset)
         for (b, x) in zip(buttons, xs) {
             guard let sv = b.superview else { continue }
-            if fullScreen, trafficLightsParked || b.frame.minX > -Self.parkedShift / 2 { continue }
             let x = CGFloat(x) - (trafficLightsParked ? Self.parkedShift : 0)
             let y = sv.bounds.height - CraMetrics.titleRowCenter - b.frame.height / 2
             let target = NSPoint(x: x, y: y)
