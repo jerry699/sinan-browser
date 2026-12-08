@@ -8158,8 +8158,12 @@ final class CraWindow: NSWindow {
     }
 
     private func updateTrafficLights(animated: Bool, fullScreenChanged: Bool = false) {
+        // 司南（fork，2026-12-08）：全屏时红绿灯一律隐藏（侧栏头部的切换钮顶替它——Arc 式）。
+        // 上游合并改成"全屏保持可见、由系统放置"，双屏实测灰点落在页面上、侧栏滑出又叠上去
+        // （用户报告）。AppKit 会不定期重新显示（#1177 同族），FloatingSidebar 的轮询兜底再隐藏。
         let hide = TrafficLightLayout.windowButtonsHidden(sidebarHidden: trafficLightsHidden, fullScreen: styleMask.contains(.fullScreen),
                                                           leavingFullScreen: leavingFullScreen)
+            || styleMask.contains(.fullScreen)
         // The end of a way into or out of full screen sets them again: AppKit can show them as it puts the title bar
         // back, and hidden as the exit started they stayed over the toolbar in the window (#1177).
         guard TrafficLightLayout.setsWindowButtons(hidden: hide, applied: appliedTrafficLightsHidden,
