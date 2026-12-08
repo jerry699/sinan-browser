@@ -7926,6 +7926,15 @@ final class CraWindow: NSWindow {
     func placeSidebarLights() {
         positionTrafficLights()
     }
+    /// 司南（fork，2026-12-08 窄条修复收尾）：全屏时 macOS 把绿钮置灰（系统视全屏窗口不可缩放），
+    /// 用户由此失去退出全屏的入口。重定义语义：全屏时绿钮 = 退出全屏。
+    override func performZoom(_ sender: Any?) {
+        if styleMask.contains(.fullScreen) {
+            toggleFullScreen(sender)
+            return
+        }
+        super.performZoom(sender)
+    }
     /// While Cra comes forward for a press on Picture in Picture's window (#741), a browser window takes neither the
     /// keyboard nor main: the window's overlay has the keyboard, and the browser windows stay behind the app in use
     /// (PictureInPictureChrome.pressed).
@@ -8243,6 +8252,10 @@ final class CraWindow: NSWindow {
     /// Also from the shell's layout while the sidebar is on the right, where the lights go with it.
     func positionTrafficLights() {
         let fullScreen = styleMask.contains(.fullScreen)
+        // 司南（fork，2026-12-08）：全屏时 macOS 反复把绿钮置灰——保持可用（点击 = 退出全屏）。
+        if fullScreen {
+            standardWindowButton(.zoomButton)?.isEnabled = true
+        }
         // 司南（fork，2026-12-08）：全屏 + 浮动侧栏在外 → 红绿灯随侧栏（面板头部左上，Arc 式）。
         // 上游语义让系统把它们放在页面左上，侧栏滑出后半透明叠在页面上（用户实测"灰点先闪动、
         // 侧栏出现后叠在一起"）。目标原点由 MainWindowController 经 sidebarLightOrigin 提供。
