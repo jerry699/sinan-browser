@@ -426,6 +426,40 @@ enum FloatingSidebarTests {
         expect(FloatingSidebarGeometry.shouldHide(at: CGPoint(x: -80, y: 890.1), in: bounds, sidebarWidth: 264, pressedMouseButtons: 0),
                "above the window it goes")
 
+        // 司南（fork，2026-12-08 窄条修复）：双屏接缝——全屏窗口的左缘 = 两块屏的交界，
+        // 鼠标贴缝的 shell-x 在 ±8pt 间抖动。唤出容差 4pt 与"一出界即收"之间无滞回 →
+        // out/in 横跳成窄条（用户双屏实测 12:16-12:58 日志）。修复 = 缝隙 ±8pt 带内抑制自动隐藏。
+        sidebar.hide(animated: false)
+        let seamShell = sidebar.shell
+        let midSeam = seamShell.bounds.midY
+        let seamNow = sidebar.now
+        var seamClock: TimeInterval = 3000
+        sidebar.now = { seamClock }
+        // 驻留唤出（正常路径，指针在我们自己的面板上）
+        var seamProbe: TimeInterval = 0
+        while seamProbe <= 1.0, !sidebar.isShown {
+            seamProbe += 0.05
+            seamClock += 0.05
+            sidebar.pointerSample(at: CGPoint(x: seamShell.bounds.minX + 3, y: midSeam))
+        }
+        expect(sidebar.isShown, "dwelling on the edge strip brings the sidebar out")
+        // 贴缝抖动带（shell-x 在 −8..+4 之间来回）：侧栏保持在外——这就是窄条修复的钉子
+        for jitterX in [3.0, -1.0, 4.0, -5.0, 2.0, -7.0, 1.0] {
+            seamClock += 0.1
+            sidebar.pointerSample(at: CGPoint(x: seamShell.bounds.minX + jitterX, y: midSeam))
+        }
+        expect(sidebar.isShown, "the pointer jittering across the seam keeps the sidebar out (the flap pin)")
+        // 邻屏带上（越出 60pt < 一个侧栏宽）：保持在外（Arc #350 甩出区语义）
+        seamClock += 0.2
+        sidebar.pointerSample(at: CGPoint(x: seamShell.bounds.minX - 60, y: midSeam))
+        expect(sidebar.isShown, "beside the window on the neighbour display the sidebar stays out")
+        // 深入超过一个侧栏宽：收回（真去了邻屏桌面）
+        seamClock += 0.2
+        sidebar.pointerSample(at: CGPoint(x: seamShell.bounds.minX - seamShell.sidebarWidth - 40, y: midSeam))
+        expect(!sidebar.isShown, "pushed well onto the neighbour display the sidebar comes back in")
+        sidebar.now = seamNow
+        sidebar.hide(animated: false)
+
         // The poll's samples, in the shell's coordinates (328 pt sidebar: 320 pt of room).
         let shell = sidebar.shell
         var clock: TimeInterval = 500

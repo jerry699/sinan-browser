@@ -217,6 +217,12 @@ final class FloatingSidebarController {
             }
             return
         }
+        // 司南（fork，2026-12-08 窄条修复）：双屏 Mac 上 AppKit 会无通知地微调全屏窗口帧
+        //（实测在 (1680,150,1600,876)↔(1687,209,1584,816) 间摆），面板按旧帧摆好就留在旧帧里
+        // → 侧栏只露一条窄边。30Hz 轮询发现帧不一致就重摆。
+        if isShown, placedFor != window.frame {
+            reposition()
+        }
         let screenPoint = mouseLocation
         pointerSample(at: shell.convert(window.convertPoint(fromScreen: screenPoint), from: nil),
                       isOverWindow: pointerHitsWindow(at: screenPoint))
@@ -252,11 +258,26 @@ final class FloatingSidebarController {
                  why: stripOver ? "the edge strip" : "past the window's edge", at: p)
         } else {
             let buttons = pressedMouseButtons()
-            if FloatingSidebarGeometry.shouldHide(at: p, in: shell.bounds, sidebarWidth: shell.sidebarWidth,
-                                                  pressedMouseButtons: buttons, edgeToEdge: shell.fillsWindow,
-                                                  side: side, pageMargin: shell.pageMargin)
-                || (buttons == 0 && !isKey && !isOverWindow()) {
-                requestAutomaticHide()
+            // 司南（fork，2026-12-08 窄条修复，双屏实测）：全屏窗口的边缘与邻屏边界重合时，
+            // 鼠标物理上贴着接缝，shell 坐标在 [−8, +8) 间抖动。唤出容差 4pt 与
+            // shouldHide 的"一出界即收"之间没有滞回 → out/in 横跳成窄条。
+            // 缝隙 ±8pt 带内抑制自动隐藏（滞回：越出 8pt 才收）；双屏/单屏行为在其余区域不变。
+            let b = shell.bounds
+            let seamHold = side == .left
+                ? p.x < b.minX && p.x >= b.minX - (FloatingSidebarGeometry.revealOutside + 4) && p.y >= b.minY && p.y <= b.maxY
+                : p.x > b.maxX && p.x <= b.maxX + (FloatingSidebarGeometry.revealOutside + 4) && p.y >= b.minY && p.y <= b.maxY
+            if !seamHold {
+                // Arc #350 的甩出区（沿边高度带内、越出不超过一个侧栏宽）保持在外：
+                // 双屏接缝处 isOverWindow 恒假（邻屏顶层窗永远不是我们的），不能作为收回依据。
+                let besideZone = side == .left
+                    ? p.x >= b.minX - (shell.sidebarWidth - 8) && p.y >= b.minY && p.y <= b.maxY
+                    : p.x <= b.maxX + (shell.sidebarWidth - 8) && p.y >= b.minY && p.y <= b.maxY
+                if FloatingSidebarGeometry.shouldHide(at: p, in: shell.bounds, sidebarWidth: shell.sidebarWidth,
+                                                      pressedMouseButtons: buttons, edgeToEdge: shell.fillsWindow,
+                                                      side: side, pageMargin: shell.pageMargin)
+                    || (buttons == 0 && !besideZone && !isKey && !isOverWindow()) {
+                    requestAutomaticHide()
+                }
             }
         }
     }
@@ -991,8 +1012,12 @@ final class FloatingSidebarController {
     }
 
     /// Window moved or resized while floating.
+    /// 面板最后一次摆放时所依据的窗口帧：双屏上 AppKit 无通知调帧（全屏帧↔窗口帧摆动）时，
+    /// 轮询发现不一致就重摆（2026-12-08 窄条修复）。
+    private var placedFor: NSRect?
     func reposition() {
         guard isShown, let p = panel else { return }
+        placedFor = window.frame
         // 司南（fork）：窗口尺寸变化后面板若没跟上，这里的数据直接暴露。
         CraLog.note(String(format: "sidebar diag reposition: window.frame=%@ panelFrame=%@ panel.frame=%@ pointerScreen=%@",
                            NSStringFromRect(window.frame), NSStringFromRect(panelFrame), NSStringFromRect(p.frame),
