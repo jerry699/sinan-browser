@@ -449,14 +449,17 @@ enum FloatingSidebarTests {
             sidebar.pointerSample(at: CGPoint(x: seamShell.bounds.minX + jitterX, y: midSeam))
         }
         expect(sidebar.isShown, "the pointer jittering across the seam keeps the sidebar out (the flap pin)")
-        // 邻屏带上（越出 60pt < 一个侧栏宽）：保持在外（Arc #350 甩出区语义）
+        // 邻屏带上（任意深度）：保持在外——用户双屏实测的悬停模式（12-08 窄条修复的语义）
         seamClock += 0.2
         sidebar.pointerSample(at: CGPoint(x: seamShell.bounds.minX - 60, y: midSeam))
         expect(sidebar.isShown, "beside the window on the neighbour display the sidebar stays out")
-        // 深入超过一个侧栏宽：收回（真去了邻屏桌面）
         seamClock += 0.2
         sidebar.pointerSample(at: CGPoint(x: seamShell.bounds.minX - seamShell.sidebarWidth - 40, y: midSeam))
-        expect(!sidebar.isShown, "pushed well onto the neighbour display the sidebar comes back in")
+        expect(sidebar.isShown, "stays out at any depth while the pointer rests beside the window")
+        // 移回页面上：收回（正常语义）
+        seamClock += 0.2
+        sidebar.pointerSample(at: CGPoint(x: seamShell.bounds.minX + 500, y: midSeam), isOverWindow: false)
+        expect(!sidebar.isShown, "on to the page it goes")
         sidebar.now = seamNow
         sidebar.hide(animated: false)
 

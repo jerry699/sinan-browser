@@ -267,26 +267,20 @@ final class FloatingSidebarController {
                  why: stripOver ? "the edge strip" : "past the window's edge", at: p)
         } else {
             let buttons = pressedMouseButtons()
-            // 司南（fork，2026-12-08 窄条修复，双屏实测）：全屏窗口的边缘与邻屏边界重合时，
-            // 鼠标物理上贴着接缝，shell 坐标在 [−8, +8) 间抖动。唤出容差 4pt 与
-            // shouldHide 的"一出界即收"之间没有滞回 → out/in 横跳成窄条。
-            // 缝隙 ±8pt 带内抑制自动隐藏（滞回：越出 8pt 才收）；双屏/单屏行为在其余区域不变。
+            // 司南（fork，2026-12-08 窄条修复终版，双屏实测定案）：全屏时窗口边缘 = 双屏接缝，
+            // 侧栏滑出后指针自然滑到邻屏一侧的沿边高度带内（任意深度）——用户还在"边缘"上，
+            // 侧栏保持在外（isOverWindow 在邻屏恒假，不能作为收回依据；Arc 的甩出区按一个
+            // 侧栏宽限定是单显示器的量法，双屏接缝上不适用）。
+            // 收回 = 指针移到页面上（shell mouseExited → edgeLeft）或垂直离开高度带。
             let b = shell.bounds
-            let seamHold = side == .left
-                ? p.x < b.minX && p.x >= b.minX - (FloatingSidebarGeometry.revealOutside + 4) && p.y >= b.minY && p.y <= b.maxY
-                : p.x > b.maxX && p.x <= b.maxX + (FloatingSidebarGeometry.revealOutside + 4) && p.y >= b.minY && p.y <= b.maxY
-            if !seamHold {
-                // Arc #350 的甩出区（沿边高度带内、越出不超过一个侧栏宽）保持在外：
-                // 双屏接缝处 isOverWindow 恒假（邻屏顶层窗永远不是我们的），不能作为收回依据。
-                let besideZone = side == .left
-                    ? p.x >= b.minX - (shell.sidebarWidth - 8) && p.y >= b.minY && p.y <= b.maxY
-                    : p.x <= b.maxX + (shell.sidebarWidth - 8) && p.y >= b.minY && p.y <= b.maxY
-                if FloatingSidebarGeometry.shouldHide(at: p, in: shell.bounds, sidebarWidth: shell.sidebarWidth,
-                                                      pressedMouseButtons: buttons, edgeToEdge: shell.fillsWindow,
-                                                      side: side, pageMargin: shell.pageMargin)
-                    || (buttons == 0 && !besideZone && !isKey && !isOverWindow()) {
-                    requestAutomaticHide()
-                }
+            let besideAtEdgeHeight = side == .left
+                ? p.x < b.minX && p.y >= b.minY && p.y <= b.maxY
+                : p.x > b.maxX && p.y >= b.minY && p.y <= b.maxY
+            if FloatingSidebarGeometry.shouldHide(at: p, in: b, sidebarWidth: shell.sidebarWidth,
+                                                  pressedMouseButtons: buttons, edgeToEdge: shell.fillsWindow,
+                                                  side: side, pageMargin: shell.pageMargin),
+               !(besideAtEdgeHeight && neighbourBesideKeepOut()) {
+                requestAutomaticHide()
             }
         }
     }
@@ -494,6 +488,8 @@ final class FloatingSidebarController {
 
     /// The app's key window (nil while Cra is inactive); the tests stand one in.
     var keyWindow: () -> NSWindow? = { NSApp.isActive ? NSApp.keyWindow : nil }
+    /// 司南（fork）：多屏环境下"指针停在邻屏贴边带 → 侧栏保持在外"的开关；测试注入覆盖。
+    lazy var neighbourBesideKeepOut: () -> Bool = { NSScreen.screens.count > 1 }
 
     /// A Chromium page, DevTools or floating panel can take keys or receive pointer events
     /// on the browser window's behalf.
