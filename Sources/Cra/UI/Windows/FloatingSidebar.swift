@@ -800,6 +800,10 @@ final class FloatingSidebarController {
     func show(why: String = "asked", then: (() -> Void)? = nil) {
         if isShown, sidebarHidden() { then?(); return }
         guard !isShown, sidebarHidden() else { return }
+        // 司南（fork，2026-12-08 全屏窄条诊断）：面板定位错误的现场数据。
+        CraLog.note(String(format: "sidebar diag show: why=%@ window.frame=%@ shell.bounds=%@ panel.frame=%@ pointerScreen=%@",
+                           why as NSString, NSStringFromRect(window.frame), NSStringFromRect(shell.bounds),
+                           NSStringFromRect(panel?.frame ?? .zero), NSStringFromPoint(NSEvent.mouseLocation)))
         trafficLights?.isHidden = windowFullScreen()
         CraLog.note("floating sidebar out: \(why)")
         // Not staged by the pointer's wait (a scripted or remote reveal): stage now, a beat before the
@@ -989,6 +993,10 @@ final class FloatingSidebarController {
     /// Window moved or resized while floating.
     func reposition() {
         guard isShown, let p = panel else { return }
+        // 司南（fork）：窗口尺寸变化后面板若没跟上，这里的数据直接暴露。
+        CraLog.note(String(format: "sidebar diag reposition: window.frame=%@ panelFrame=%@ panel.frame=%@ pointerScreen=%@",
+                           NSStringFromRect(window.frame), NSStringFromRect(panelFrame), NSStringFromRect(p.frame),
+                           NSStringFromPoint(NSEvent.mouseLocation)))
         p.setFrame(panelFrame, display: true)
         shadowPanel?.setFrame(shadowPanelFrame, display: true)
         clipToWindow()

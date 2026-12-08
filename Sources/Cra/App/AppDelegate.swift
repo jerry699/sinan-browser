@@ -1605,7 +1605,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             }
         case "debug":
             var dict: [String: String] = [:]
-            for item in comps?.queryItems ?? [] { if let v = item.value { dict[item.name] = v } }
+            // 司南（fork）：参数名大小写不敏感——命令栏会把整个查询转小写（windowState→windowstate），
+            // 钩子按驼峰名取值就全部失灵（2026-12-08 窄条诊断现场踩到）。原名与小写名都存。
+            for item in comps?.queryItems ?? [] {
+                if let v = item.value {
+                    dict[item.name] = v
+                    dict[item.name.lowercased()] = v
+                }
+            }
             if dict["findQuery"] != nil || dict["findStep"] != nil {
                 main.debugFind(query: dict["findQuery"], step: dict["findStep"], quote: dict["findPurpose"] == "quote")
                 return
