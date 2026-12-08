@@ -8,7 +8,8 @@ on:
   schedule:
     # 容量对策：美国深夜（10:30 UTC）runner 最空——原 02:17 UTC 撞美西晚间高峰，
     # "not acquired by Runner" 失败连周（2026-12-03 起）。
-    - cron: "30 10 * * *"
+    # 司南（fork，2026-12-08）：免费 macOS runner 高峰期等不到，每日槽位排队→取消→邮件。
+    # 日常回归由每推的 CI 兜底；Nightly 收敛为每周一一次，要跑随时 workflow_dispatch。
     - cron: "50 10 * * 1"
   workflow_dispatch:
     inputs:
