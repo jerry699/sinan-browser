@@ -294,8 +294,11 @@ final class FloatingSidebarController {
     /// The sidebar would go on its own: the pointer moved away (the poll, or the shell's own tracking) or
     /// another app came to the front. It goes unless something keeps it out. The sidebar button and the
     /// window's own actions call `hide` and don't ask.
-    func requestAutomaticHide() {
+    func requestAutomaticHide(why: String = "unspecified") {
         guard isShown, !staysShown(), !heldOut else { return }
+        // 司南（fork，2026-12-08 窄条诊断）：抖振的"收"来自哪条路径——现场数字直接落日志。
+        CraLog.note(String(format: "sidebar diag hide: why=%@ pointer=%@ isKey=%@ staysShown=%@",
+                           why as NSString, NSStringFromPoint(pointer), String(isKey), String(staysShown())))
         hide(animated: true)
     }
 
@@ -350,7 +353,7 @@ final class FloatingSidebarController {
 
     /// The shell saw the pointer leave the sidebar over the window itself, where no page window takes
     /// the pointer (an empty window, GitHub #483).
-    func edgeLeft() { requestAutomaticHide() }
+    func edgeLeft() { requestAutomaticHide(why: "edgeLeft (shell mouseExited/onEdgeHover false)") }
 
     /// Docking a floating sidebar in place, on the window's own slide as its clock
     /// (ShellView.animateSidebar's `alongside` and `completion`): the panel grows from where the sidebar
