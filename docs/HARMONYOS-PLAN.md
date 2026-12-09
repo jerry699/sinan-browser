@@ -178,11 +178,13 @@ H3 用小艺系统 AI 先行，把选型风险隔离在 H4。
 ### 6. 开发环境（本机现状，2026-12-08 复核修正）
 本机为 Intel Mac：**5.0.0 起本地模拟器镜像为 ARM64 编译，Intel Mac 上模拟器按钮置灰**（早前"5.0.0 x86 可装本地模拟器"的说法与官方口径冲突，以官方为准）。路径：装 **DevEco Studio 5.0.0 Release Mac(x86)**（官网下载页选 MAC x86；构建/编辑/真机调试都可用）+ **用户真机 USB 调试**（个人开发者真机调试无需企业资质，自动签名）。无模拟器不影响开发——真机即最终验收环境。
 
-### 7.5 H1 进展（2026-12-08 当日）
+### 7.5 H1 进展（2026-12-08~09）
 - 项目骨架建成：`~/Projects/sinan-harmony`（独立仓库，bundle `cn.sinanbrowser.sinan.mobile`，API 26.0.0）
 - ArkWeb 浏览器验证页已编码：地址栏 + Web 组件 + 底部导航（← ⟳ →，无协议输入转搜索），vp 单位、640vp 最大行宽（平板可读性）
-- 本机工具链验证通过：DevEco 26.0.0 自带 hvigor + SDK(26.0.0.105) 编译产出 unsigned hap（9.7s 增量）
-- 待办：用户在 DevEco 登录华为账号 + 真机 USB → Run（DevEco 自动签名）；通过后 H1 后半段 = 多标签 + 会话隔离
+- 本机工具链验证通过：DevEco 26.0.0 自带 hvigor + SDK(26.0.0.105) 编译产出 unsigned hap（9.7s 增量；CLI 构建需 `DEVECO_SDK_HOME=<DevEco>/sdk` + `<DevEco>/tools/node` PATH）
+- **多标签已实现（c9e697b，12-09）**：标签条 pills（关闭/新建/无痕三键，12 上限，标题取 controller.getTitle()）；每标签一个 Web 实例全部保活——visibility 切换（⚠️ ArkUI 的 if 分支会销毁组件丢页面状态，不能用条件渲染）；@State 数组嵌套属性不深度观测 → 整体 slice() 替换刷新
+- **会话隔离验证结论（H1 核心产出）**：SDK 26 声明核实——WebCookieManager/WebStorage/HTTP 认证凭据全部是 **static 进程级全局 API，无 profile/partition 数据隔离 API**。同进程内 Chrome profile 式隔离做不到，实例级分歧只有 `incognitoMode`（无痕：不落盘、关闭即清；multi-render 的 sharedToken 只是进程复用优化，不是数据分离）。**司南鸿蒙版"会话隔离"= 无痕标签（🕶 键），不是 Mac 版的多 profile**——真 profile 需多进程实例，代价不可接受（赛道内无人这么做）
+- **H1 真机验收（2026-12-09 晚）**：用户 DevEco 自动签名（个人账号+真机，`signingConfigs` 由勾选自动生成写入）装机成功，结论"基本还可以"——多标签保状态/无痕标签/底栏导航可用。途中修复两件：地址栏启发式（首版"无协议一律搜索"把 aliyun.com 送进百度 → 改为域名样补 https:// 直航、含空格/CJK 才搜索，6d0a191）；自动签名登录态要在 Project Structure 对话框内确认（右上角头像登录不传导，勾选框置灰时重启 DevEco）。**H1 收口，进 H2（侧栏式 UI + 命令栏 + 历史，无 AI）**；H2 起步 = 历史存储 + 地址栏聚焦列最近访问（设计目录 B 组 6933986a 雏形）
 
 ### 7. 立即行动（H0，用户动作）
 1. 注册华为开发者账号（企业实名——浏览器类目资质 + Intents Kit 双门槛同批解决）
