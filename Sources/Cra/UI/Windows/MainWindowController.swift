@@ -7931,14 +7931,10 @@ final class CraWindow: NSWindow {
     func placeSidebarLights() {
         positionTrafficLights()
     }
-    /// 司南（fork，2026-12-08 窄条修复收尾）：全屏时 macOS 把绿钮置灰（系统视全屏窗口不可缩放），
-    /// 用户由此失去退出全屏的入口。重定义语义：全屏时绿钮 = 退出全屏。
+    /// 司南（fork，2026-12-08）：绿钮 = 全屏开关（Arc 式语义，fullScreenAuxiliary 就地全屏）。
+    /// 全屏中点击 = 退出；窗口中点击 = 进入全屏（不是缩放——用户的习惯语义）。
     override func performZoom(_ sender: Any?) {
-        if styleMask.contains(.fullScreen) {
-            toggleFullScreen(sender)
-            return
-        }
-        super.performZoom(sender)
+        toggleFullScreen(sender)
     }
     /// While Cra comes forward for a press on Picture in Picture's window (#741), a browser window takes neither the
     /// keyboard nor main: the window's overlay has the keyboard, and the browser windows stay behind the app in use
