@@ -38,6 +38,10 @@ enum PageHostWindows {
     private static func fit(_ host: NSWindow) {
         let target = PageHostStrip.frame(over: host.parent?.frame ?? host.frame)
         guard host.frame != target, !target.isEmpty else { return }
+        // 司南（fork，2026-12-09 窄条修复收口）：宿主窗收缩成 1pt 隐形条后仍会拦截点击——
+        // 用户点红绿灯/页面顶部的点击全被这个 alpha-0 窗口吞掉（双屏全屏实测）。
+        // 隐形辅助窗必须彻底不参与鼠标事件。
+        host.ignoresMouseEvents = true
         if host.frame.height > PageHostStrip.height {
             CraLog.note("page host window \(host.windowNumber): \(Int(host.frame.width))x\(Int(host.frame.height)) → strip \(Int(target.width))x\(Int(target.height)) on its window's top edge")
         }
