@@ -7938,6 +7938,10 @@ final class CraWindow: NSWindow {
     /// 司南（fork，2026-12-08）：绿钮 = 全屏开关（Arc 式语义，fullScreenAuxiliary 就地全屏）。
     /// 司南（fork，2026-12-09 修正）：绿钮点击 = 切换全屏（fullScreenAuxiliary 集合行为下
     /// 系统的 toggleFullScreen 执行就地进/出，启动恢复路径同样安全）。
+    /// 司南（fork）：系统的绿钮动作走 NSWindow.zoom:（不是 performZoom——此前几轮挂错钩子）。
+    override func zoom(_ sender: Any?) {
+        toggleAppFullscreen()
+    }
     override func performZoom(_ sender: Any?) {
         toggleAppFullscreen()
     }
