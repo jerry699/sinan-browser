@@ -156,6 +156,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
         window.title = "司南"
+        // 司南（fork，2026-12-08 窄条修复总根源）：无 collectionBehavior 时全屏走系统 Space 全屏
+        //（独立空间、系统接管红绿灯为灰色、Esc/退出语义全变、双屏上帧无通知漂移）。
+        // fullScreenAuxiliary = 就地全屏：窗口仍是普通窗口铺满屏幕，红绿灯/侧栏/绿钮全部按
+        // 窗口化逻辑工作，进出即时、无空间切换。
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         // The initializer can shift a saved global frame onto the current screen.
         // Apply it after construction so a window on another display stays there.
         // A test instance (CRA_TEST_SCREEN) keeps every window on its display.
