@@ -4140,6 +4140,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         // 司南（fork，2026-12-08）：全屏 + 侧栏在外 → 红绿灯定位到面板头部（Arc 式，灯随侧栏）；
         // 面板重摆时跟随。
         if let craWindow = window as? CraWindow {
+            craWindow.onAppFullscreenStateChanged = { [weak self] entered in
+                guard let self else { return }
+                updateFullscreenLayout(entered ? .didEnter : .didExit)
+            }
             craWindow.sidebarLightOrigin = { [weak self, weak craWindow] in
                 guard let self, let fs = self.floatingSidebar, fs.isShown, let panelWindow = fs.panelWindow,
                       let w = craWindow else { return NSPoint(x: 0, y: 0) }
@@ -7935,8 +7939,35 @@ final class CraWindow: NSWindow {
     /// 司南（fork，2026-12-09 修正）：绿钮点击 = 切换全屏（fullScreenAuxiliary 集合行为下
     /// 系统的 toggleFullScreen 执行就地进/出，启动恢复路径同样安全）。
     override func performZoom(_ sender: Any?) {
-        toggleFullScreen(sender)
+        toggleAppFullscreen()
     }
+
+    private var savedFrameBeforeAppFullscreen: NSRect?
+    private var savedPresentationOptions: NSApplication.PresentationOptions?
+
+    /// 司南（fork，2026-12-09）：就地全屏开关（手动实现，确定性）。
+    /// fullScreenAuxiliary 窗口上系统的 toggleFullScreen 是空操作，AppKit 代理回调在启动早期
+    /// 也不可用（直调曾致 setStyleMask 崩溃）——因此：样式位 + 铺满/还原 + 菜单栏自动隐藏，
+    /// 布局变化通过 onAppFullscreenStateChanged 回调驱动 app 自己的全屏布局逻辑。
+    func toggleAppFullscreen() {
+        if styleMask.contains(.fullScreen) {
+            styleMask.remove(.fullScreen)
+            if let f = savedFrameBeforeAppFullscreen { setFrame(f, display: true) }
+            NSApp.presentationOptions = savedPresentationOptions ?? []
+            onAppFullscreenStateChanged?(false)
+        } else {
+            savedFrameBeforeAppFullscreen = frame
+            savedPresentationOptions = NSApp.presentationOptions
+            styleMask.insert(.fullScreen)
+            collectionBehavior.insert(.fullScreenAuxiliary)
+            if let screen = screen ?? NSScreen.main { setFrame(screen.frame, display: true) }
+            NSApp.presentationOptions = [.autoHideMenuBar]
+            onAppFullscreenStateChanged?(true)
+        }
+    }
+
+    /// 全屏状态变化后的布局驱动（由 MainWindowController 接线）。
+    var onAppFullscreenStateChanged: ((Bool) -> Void)?
     /// While Cra comes forward for a press on Picture in Picture's window (#741), a browser window takes neither the
     /// keyboard nor main: the window's overlay has the keyboard, and the browser windows stay behind the app in use
     /// (PictureInPictureChrome.pressed).
