@@ -258,19 +258,18 @@ final class FloatingSidebarController {
                  why: stripOver ? "the edge strip" : "past the window's edge", at: p)
         } else {
             let buttons = pressedMouseButtons()
-            // 司南（fork，2026-12-08 窄条修复终版，双屏实测定案）：全屏时窗口边缘 = 双屏接缝，
-            // 侧栏滑出后指针自然滑到邻屏一侧的沿边高度带内（任意深度）——用户还在"边缘"上，
-            // 侧栏保持在外（isOverWindow 在邻屏恒假，不能作为收回依据；Arc 的甩出区按一个
-            // 侧栏宽限定是单显示器的量法，双屏接缝上不适用）。
-            // 收回 = 指针移到页面上（shell mouseExited → edgeLeft）或垂直离开高度带。
+            // 司南（fork，2026-12-09 终版语义，双屏实测定案）：全屏时窗口边缘 = 双屏接缝。
+            // 指针在邻屏一侧、沿边高度带内、越出不超过（一个侧栏宽 + 60pt 滞回）= 用户还在
+            // "边缘"上，侧栏保持在外（isOverWindow 在邻屏恒假，不能作为收回依据）。
+            // 收回 = 越出更深（真去了邻屏桌面）、指针移到页面上（edgeLeft）、或垂直离开高度带。
             let b = shell.bounds
-            let besideAtEdgeHeight = side == .left
-                ? p.x < b.minX && p.y >= b.minY && p.y <= b.maxY
-                : p.x > b.maxX && p.y >= b.minY && p.y <= b.maxY
+            let besideBand = side == .left
+                ? p.x < b.minX && p.x >= b.minX - (shell.sidebarWidth + 60) && p.y >= b.minY && p.y <= b.maxY
+                : p.x > b.maxX && p.x <= b.maxX + (shell.sidebarWidth + 60) && p.y >= b.minY && p.y <= b.maxY
             if FloatingSidebarGeometry.shouldHide(at: p, in: b, sidebarWidth: shell.sidebarWidth,
                                                   pressedMouseButtons: buttons, edgeToEdge: shell.fillsWindow,
                                                   side: side, pageMargin: shell.pageMargin),
-               !(besideAtEdgeHeight && neighbourBesideKeepOut()) {
+               !(besideBand && neighbourBesideKeepOut()) {
                 requestAutomaticHide()
             }
         }
