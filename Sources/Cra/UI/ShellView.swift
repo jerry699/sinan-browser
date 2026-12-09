@@ -880,7 +880,10 @@ final class ShellView: NSView {
         super.mouseMoved(with: event)
         let p = convert(event.locationInWindow, from: nil)
         guard FloatingSidebarGeometry.mayReveal(sidebarShown: sidebarVisible, pageFullscreen: contentFullscreen) else { return }
-        if !floatingSidebar, FloatingSidebarGeometry.shouldReveal(at: p, in: bounds, edgeToEdge: fillsWindow, side: sidebarSide,
+        // 司南（fork，2026-12-08 用户定案）：全屏下禁用悬停边缘自动呼出——沉浸式页面，
+        // 侧栏只在显式开关（⌘S/⌃Space）时出现；窗口化行为不变。
+        if !floatingSidebar, !windowFullscreen,
+           FloatingSidebarGeometry.shouldReveal(at: p, in: bounds, edgeToEdge: fillsWindow, side: sidebarSide,
                                                                               pageMargin: pageMargin) {
             onEdgeHover?(true)
         } else if floatingSidebar, FloatingSidebarGeometry.shouldHide(at: p, in: bounds, sidebarWidth: sidebarWidth,
