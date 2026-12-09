@@ -450,12 +450,20 @@ enum FloatingSidebarTests {
         }
         expect(sidebar.isShown, "the pointer jittering across the seam keeps the sidebar out (the flap pin)")
         // 邻屏带上（任意深度）：保持在外——用户双屏实测的悬停模式（12-08 窄条修复的语义）
+        // CI 是单屏机器：keep-out 默认值（屏幕数>1）在 CI 上为 false——这里显式钉住双屏语义
+        sidebar.neighbourBesideKeepOut = { true }
         seamClock += 0.2
         sidebar.pointerSample(at: CGPoint(x: seamShell.bounds.minX - 60, y: midSeam))
         expect(sidebar.isShown, "beside the window on the neighbour display the sidebar stays out")
         seamClock += 0.2
         sidebar.pointerSample(at: CGPoint(x: seamShell.bounds.minX - seamShell.sidebarWidth - 40, y: midSeam))
         expect(sidebar.isShown, "stays out at any depth while the pointer rests beside the window")
+        // 镜像面：keep-out 关闭（= 单屏机器的默认）时，深处贴边即收——注入开关的两面都有钉子
+        sidebar.neighbourBesideKeepOut = { false }
+        seamClock += 0.2
+        sidebar.pointerSample(at: CGPoint(x: seamShell.bounds.minX - seamShell.sidebarWidth - 40, y: midSeam))
+        expect(!sidebar.isShown, "with keep-out disabled the deep beside pointer lets the sidebar hide")
+        sidebar.neighbourBesideKeepOut = { true }
         // 移回页面上：收回（正常语义）
         seamClock += 0.2
         sidebar.pointerSample(at: CGPoint(x: seamShell.bounds.minX + 500, y: midSeam), isOverWindow: false)
