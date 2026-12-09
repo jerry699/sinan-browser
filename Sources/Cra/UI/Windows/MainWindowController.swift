@@ -1790,7 +1790,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         }
         switch pageFullscreenWindow.page(fullscreen: fullscreen, windowFullscreen: window.styleMask.contains(.fullScreen),
                                          closing: isTornDown || isPutAway) {
-        case .enter, .leave: (window as? CraWindow)?.toggleAppFullscreen()
+        case .enter, .leave: window.toggleFullScreen(nil)
         case .stay: break
         }
     }
@@ -7845,7 +7845,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
                                                                     queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.orderOutPutAway() }
             }
-            (window as? CraWindow)?.toggleAppFullscreen()
+            window.toggleFullScreen(nil)
         } else {
             window.orderOut(nil)
         }
@@ -7876,7 +7876,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         guard let window, window.isVisible, store.window(windowID).fullScreen,
               !window.styleMask.contains(.fullScreen) else { then?(); return }
         afterFullScreen = then
-        (window as? CraWindow)?.toggleAppFullscreen()
+        window.toggleFullScreen(nil)
     }
 
     private var afterFullScreen: (() -> Void)?
@@ -7932,34 +7932,10 @@ final class CraWindow: NSWindow {
         positionTrafficLights()
     }
     /// 司南（fork，2026-12-08）：绿钮 = 全屏开关（Arc 式语义，fullScreenAuxiliary 就地全屏）。
-    /// 全屏中点击 = 退出；窗口中点击 = 进入全屏（不是缩放——用户的习惯语义）。
+    /// 司南（fork，2026-12-09 修正）：绿钮点击 = 切换全屏（fullScreenAuxiliary 集合行为下
+    /// 系统的 toggleFullScreen 执行就地进/出，启动恢复路径同样安全）。
     override func performZoom(_ sender: Any?) {
-        toggleAppFullscreen()
-    }
-
-    private var savedFrameBeforeAppFullscreen: NSRect?
-    private var savedPresentation: NSApplication.PresentationOptions?
-
-    /// 司南（fork）：就地全屏开关。fullScreenAuxiliary 窗口上系统的 toggleFullScreen 不生效，
-    /// 手动进入/退出：样式位 + 铺满/还原 + 直调全屏代理回调（驱动既有布局与侧栏逻辑）。
-    func toggleAppFullscreen() {
-        let delegate = delegate as? NSWindowDelegate
-        if styleMask.contains(.fullScreen) {
-            delegate?.windowWillExitFullScreen?(Notification(name: NSWindow.willExitFullScreenNotification, object: self))
-            styleMask.remove(.fullScreen)
-            if let f = savedFrameBeforeAppFullscreen { setFrame(f, display: true) }
-            NSApp.presentationOptions = savedPresentation ?? []
-            delegate?.windowDidExitFullScreen?(Notification(name: NSWindow.didExitFullScreenNotification, object: self))
-        } else {
-            savedFrameBeforeAppFullscreen = frame
-            savedPresentation = NSApp.presentationOptions
-            delegate?.windowWillEnterFullScreen?(Notification(name: NSWindow.willEnterFullScreenNotification, object: self))
-            styleMask.insert(.fullScreen)
-            collectionBehavior.insert(.fullScreenAuxiliary)
-            if let screen = screen ?? NSScreen.main { setFrame(screen.frame, display: true) }
-            NSApp.presentationOptions = [.autoHideMenuBar]
-            delegate?.windowDidEnterFullScreen?(Notification(name: NSWindow.didEnterFullScreenNotification, object: self))
-        }
+        toggleFullScreen(sender)
     }
     /// While Cra comes forward for a press on Picture in Picture's window (#741), a browser window takes neither the
     /// keyboard nor main: the window's overlay has the keyboard, and the browser windows stay behind the app in use
