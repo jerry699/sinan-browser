@@ -8305,6 +8305,13 @@ final class CraWindow: NSWindow {
         if fullScreen {
             standardWindowButton(.zoomButton)?.isEnabled = true
         }
+        // 司南（fork，2026-12-08 绿钮接线）：AppKit 会在状态变化时重置标准按钮的 target/action，
+        // 冲掉我们的全屏接线——每次布局刷新重新接线，保证绿钮点击必达全屏开关。
+        if let zoom = standardWindowButton(.zoomButton),
+           zoom.action != #selector(toggleAppFullscreenViaZoomButton(_:)) {
+            zoom.target = self
+            zoom.action = #selector(toggleAppFullscreenViaZoomButton(_:))
+        }
         // 司南（fork，2026-12-08）：全屏 + 浮动侧栏在外 → 红绿灯随侧栏（面板头部左上，Arc 式）。
         // 上游语义让系统把它们放在页面左上，侧栏滑出后半透明叠在页面上（用户实测"灰点先闪动、
         // 侧栏出现后叠在一起"）。目标原点由 MainWindowController 经 sidebarLightOrigin 提供。
