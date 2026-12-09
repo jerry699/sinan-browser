@@ -161,6 +161,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         // fullScreenAuxiliary = 就地全屏：窗口仍是普通窗口铺满屏幕，红绿灯/侧栏/绿钮全部按
         // 窗口化逻辑工作，进出即时、无空间切换。
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        (window as? CraWindow)?.rewireZoomButtonToFullscreen()
         // The initializer can shift a saved global frame onto the current screen.
         // Apply it after construction so a window on another display stays there.
         // A test instance (CRA_TEST_SCREEN) keeps every window on its display.
@@ -7943,6 +7944,17 @@ final class CraWindow: NSWindow {
         toggleAppFullscreen()
     }
     override func performZoom(_ sender: Any?) {
+        toggleAppFullscreen()
+    }
+
+    /// 绿钮（缩放钮）的动作改接全屏开关：在窗口初始化后调用一次。
+    func rewireZoomButtonToFullscreen() {
+        guard let zoom = standardWindowButton(.zoomButton) else { return }
+        zoom.target = self
+        zoom.action = #selector(toggleAppFullscreenViaZoomButton(_:))
+    }
+
+    @objc func toggleAppFullscreenViaZoomButton(_ sender: Any?) {
         toggleAppFullscreen()
     }
 
