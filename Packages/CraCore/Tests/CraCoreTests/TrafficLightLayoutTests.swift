@@ -45,9 +45,11 @@ struct WindowButtonsHiddenTests {
         #expect(TrafficLightLayout.windowButtonsHidden(sidebarHidden: true, fullScreen: true, leavingFullScreen: true))
     }
 
-    /// Full screen with the sidebar hidden keeps them for the title bar at the top (#308); a window hides them (Arc).
-    @Test func fullScreenKeepsThemAndAWindowHidesThem() {
-        #expect(!TrafficLightLayout.windowButtonsHidden(sidebarHidden: true, fullScreen: true, leavingFullScreen: false))
+    /// 司南（fork，2026-12-10 系统全屏语义翻转）：侧栏藏着灯就藏——全屏内外一致。旧的
+    /// "全屏还给标题栏"（#308）在系统 Space 全屏下就是 AppKit 灰点常驻页面（12-10 用户实测
+    /// "三个小圆点问题依旧"）；全屏时系统悬停照常亮灯，侧栏在外时灯随面板。
+    @Test func theHiddenSidebarHidesThemEverywhere() {
+        #expect(TrafficLightLayout.windowButtonsHidden(sidebarHidden: true, fullScreen: true, leavingFullScreen: false))
         #expect(TrafficLightLayout.windowButtonsHidden(sidebarHidden: true, fullScreen: false, leavingFullScreen: false))
     }
 

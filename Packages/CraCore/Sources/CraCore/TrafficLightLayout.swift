@@ -27,16 +27,17 @@ public enum TrafficLightLayout {
         abs(pitch - systemPitch(macOSMajor: macOSMajor)) < 0.5
     }
 
-    /// Whether the window's own buttons are hidden. A hidden sidebar takes them away in a window, as in Arc; full screen
-    /// brings them back for the title bar the pointer reveals at the top (#308). On the way out of full screen they
-    /// go as it starts: hidden only once it had ended, they showed through the whole exit at the system's corner
-    /// over the page, where the sidebar wasn't, and went late (GitHub #1175).
+    /// Whether the window's own buttons are hidden. 司南（fork，2026-12-10）：语义翻转——系统
+    /// Space 全屏（e3648a55）下 app 不再自绘全屏顶部条，"全屏把灯带回来"让 AppKit 的灰点
+    /// 常驻页面左上（用户实测"三个小圆点问题依旧"）。现在：侧栏藏着灯就藏，全屏内外一致；
+    /// 全屏悬停屏幕顶部时系统照常亮出菜单栏与灯，侧栏在外时灯随面板（骑手分支）。
+    /// 退出全屏照旧随退出即走（GitHub #1175——现在由 sidebarHidden 一致覆盖）。
     /// - Parameters:
     ///   - sidebarHidden: the window's sidebar is hidden (it may be out over the page, with its own buttons).
     ///   - fullScreen: the window is full screen (its style mask says so).
     ///   - leavingFullScreen: AppKit announced the way out and hasn't finished it.
     public static func windowButtonsHidden(sidebarHidden: Bool, fullScreen: Bool, leavingFullScreen: Bool) -> Bool {
-        sidebarHidden && (!fullScreen || leavingFullScreen)
+        sidebarHidden
     }
 
     /// Whether the window's buttons get their hidden state set now. A change of it does, and so does the end of a way

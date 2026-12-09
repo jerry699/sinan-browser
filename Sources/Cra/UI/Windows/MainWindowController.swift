@@ -7935,6 +7935,9 @@ final class CraWindow: NSWindow {
     /// 由 MainWindowController 提供面板头部的位置；nil = 全屏无侧栏，交给系统放置。
     var sidebarLightOrigin: (() -> NSPoint?)?
     func placeSidebarLights() {
+        // 面板重摆的 30Hz 巡航顺带按语义刷新灯的藏/显：AppKit 擅自亮灯（#1177 家族）
+        // 在这条链上被按住，再由 positionTrafficLights 落 parked/骑手坐标。
+        updateTrafficLights(animated: false)
         positionTrafficLights()
     }
     /// 司南（fork，2026-12-08）：绿钮 = 全屏开关（Arc 式语义，fullScreenAuxiliary 就地全屏）。
@@ -8221,15 +8224,26 @@ final class CraWindow: NSWindow {
     }
 
     private func updateTrafficLights(animated: Bool, fullScreenChanged: Bool = false) {
-        // 司南（fork，2026-12-08 用户定案）：全屏时红绿灯保持可见、定位在顶部条左上
-        //（上游合并的语义是全屏隐藏 + 压制 macOS 重显示——用户实测左上角全空）。
+        // 司南（fork，2026-12-10）：系统 Space 全屏（e3648a55）下"全屏保持可见"的旧语义
+        // 让 AppKit 的灰点常驻页面左上（用户实测"三个小圆点问题依旧"）——就地全屏时代的
+        // 顶部条已不存在，语义回到 Arc 式：侧栏藏着灯也藏（parked 出窗外），侧栏在外灯随
+        // 面板（骑手分支）；悬停屏幕顶部时系统照常亮出菜单栏与灯。
         let hide = TrafficLightLayout.windowButtonsHidden(sidebarHidden: trafficLightsHidden, fullScreen: styleMask.contains(.fullScreen),
                                                           leavingFullScreen: leavingFullScreen)
-            && !styleMask.contains(.fullScreen)
         // The end of a way into or out of full screen sets them again: AppKit can show them as it puts the title bar
         // back, and hidden as the exit started they stayed over the toolbar in the window (#1177).
         guard TrafficLightLayout.setsWindowButtons(hidden: hide, applied: appliedTrafficLightsHidden,
-                                                   fullScreenChanged: fullScreenChanged) else { return }
+                                                   fullScreenChanged: fullScreenChanged) else {
+            // AppKit 会不打招呼地把藏好的灯再亮出来（#1177 家族）：布局路过时按住不让冒头。
+            if hide, appliedTrafficLightsHidden {
+                let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { standardWindowButton($0) }
+                if buttons.contains(where: { !$0.isHidden }) {
+                    for b in buttons { b.isHidden = true }
+                    positionTrafficLights()
+                }
+            }
+            return
+        }
         appliedTrafficLightsHidden = hide
         let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { standardWindowButton($0) }
         // Hidden buttons rest at alpha 1: AppKit refuses to miniaturize a window whose
