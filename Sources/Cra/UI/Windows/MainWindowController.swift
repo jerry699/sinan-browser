@@ -4146,16 +4146,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         if let craWindow = window as? CraWindow {
             // 全屏布局由 NSWindow 委托回调驱动（windowWill/DidEnterFullScreen 等），系统全屏
             // 语义下原生工作；手动路径的 onAppFullscreenStateChanged 已随就地全屏方案移除。
-            craWindow.sidebarLightOrigin = { [weak self, weak craWindow] in
-                guard let self, let fs = self.floatingSidebar, fs.isShown, let panelWindow = fs.panelWindow,
-                      let w = craWindow else { return NSPoint(x: 0, y: 0) }
-                let headerScreen = panelWindow.convertToScreen(
-                    NSRect(origin: NSPoint(x: TrafficLightLayout.leading + 8,
-                                           y: panelWindow.frame.height - CraMetrics.titleRowCenter), size: .zero))
-                // 窗口坐标 = 全局坐标 − 窗口原点（灯的 superview 与窗口原点重合，y 轴同为自下而上）
-                return NSPoint(x: headerScreen.origin.x - w.frame.origin.x,
-                               y: headerScreen.origin.y - w.frame.origin.y)
-            }
+            // 司南（fork，2026-12-10）：灯随侧栏的骑手分支随系统全屏移除——灯在主窗的全屏
+            // 标题条里，面板是悬浮窗，挪过去也被面板压住（z-order 硬伤）。
             floatingSidebar?.onLightsReposition = { [weak craWindow] in
                 craWindow?.placeSidebarLights()
             }
@@ -7933,11 +7925,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 final class CraWindow: NSWindow {
     /// 司南（fork）：全屏 + 浮动侧栏在外时，红绿灯的目标原点（红绿灯 superview 坐标系）。
     /// 由 MainWindowController 提供面板头部的位置；nil = 全屏无侧栏，交给系统放置。
-    var sidebarLightOrigin: (() -> NSPoint?)?
     func placeSidebarLights() {
-        // 面板重摆的 30Hz 巡航顺带按语义刷新灯的藏/显：AppKit 擅自亮灯（#1177 家族）
-        // 在这条链上被按住，再由 positionTrafficLights 落 parked/骑手坐标。
-        updateTrafficLights(animated: false)
         positionTrafficLights()
     }
     /// 司南（fork，2026-12-08）：绿钮 = 全屏开关（Arc 式语义，fullScreenAuxiliary 就地全屏）。
@@ -8203,6 +8191,8 @@ final class CraWindow: NSWindow {
 
     /// Entering or leaving full screen changes whether the lights show (#308), so they are
     /// recomputed then rather than waiting for a layout pass to reach `layoutIfNeeded`.
+    /// 司南（fork，2026-12-10）：titlebarAppearsTransparent 保持恒真（沉浸：页面顶天立地）；
+    /// 灯的显隐由 positionTrafficLights 按"指针是否在屏幕顶缘"调 alpha。
     func fullScreenChanged() {
         leavingFullScreen = false
         updateTrafficLights(animated: false, fullScreenChanged: true)
@@ -8224,26 +8214,17 @@ final class CraWindow: NSWindow {
     }
 
     private func updateTrafficLights(animated: Bool, fullScreenChanged: Bool = false) {
-        // 司南（fork，2026-12-10）：系统 Space 全屏（e3648a55）下"全屏保持可见"的旧语义
-        // 让 AppKit 的灰点常驻页面左上（用户实测"三个小圆点问题依旧"）——就地全屏时代的
-        // 顶部条已不存在，语义回到 Arc 式：侧栏藏着灯也藏（parked 出窗外），侧栏在外灯随
-        // 面板（骑手分支）；悬停屏幕顶部时系统照常亮出菜单栏与灯。
+        // 司南（fork，2026-12-10）：系统 Space 全屏下 app 在全屏里完全不碰灯（`&& !fullScreen`
+        // 兜底）——灯的显隐交给系统（条随菜单栏自动隐藏，悬停顶部亮出）。页面上灰点的真因
+        // 是窗口的 titlebarAppearsTransparent 顶住了自动隐藏，进出全屏时切换它
+        // （见 CraWindow.fullScreenChanged）。
         let hide = TrafficLightLayout.windowButtonsHidden(sidebarHidden: trafficLightsHidden, fullScreen: styleMask.contains(.fullScreen),
                                                           leavingFullScreen: leavingFullScreen)
+            && !styleMask.contains(.fullScreen)
         // The end of a way into or out of full screen sets them again: AppKit can show them as it puts the title bar
         // back, and hidden as the exit started they stayed over the toolbar in the window (#1177).
         guard TrafficLightLayout.setsWindowButtons(hidden: hide, applied: appliedTrafficLightsHidden,
-                                                   fullScreenChanged: fullScreenChanged) else {
-            // AppKit 会不打招呼地把藏好的灯再亮出来（#1177 家族）：布局路过时按住不让冒头。
-            if hide, appliedTrafficLightsHidden {
-                let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { standardWindowButton($0) }
-                if buttons.contains(where: { !$0.isHidden }) {
-                    for b in buttons { b.isHidden = true }
-                    positionTrafficLights()
-                }
-            }
-            return
-        }
+                                                   fullScreenChanged: fullScreenChanged) else { return }
         appliedTrafficLightsHidden = hide
         let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { standardWindowButton($0) }
         // Hidden buttons rest at alpha 1: AppKit refuses to miniaturize a window whose
@@ -8308,19 +8289,20 @@ final class CraWindow: NSWindow {
             zoom.target = self
             zoom.action = #selector(toggleAppFullscreenViaZoomButton(_:))
         }
-        // 司南（fork，2026-12-08）：全屏 + 浮动侧栏在外 → 红绿灯随侧栏（面板头部左上，Arc 式）。
-        // 上游语义让系统把它们放在页面左上，侧栏滑出后半透明叠在页面上（用户实测"灰点先闪动、
-        // 侧栏出现后叠在一起"）。目标原点由 MainWindowController 经 sidebarLightOrigin 提供。
-        if fullScreen, let origin = sidebarLightOrigin?() {
-            let riderButtons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { standardWindowButton($0) }
-            for b in riderButtons {
-                guard let sv = b.superview else { continue }
-                let target = sv.convert(origin, from: nil)
-                if abs(b.frame.origin.x - target.x) > 0.5 || abs(b.frame.origin.y - target.y) > 0.5 {
-                    b.setFrameOrigin(target)
-                }
+        // 司南（fork，2026-12-10）：系统 Space 全屏沉浸——灯不占行（titlebarAppearsTransparent
+        // 恒真，页面顶天立地），显隐由指针是否在屏幕顶缘决定：悬停顶部 64px 内亮出（彩色
+        // 可点，绿钮=退出），平时 alpha 0 不压页面。布局与 30Hz 巡航都会路过这里，AppKit
+        // 的擅自亮灯（#1177 家族）随即被按回非悬停态。
+        if fullScreen {
+            let mouse = NSEvent.mouseLocation
+            let topEdge = (screen ?? NSScreen.main)?.frame.maxY ?? mouse.y
+            let nearTop = mouse.y > topEdge - 64
+            for t in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+                guard let b = standardWindowButton(t) else { continue }
+                b.alphaValue = nearTop ? 1 : 0
+                // alpha 0 的按钮仍占命中区：非悬停态禁用，左上角的误点最多被吞，绝不触发关闭
+                b.isEnabled = nearTop
             }
-            return
         }
         // The system's spacing between the buttons stays (20 pt on macOS 15, 23 on 26, #445).
         let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { standardWindowButton($0) }
