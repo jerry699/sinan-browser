@@ -8290,11 +8290,25 @@ final class CraWindow: NSWindow {
             zoom.target = self
             zoom.action = #selector(toggleAppFullscreenViaZoomButton(_:))
         }
-        // 司南（fork，2026-12-10，Arc 对齐）：系统全屏会把黄钮（minimize）置灰——Arc 全屏三灯
-        // 全彩，这里同样持续恢复 zoom/minimize 可用（close 从不被灰）。isEnabled 兜底防灰，
-        // 点击行为交给系统（minimize 在全屏是系统自己的语义）。
+        // 司南（fork，2026-12-10，Arc 对齐终版）：全屏时按 Arc 实测像素定位——灯中心距条顶
+        // 13.5pt、间距 20pt、红钮左缘 8pt（用户双截图像素比对得出；标题条非透明后系统基线
+        // 变了，推导数学偏低 10pt、间距窄 8pt）。黄钮保持系统默认的置灰——Arc 全屏同样灰
+        // （三图测量 none），这不是偏差。
         if fullScreen {
-            standardWindowButton(.miniaturizeButton)?.isEnabled = true
+            // sv = NSTitlebarView（实测 1680x28，flipped）：x 直接给、y 按 isFlipped 分支算
+            // （flipped 自顶向下 13.5-h/2；非翻转自底向上 sv 高-13.5-h/2）——FrameOrigin 本来
+            // 就吃 superview 自身坐标，此前绕的窗口坐标 convert 在 flipped 容器里算错 954pt。
+            var x = 8.0
+            for t in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+                guard let b = standardWindowButton(t), let sv = b.superview else { continue }
+                let y = sv.isFlipped ? 13.5 - b.frame.height / 2 : sv.bounds.height - 13.5 - b.frame.height / 2
+                let target = NSPoint(x: x, y: y)
+                if abs(b.frame.origin.x - target.x) > 0.5 || abs(b.frame.origin.y - target.y) > 0.5 {
+                    b.setFrameOrigin(target)
+                }
+                x += 20
+            }
+            return
         }
         // The system's spacing between the buttons stays (20 pt on macOS 15, 23 on 26, #445).
         let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { standardWindowButton($0) }
