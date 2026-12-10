@@ -816,8 +816,15 @@ final class FloatingSidebarController {
     /// The window entered/left full screen: the stand-in lights exist only windowed (#315),
     /// and a staged slider keeps whatever visibility it was built with (the user's fullscreen
     /// overlap: two sets of lights interleaved at the sidebar's top-left).
+    /// 司南（fork，2026-12-10）：面板**原生**标准按钮也一并按全屏藏——替身灯组构建时若面板
+    /// 按钮尚未实例化（compactMap 拿空），原生按钮就留在面板标题栏里画灰圈，藏灯组视图
+    /// 藏不到它们。Arc 的面板从无灯：全屏全藏，窗口化由替身灯语义接管。
     func fullscreenChanged() {
-        trafficLights?.isHidden = windowFullScreen()
+        let fs = windowFullScreen()
+        trafficLights?.isHidden = fs
+        for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            panel?.standardWindowButton(type)?.isHidden = fs
+        }
     }
 
     /// `why`, for cra.log: what brought it out (#679 asks what brought it back after a swipe out of the
