@@ -8191,16 +8191,19 @@ final class CraWindow: NSWindow {
 
     /// Entering or leaving full screen changes whether the lights show (#308), so they are
     /// recomputed then rather than waiting for a layout pass to reach `layoutIfNeeded`.
-    /// 司南（fork，2026-12-10）：titlebarAppearsTransparent 保持恒真（沉浸：页面顶天立地）；
-    /// 灯的显隐由 positionTrafficLights 按"指针是否在屏幕顶缘"调 alpha。
+    /// 司南（fork，2026-12-10，Arc 对齐终版）：全屏时 titlebarAppearsTransparent=false——
+    /// 标题条实占一行，内容从条下方开始（页面不再钻到灯底下）；退出恢复透明（app 自绘顶栏）。
     func fullScreenChanged() {
         leavingFullScreen = false
+        titlebarAppearsTransparent = !styleMask.contains(.fullScreen)
         updateTrafficLights(animated: false, fullScreenChanged: true)
     }
 
     /// AppKit announced the way out of full screen: with the sidebar hidden the lights go now, not once it has ended (#1175).
+    /// 司南（fork）：透明随退出即刻恢复，退出动画里窗口就是窗口化的样子。
     func fullScreenWillExit() {
         leavingFullScreen = true
+        titlebarAppearsTransparent = true
         updateTrafficLights(animated: false)
     }
     private var leavingFullScreen = false
@@ -8214,13 +8217,11 @@ final class CraWindow: NSWindow {
     }
 
     private func updateTrafficLights(animated: Bool, fullScreenChanged: Bool = false) {
-        // 司南（fork，2026-12-10）：系统 Space 全屏下 app 在全屏里完全不碰灯（`&& !fullScreen`
-        // 兜底）——灯的显隐交给系统（条随菜单栏自动隐藏，悬停顶部亮出）。页面上灰点的真因
-        // 是窗口的 titlebarAppearsTransparent 顶住了自动隐藏，进出全屏时切换它
-        // （见 CraWindow.fullScreenChanged）。
+        // 司南（fork，2026-12-10，Arc 对齐终版）：全屏语义反转见 TrafficLightLayout——
+        // 全屏时标题条实占一行（titlebarAppearsTransparent=false，见 fullScreenChanged），
+        // 侧栏藏着灯全彩常驻条里、侧栏在外灯随滑动淡出；窗口化原语义。
         let hide = TrafficLightLayout.windowButtonsHidden(sidebarHidden: trafficLightsHidden, fullScreen: styleMask.contains(.fullScreen),
                                                           leavingFullScreen: leavingFullScreen)
-            && !styleMask.contains(.fullScreen)
         // The end of a way into or out of full screen sets them again: AppKit can show them as it puts the title bar
         // back, and hidden as the exit started they stayed over the toolbar in the window (#1177).
         guard TrafficLightLayout.setsWindowButtons(hidden: hide, applied: appliedTrafficLightsHidden,
@@ -8289,20 +8290,11 @@ final class CraWindow: NSWindow {
             zoom.target = self
             zoom.action = #selector(toggleAppFullscreenViaZoomButton(_:))
         }
-        // 司南（fork，2026-12-10）：系统 Space 全屏沉浸——灯不占行（titlebarAppearsTransparent
-        // 恒真，页面顶天立地），显隐由指针是否在屏幕顶缘决定：悬停顶部 64px 内亮出（彩色
-        // 可点，绿钮=退出），平时 alpha 0 不压页面。布局与 30Hz 巡航都会路过这里，AppKit
-        // 的擅自亮灯（#1177 家族）随即被按回非悬停态。
+        // 司南（fork，2026-12-10，Arc 对齐）：系统全屏会把黄钮（minimize）置灰——Arc 全屏三灯
+        // 全彩，这里同样持续恢复 zoom/minimize 可用（close 从不被灰）。isEnabled 兜底防灰，
+        // 点击行为交给系统（minimize 在全屏是系统自己的语义）。
         if fullScreen {
-            let mouse = NSEvent.mouseLocation
-            let topEdge = (screen ?? NSScreen.main)?.frame.maxY ?? mouse.y
-            let nearTop = mouse.y > topEdge - 64
-            for t in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-                guard let b = standardWindowButton(t) else { continue }
-                b.alphaValue = nearTop ? 1 : 0
-                // alpha 0 的按钮仍占命中区：非悬停态禁用，左上角的误点最多被吞，绝不触发关闭
-                b.isEnabled = nearTop
-            }
+            standardWindowButton(.miniaturizeButton)?.isEnabled = true
         }
         // The system's spacing between the buttons stays (20 pt on macOS 15, 23 on 26, #445).
         let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { standardWindowButton($0) }

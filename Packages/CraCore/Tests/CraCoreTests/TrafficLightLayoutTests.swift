@@ -38,28 +38,27 @@ struct TrafficLightLayoutTests {
 
 /// The window's own traffic lights around full screen with the sidebar hidden (GitHub #1175).
 struct WindowButtonsHiddenTests {
-    /// The report: leaving full screen with the sidebar hidden, the lights showed at the window's corner over the page
-    /// through the whole exit and went late. They go as the exit starts now.
+    /// The report (#1175): leaving full screen with the sidebar hidden, the lights showed at the window's corner
+    /// over the page through the whole exit. 司南（fork，2026-12-10，Arc 对齐终版）：全屏标题条
+    /// 实占一行后灯一直在条里的正确位置（不再压页面），退出全程保持可见即 Arc 的样子——
+    /// 旧的"退出即藏"特判随沉浸式方案一并移除。
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/1175"))
-    func theyGoAsFullScreenStartsToEnd() {
-        #expect(TrafficLightLayout.windowButtonsHidden(sidebarHidden: true, fullScreen: true, leavingFullScreen: true))
+    func theyStayInTheTitleBarThroughTheExit() {
+        #expect(!TrafficLightLayout.windowButtonsHidden(sidebarHidden: true, fullScreen: true, leavingFullScreen: true))
     }
 
-    /// Full screen with the sidebar hidden keeps them for the title bar at the top (#308); a window hides them (Arc).
-    /// 司南（fork，2026-12-10）：系统全屏下 app 在全屏里不碰灯——灰点的真因是
-    /// titlebarAppearsTransparent（进出全屏切换，见 CraWindow.fullScreenChanged）。
+    /// 司南（fork，2026-12-10，Arc 对齐终版）：全屏里语义反转——侧栏藏着灯就在标题条里
+    /// （全彩常驻，Arc 全屏样）；窗口化保持藏侧栏=藏灯。
     @Test func fullScreenKeepsThemAndAWindowHidesThem() {
         #expect(!TrafficLightLayout.windowButtonsHidden(sidebarHidden: true, fullScreen: true, leavingFullScreen: false))
         #expect(TrafficLightLayout.windowButtonsHidden(sidebarHidden: true, fullScreen: false, leavingFullScreen: false))
     }
 
-    /// A docked sidebar always shows them, in full screen, out of it and on the way.
+    /// 司南（fork，2026-12-10）：全屏 + 侧栏在外 = 灯藏（面板半透明，不藏就透出来还会先闪）；
+    /// 窗口化侧栏在外灯照常在工具行。
     @Test func aShownSidebarAlwaysHasThem() {
-        for fullScreen in [false, true] {
-            for leaving in [false, true] {
-                #expect(!TrafficLightLayout.windowButtonsHidden(sidebarHidden: false, fullScreen: fullScreen, leavingFullScreen: leaving))
-            }
-        }
+        #expect(!TrafficLightLayout.windowButtonsHidden(sidebarHidden: false, fullScreen: false, leavingFullScreen: false))
+        #expect(TrafficLightLayout.windowButtonsHidden(sidebarHidden: false, fullScreen: true, leavingFullScreen: false))
     }
 }
 

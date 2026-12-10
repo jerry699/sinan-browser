@@ -27,19 +27,17 @@ public enum TrafficLightLayout {
         abs(pitch - systemPitch(macOSMajor: macOSMajor)) < 0.5
     }
 
-    /// Whether the window's own buttons are hidden. A hidden sidebar takes them away in a window, as in Arc; full screen
-    /// brings them back for the title bar the pointer reveals at the top (#308). On the way out of full screen they
-    /// go as it starts: hidden only once it had ended, they showed through the whole exit at the system's corner
-    /// over the page, where the sidebar wasn't, and went late (GitHub #1175).
-    /// 司南（fork，2026-12-10）：系统 Space 全屏下 app 在全屏里完全不碰灯（调用点有
-    /// `&& !fullScreen` 兜底）——灰点的真因是窗口的 titlebarAppearsTransparent 顶住了系统
-    /// "标题条随菜单栏自动隐藏"，改为进出全屏时切换该开关（CraWindow.fullScreenChanged）。
+    /// Whether the window's own buttons are hidden. 司南（fork，2026-12-10，Arc 对齐终版）：
+    /// 系统全屏下标题条实占一行（titlebarAppearsTransparent=false，内容从条下方开始），
+    /// 灯的语义相对窗口化**反转**——侧栏藏着灯就在条里（全彩常驻，Arc 全屏样），
+    /// 侧栏滑出时灯随滑动淡出（面板半透明材质，不隐藏就会透出来，还会先闪一下）。
+    /// 窗口化保持原语义：藏侧栏=藏灯（Arc 式），亮侧栏=灯进工具行。
     /// - Parameters:
     ///   - sidebarHidden: the window's sidebar is hidden (it may be out over the page, with its own buttons).
     ///   - fullScreen: the window is full screen (its style mask says so).
-    ///   - leavingFullScreen: AppKit announced the way out and hasn't finished it.
+    ///   - leavingFullScreen: AppKit announced the way out and hasn't finished it (语义并入上式，不再特判).
     public static func windowButtonsHidden(sidebarHidden: Bool, fullScreen: Bool, leavingFullScreen: Bool) -> Bool {
-        sidebarHidden && (!fullScreen || leavingFullScreen)
+        fullScreen ? !sidebarHidden : sidebarHidden
     }
 
     /// Whether the window's buttons get their hidden state set now. A change of it does, and so does the end of a way
