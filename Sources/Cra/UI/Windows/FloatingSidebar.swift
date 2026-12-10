@@ -831,6 +831,22 @@ final class FloatingSidebarController {
             trafficLights?.attach(panel: p)
             trafficLights?.isHidden = false
         }
+        // 司南（fork，2026-12-10 诊断）：面板顶左 90x40pt 区间的全部视图自述——灰圈绘制者现身
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+            guard let self, let panel = self.panel, self.windowFullScreen() else { return }
+            var lines: [String] = []
+            func walk(_ v: NSView) {
+                let r = v.convert(v.bounds, to: nil)
+                let visible = !v.isHidden && v.alphaValue > 0.05
+                if r.minX < 120 && r.maxY > panel.frame.height - 60 {
+                    lines.append(String(format: "%@%@ (%.0f,%.0f %.0fx%.0f)", String(describing: type(of: v)),
+                                        visible ? "" : "[隐]", r.minX, panel.frame.height - r.maxY, r.width, r.height))
+                }
+                for s in v.subviews { walk(s) }
+            }
+            if let cv = panel.contentView { walk(cv) }
+            CraLog.note("paneldbg: 顶左视图自述 \(lines.joined(separator: " | "))")
+        }
     }
 
     /// `why`, for cra.log: what brought it out (#679 asks what brought it back after a swipe out of the
@@ -1116,6 +1132,12 @@ final class FloatingTrafficLights: NSView {
     func align(in sidebar: NSRect) {
         setFrameOrigin(NSPoint(x: TrafficLightLayout.leading - buttonFrame.minX,
                                y: sidebar.maxY - CraMetrics.titleRowCenter - buttonFrame.midY))
+        // 司南（fork，2026-12-10）：面板每次显示/重摆都路过这里——全屏时替身灯连同其子按钮
+        // 强制隐藏（Arc 的面板无灯）。此前只在进入全屏瞬间藏一次，⌘S 滑出发生在那之后，
+        // 按钮按窗口化语义重建可见 → 闪现后常驻（用户实测）。
+        let fs = browserWindow?.styleMask.contains(.fullScreen) ?? false
+        isHidden = fs
+        for sub in subviews where sub is NSButton { sub.isHidden = fs }
     }
 
     /// Scenarios (#1175): the green button pressed, as a click on it does.
