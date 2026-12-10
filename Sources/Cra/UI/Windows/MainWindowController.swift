@@ -7926,6 +7926,9 @@ final class CraWindow: NSWindow {
     /// 司南（fork）：全屏 + 浮动侧栏在外时，红绿灯的目标原点（红绿灯 superview 坐标系）。
     /// 由 MainWindowController 提供面板头部的位置；nil = 全屏无侧栏，交给系统放置。
     func placeSidebarLights() {
+        // 面板重摆的 30Hz 巡航顺带按语义刷新灯的藏/显：全屏 + 侧栏在外时 AppKit 会擅自把
+        // 灯重新亮出（#1177 家族，透过面板材质就是用户看到的"三个灰点"）——这条链按住它。
+        updateTrafficLights(animated: false)
         positionTrafficLights()
     }
     /// 司南（fork，2026-12-08）：绿钮 = 全屏开关（Arc 式语义，fullScreenAuxiliary 就地全屏）。
