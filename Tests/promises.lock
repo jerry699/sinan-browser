@@ -2496,6 +2496,7 @@
 #1200  Packages/CraCore/Tests/CraCoreTests/ArcDataExportTests.swift::savesUnderArcsNameWithCrasWord  2fc59bffb434
 #1200  Packages/CraCore/Tests/CraCoreTests/ArcDataExportTests.swift::writesArcsMarkdown  f25f15fda821
 #1200  Tests/Scenarios/export-data.scenario  2f69f6a04611
+#1205  Tests/Scenarios/fullscreen-floating-sidebar-lights.scenario  59f137e3b313
 #1210  Packages/CraCore/Tests/CraCoreTests/MobileTests.swift::aPrivateTabsCertificateExceptionStaysInIt  1413b555a78f
 #1212  Packages/CraCore/Tests/CraCoreTests/MobileTests.swift::aSiteIsPinnedOnceWhateverItsSpelling  925566ad16e8
 #1213  Packages/CraCore/Tests/CraCoreTests/MobileTests.swift::aPrivateTabDoesNotHideAClosedTab  6f710a3ae90e
@@ -2504,6 +2505,8 @@
 #1217  Packages/CraCore/Tests/CraCoreTests/PasteAndGoTests.swift::aPagesTextFieldGetsTheKeyFirst  85a7a11deb32
 #1217  Tests/Scenarios/paste-and-go.scenario  1f692254aca3
 #1218  Packages/CraCore/Tests/CraCoreTests/MobileTests.swift::aThrownCardLeavesAtTheSwipesSpeed  a8a1da4864f4
+#1306  Tests/Scenarios/floating-sidebar-lights-retitled.scenario  8cacc2132565
+#1318  Tests/Scenarios/fullscreen-entry-floating-sidebar-out.scenario  80d811b221e9
 crash-1086-external-schemes Packages/CraCore/Tests/CraCoreTests/MobileExternalLinksTests.swift::aFrameWithoutATapDoesNothing  ddb0de68baae
 crash-1086-external-schemes Packages/CraCore/Tests/CraCoreTests/MobileExternalLinksTests.swift::aTappedLinkToAnotherAppsAddressOpensThatApp  4c21b7b69b3b
 crash-1086-external-schemes Packages/CraCore/Tests/CraCoreTests/MobileExternalLinksTests.swift::theAppsOwnAddressesStay  6d4433526f85

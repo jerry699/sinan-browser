@@ -3368,7 +3368,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             // windowState=<label>: each window's full screen, Space, traffic lights (#277), whether a
             // drag can move it (#308), where the page card sits in it (#315) and the loading bar over it (#548), whether
             // it floats (Stay On Top) and has a sheet open (#333), and which side its sidebar is on (#464). Lights are "hidden", or
-            // their alpha; "-" when a window has none.
+            // their alpha; "-" when a window has none. Then a "window lights" line: with the sidebar out over the page, its own
+            // buttons, in its row or taken by AppKit, and where the window's are from it (#1205).
             // titleRow=<label>: how far each shown sidebar glyph in the traffic lights' row sits above (+) or below (−) the
             // lights' centre, in points, left to right (#876; Arc's toggle, ← → ↻ share the lights' centre).
             if let label = dict["titleRow"] {
@@ -3426,6 +3427,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                         + "floating=\(m.floatingSidebar?.edgeReadout ?? "-") shadow=\(m.floatingSidebar?.shadowReadout ?? "-") "
                         + "onTop=\(flag(m.staysOnTop)) sheet=\(flag(w.attachedSheet != nil)) \(m.shell.loadingReadout) \(m.pageCornerReadout) "
                         + "frameAdjust=\(CraWindow.frameAdjustment)")
+                    CraLog.note("window lights \(label): main\(i) floatLights=\(m.floatingSidebar?.lightsReadout ?? "-") "
+                        + "windowLightsFromSidebar=\(m.floatingSidebar?.windowLightsReadout ?? "-")")
                 }
                 for (i, l) in littleWindows.enumerated() where !l.isPeek {
                     guard let w = l.window else { continue }
@@ -4909,6 +4912,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             }
             // floatingSidebar=pressZoom: its green button pressed, as a click does (#1175).
             if dict["floatingSidebar"] == "pressZoom" { main.floatingSidebar?.trafficLights?.debugPressZoom(); return }
+            // floatingSidebar=retitle: AppKit lays the sidebar panel's title bar out again while it is out, as a screen
+            // recording starting makes it (#1306).
+            if dict["floatingSidebar"] == "retitle" { main.floatingSidebar?.debugRetitle(); return }
             if dict["floatingSidebar"] == "release" { main.floatingSidebar?.heldOut = false; return }
             // floatingSidebar=pointerAway: the pointer left it, as the poll would find, so it goes unless something
             // keeps it out (FloatingSidebarKeepOut: its address being edited, #691).

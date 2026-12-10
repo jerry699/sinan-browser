@@ -683,6 +683,7 @@ final class FloatingSidebarController {
             s.order(.above, relativeTo: window.windowNumber)
         }
         p.order(.above, relativeTo: s.windowNumber)
+        trafficLights?.adopt()
     }
 
     /// The shadow's panel and the sidebar's, bottom first, while they are on the window.
@@ -813,40 +814,31 @@ final class FloatingSidebarController {
     /// The last backdrop cra.log heard of (#1144).
     private var loggedBackdrop = ""
 
-    /// The window entered/left full screen: the stand-in lights exist only windowed (#315),
-    /// and a staged slider keeps whatever visibility it was built with (the user's fullscreen
-    /// overlap: two sets of lights interleaved at the sidebar's top-left).
-    /// 司南（fork，2026-12-10 终版）：灰圈是 macOS 26 在系统层给带 .closable/.miniaturizable
-    /// 位的窗口画的玻璃圆钮（在窗口服务器玻璃层，不在 app 视图树——藏 NSButton/藏视图都够
-    /// 不着）。全屏摘掉这两个位（玻璃圆钮从源头消失），退出恢复位并重挂替身灯组（AppKit
-    /// 重建了标准按钮，旧引用失效）。
-    func fullscreenChanged() {
-        let fs = windowFullScreen()
-        guard let p = panel else { return }
-        if fs {
-            p.styleMask.remove([.closable, .miniaturizable])
-            trafficLights?.isHidden = true
-        } else {
-            p.styleMask.insert([.closable, .miniaturizable])
-            trafficLights?.attach(panel: p)
-            trafficLights?.isHidden = false
+    /// The window went into full screen or came out with the sidebar staged or out. Staging set the panel's buttons,
+    /// its full-screen role and its place for the window as it was then. A new window from one in full screen opens
+    /// empty with its sidebar held out (#483) and, since 0.1.68, goes into full screen a moment later (#1289), so its
+    /// buttons showed on the toggle in full screen, and on macOS 27 the sidebar stayed where the window had been, in the
+    /// middle of the screen (GitHub #1318).
+    /// 司南（fork，2026-12-10，移植上游 c31bfed1）：替换 fork 自创的 fullscreenChanged()——它摘插面板的
+    /// styleMask 位、在 willEnter（styleMask 尚未翻到 .fullScreen）把替身灯显示出来，都是对着错误机制的
+    /// 盲改（#1205 的真因是 AppKit 把按钮收回面板标题栏，见 FloatingTrafficLights.adopt）；上游原样为准。
+    func windowFullScreenChanged() {
+        guard let p = panel, p.parent === window else { return }
+        let full = windowFullScreen()
+        let role = Self.collection(p.collectionBehavior, role: TrafficLightLayout.floatingPanelRole(windowFullScreen: full))
+        if p.collectionBehavior != role { p.collectionBehavior = role }
+        if let lights = trafficLights, lights.isHidden != full {
+            lights.isHidden = full
+            CraLog.note("floating sidebar: buttons \(full ? "hidden for full screen" : "back for the window")")
         }
-        // 司南（fork，2026-12-10 诊断）：面板顶左 90x40pt 区间的全部视图自述——灰圈绘制者现身
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
-            guard let self, let panel = self.panel, self.windowFullScreen() else { return }
-            var lines: [String] = []
-            func walk(_ v: NSView) {
-                let r = v.convert(v.bounds, to: nil)
-                let visible = !v.isHidden && v.alphaValue > 0.05
-                if r.minX < 120 && r.maxY > panel.frame.height - 60 {
-                    lines.append(String(format: "%@%@ (%.0f,%.0f %.0fx%.0f)", String(describing: type(of: v)),
-                                        visible ? "" : "[隐]", r.minX, panel.frame.height - r.maxY, r.width, r.height))
-                }
-                for s in v.subviews { walk(s) }
-            }
-            if let cv = panel.contentView { walk(cv) }
-            CraLog.note("paneldbg: 顶左视图自述 \(lines.joined(separator: " | "))")
-        }
+        p.setFrame(panelFrame, display: true)
+        shadowPanel?.setFrame(shadowPanelFrame, display: true)
+        clipToWindow()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        slider.frame = slideFrame(shown: isShown)
+        CATransaction.commit()
+        placeShadow()
     }
 
     /// `why`, for cra.log: what brought it out (#679 asks what brought it back after a swipe out of the
@@ -859,7 +851,6 @@ final class FloatingSidebarController {
         CraLog.note(String(format: "sidebar diag show: why=%@ window.frame=%@ shell.bounds=%@ panel.frame=%@ pointerScreen=%@",
                            why as NSString, NSStringFromRect(window.frame), NSStringFromRect(shell.bounds),
                            NSStringFromRect(panel?.frame ?? .zero), NSStringFromPoint(NSEvent.mouseLocation)))
-        trafficLights?.isHidden = windowFullScreen()
         CraLog.note("floating sidebar out: \(why)")
         // Not staged by the pointer's wait (a scripted or remote reveal): stage now, a beat before the
         // spring, because the panel reaches the screen a few frames after it is ordered in.
@@ -936,6 +927,7 @@ final class FloatingSidebarController {
         // did nothing after the sidebar had been out once (#1175). There its buttons are hidden, so it only rides along.
         p.collectionBehavior = Self.collection(p.collectionBehavior, role: TrafficLightLayout.floatingPanelRole(windowFullScreen: windowFullScreen()))
         if let lights = trafficLights {
+            lights.adopt()
             lights.align(in: slider.bounds)
             lights.isHidden = windowFullScreen()
             slider.addSubview(lights, positioned: .above, relativeTo: host)
@@ -1033,6 +1025,42 @@ final class FloatingSidebarController {
         return "none"
     }
 
+    /// The panel's own buttons while the sidebar is out (#1205): each "hidden" or its alpha, "+" while it is still in
+    /// the sidebar's row and "!" once AppKit took it back into the panel's title bar; then the close button's centre
+    /// from the sidebar's top left, in points. "none" while the sidebar isn't out.
+    var lightsReadout: String {
+        guard isShown, let p = panel, let lights = trafficLights else { return "none" }
+        let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { p.standardWindowButton($0) }
+        let states = buttons.map { b in
+            (b.isHiddenOrHasHiddenAncestor ? "hidden" : String(format: "%.1f", b.alphaValue)) + (b.superview === lights ? "+" : "!")
+        }
+        guard let close = buttons.first, let holder = close.window else { return states.joined(separator: ",") }
+        let c = holder.convertToScreen(close.convert(close.bounds, to: nil))
+        let s = p.convertToScreen(slider.convert(slider.bounds, to: nil))
+        return states.joined(separator: ",") + String(format: "@%.0f,%.0f", c.midX - s.minX, s.maxY - c.midY)
+    }
+
+    /// The browser window's own close button seen from the sidebar that is out (#1205): its centre from the sidebar's
+    /// top left in points, the window that holds it (full screen moves it into a title bar window of its own) and
+    /// whether that window is on screen. "none" while the sidebar isn't out.
+    var windowLightsReadout: String {
+        guard isShown, let p = panel, let close = window.standardWindowButton(.closeButton), let holder = close.window else { return "none" }
+        let c = holder.convertToScreen(close.convert(close.bounds, to: nil))
+        let s = p.convertToScreen(slider.convert(slider.bounds, to: nil))
+        return String(format: "%.0f,%.0f/%@/%@", c.midX - s.minX, s.maxY - c.midY, String(describing: type(of: holder)),
+                      holder.isVisible && holder.occlusionState.contains(.visible) ? "shown" : "unseen")
+    }
+
+    /// cra://debug?floatingSidebar=retitle (#1306): AppKit lays the panel's title bar out again while the sidebar is out,
+    /// as it does when a screen recording starts, taking the buttons back into it. Its full-screen role, there and back.
+    func debugRetitle() {
+        guard let p = panel else { return }
+        let was = p.collectionBehavior
+        let other: TrafficLightLayout.PanelFullScreenRole = TrafficLightLayout.floatingPanelRole(windowFullScreen: windowFullScreen()) == .primary ? .auxiliary : .primary
+        p.collectionBehavior = Self.collection(was, role: other)
+        p.collectionBehavior = was
+    }
+
     /// For `cra://debug?windowState`: where the shadow's body lies against the sidebar on screen, its left,
     /// bottom, right and top edges' distance from the sidebar's (`0,0,0,0` under it), then how far below the
     /// window's top the sidebar rests and its corner radius, e.g. `0,0,0,0 top 5 r12` (#550); `-` while it is in.
@@ -1090,22 +1118,17 @@ final class FloatingTrafficLights: NSView {
     /// Weak: the buttons can outlive the window they act on, and a press then does nothing. Unowned, that press
     /// quit Cra (crash-floating-lights-window-gone, 0.1.63).
     private weak var browserWindow: NSWindow?
+
     /// Runs before a button acts (the sidebar gets out of the way first).
     var willAct: () -> Void = {}
 
     private var buttonFrame = NSRect.zero
+    /// Each button with its place in the group and its action, to put it back when AppKit takes it (`adopt`).
+    private var places: [(button: NSButton, origin: NSPoint, action: Selector)] = []
 
     init(panel: NSPanel, browserWindow: NSWindow) {
         self.browserWindow = browserWindow
         super.init(frame: .zero)
-        attach(panel: panel)
-        autoresizingMask = [.maxXMargin, .minYMargin]
-    }
-
-    /// 司南（fork，2026-12-10）：面板的 .closable/.miniaturizable 位在全屏被摘掉时（系统玻璃
-    /// 圆钮从源头移除），AppKit 会重建标准按钮——本视图持引用的旧按钮随之失效，重挂取新按钮。
-    func attach(panel: NSPanel) {
-        for sub in subviews where sub is NSButton { sub.removeFromSuperview() }
         let controls: [(NSWindow.ButtonType, Selector)] = [
             (.closeButton, #selector(closeWindow)), (.miniaturizeButton, #selector(minimizeWindow)),
             (.zoomButton, #selector(zoomWindow))
@@ -1124,6 +1147,25 @@ final class FloatingTrafficLights: NSView {
             addSubview(button)
             button.target = self
             button.action = action
+            places.append((button, button.frame.origin, action))
+        }
+        autoresizingMask = [.maxXMargin, .minYMargin]
+    }
+
+    /// Puts back into the sidebar's row any button AppKit took into the panel's own title bar. A change to the panel's
+    /// collection behaviour (its full-screen role, #1175) makes AppKit lay its title bar out again with the buttons in
+    /// it: there they showed over the sidebar's top row in full screen, where this row is hidden (GitHub #1205), and at
+    /// AppKit's place instead of this row's in a window after that. Each acts on the browser window again, as AppKit's
+    /// title bar may have pointed it back at the panel.
+    /// 司南（fork，2026-12-10，移植上游 35b58e76 / #1205）：此前 fork 的几轮修复都在藏这一行或它的子视图，
+    /// 而被收走的按钮在面板标题栏里，够不着——全屏侧栏左上那三个灰点就是它们。build/probes/
+    /// panel-button-retake-probe.swift 在 macOS 15.8 上复现：面板切到 auxiliary 角色的同一轮即被收走。
+    func adopt() {
+        for (button, origin, action) in places where button.superview !== self {
+            addSubview(button)
+            button.setFrameOrigin(origin)
+            button.target = self
+            button.action = action
         }
     }
 
@@ -1132,12 +1174,6 @@ final class FloatingTrafficLights: NSView {
     func align(in sidebar: NSRect) {
         setFrameOrigin(NSPoint(x: TrafficLightLayout.leading - buttonFrame.minX,
                                y: sidebar.maxY - CraMetrics.titleRowCenter - buttonFrame.midY))
-        // 司南（fork，2026-12-10）：面板每次显示/重摆都路过这里——全屏时替身灯连同其子按钮
-        // 强制隐藏（Arc 的面板无灯）。此前只在进入全屏瞬间藏一次，⌘S 滑出发生在那之后，
-        // 按钮按窗口化语义重建可见 → 闪现后常驻（用户实测）。
-        let fs = browserWindow?.styleMask.contains(.fullScreen) ?? false
-        isHidden = fs
-        for sub in subviews where sub is NSButton { sub.isHidden = fs }
     }
 
     /// Scenarios (#1175): the green button pressed, as a click on it does.
@@ -1151,4 +1187,25 @@ final class FloatingTrafficLights: NSView {
         guard let browserWindow else { return }
         if NSApp.currentEvent?.modifierFlags.contains(.option) == true { browserWindow.zoom(nil) } else { browserWindow.toggleFullScreen(nil) }
     }
+
+    /// AppKit lays the panel's title bar out again whenever something asks it to, not only when the sidebar comes out:
+    /// a screen recording starting does (CleanShot X, macOS's screencapture -v), and the buttons then showed at the title
+    /// bar's place, up and left of this row, until the sidebar came out again (GitHub #1306). A button leaving this row
+    /// comes back once AppKit is done, on the next turn. Not while this row goes itself: NSView takes its buttons out as
+    /// it is freed, and a weak reference to it then stops Cra.
+    override func willRemoveSubview(_ subview: NSView) {
+        super.willRemoveSubview(subview)
+        guard !freeing, !adoptQueued, window != nil, places.contains(where: { $0.button === subview }) else { return }
+        adoptQueued = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.adoptQueued = false
+            self.adopt()
+        }
+    }
+
+    private var adoptQueued = false
+    private var freeing = false
+
+    deinit { freeing = true }
 }

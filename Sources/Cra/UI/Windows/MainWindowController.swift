@@ -7487,7 +7487,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     func windowWillEnterFullScreen(_ notification: Notification) {
         updateFullscreenLayout(.willEnter)
         (window as? CraWindow)?.fullScreenChanged()
-        floatingSidebar?.fullscreenChanged()
     }
     func windowWillExitFullScreen(_ notification: Notification) {
         CraLog.note("full screen: leaving")
@@ -7497,11 +7496,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     func windowDidEnterFullScreen(_ notification: Notification) {
         updateFullscreenLayout(.didEnter)
         (window as? CraWindow)?.fullScreenChanged()
-        // 司南（fork，2026-12-10）：面板替身灯的藏/显也由进入全屏驱动——旧架构经
-        // onAppFullscreenStateChanged 调它，e3648a55 移除该钩子后进入路径不再触发，
-        // 替身灯（面板左上三个灰圈）就常驻了（用户对比 Arc 实测指认）。
-        floatingSidebar?.fullscreenChanged()
         shell.needsLayout = true
+        floatingSidebar?.windowFullScreenChanged()
         // Remembered for the next launch (#426), unless a page's video took the window there.
         if !pageFullscreenWindow.enteredForPage { store.updateWindow(windowID) { $0.fullScreen = true } }
         if let toast = pendingNoticeToast {
@@ -7515,8 +7511,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     // window there leaves its full screen too, as in Chrome, rather than fill a window that stayed one.
     func windowDidFailToEnterFullScreen(_ window: NSWindow) {
         updateFullscreenLayout(.didFailToEnter)
-        floatingSidebar?.fullscreenChanged()
         (self.window as? CraWindow)?.fullScreenChanged()
+        floatingSidebar?.windowFullScreenChanged()
         if pageFullscreenWindow.windowFailedToEnterFullScreen(), let id = contentFullscreenTab {
             browsers.runtime(for: id)?.browser.exitFullscreen()
         }
@@ -7532,7 +7528,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         (window as? CraWindow)?.showLightsAsAppKitDoes()
         updateFullscreenLayout(.didExit)
         (window as? CraWindow)?.fullScreenChanged()
-        floatingSidebar?.fullscreenChanged()
         // Put away into the menu bar, it leaves full screen only to order out: it comes back in it.
         if !isPutAway { store.updateWindow(windowID) { $0.fullScreen = false } }
         // Left with the green button or ⌃⌘F while a video was fullscreen: the page leaves too.
@@ -7540,6 +7535,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         contentFullscreenTab = nil
         if shell.contentFullscreen { shell.contentFullscreen = false }
         floatingSidebar?.sidebarVisibilityChanged()
+        floatingSidebar?.windowFullScreenChanged()
         pageFullscreenWindow.windowLeftFullScreen()
         shell.needsLayout = true
     }
