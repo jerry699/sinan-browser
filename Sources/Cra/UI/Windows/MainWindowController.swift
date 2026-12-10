@@ -7497,6 +7497,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     func windowDidEnterFullScreen(_ notification: Notification) {
         updateFullscreenLayout(.didEnter)
         (window as? CraWindow)?.fullScreenChanged()
+        // 司南（fork，2026-12-10）：面板替身灯的藏/显也由进入全屏驱动——旧架构经
+        // onAppFullscreenStateChanged 调它，e3648a55 移除该钩子后进入路径不再触发，
+        // 替身灯（面板左上三个灰圈）就常驻了（用户对比 Arc 实测指认）。
+        floatingSidebar?.fullscreenChanged()
         shell.needsLayout = true
         // Remembered for the next launch (#426), unless a page's video took the window there.
         if !pageFullscreenWindow.enteredForPage { store.updateWindow(windowID) { $0.fullScreen = true } }
@@ -7511,6 +7515,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     // window there leaves its full screen too, as in Chrome, rather than fill a window that stayed one.
     func windowDidFailToEnterFullScreen(_ window: NSWindow) {
         updateFullscreenLayout(.didFailToEnter)
+        floatingSidebar?.fullscreenChanged()
         (self.window as? CraWindow)?.fullScreenChanged()
         if pageFullscreenWindow.windowFailedToEnterFullScreen(), let id = contentFullscreenTab {
             browsers.runtime(for: id)?.browser.exitFullscreen()
