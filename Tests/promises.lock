@@ -651,7 +651,7 @@
 #350   Packages/CraCore/Tests/CraCoreTests/FloatingSidebarGeometryTests.swift::theRevealsPeakNeverUncoversThePage  3ca0e511910d
 #350   Packages/CraCore/Tests/CraCoreTests/FloatingSidebarGeometryTests.swift::theSpringIsArcsUpToArcsTravelAndDampedMorePastIt  8b4ebac59f30
 #350   Packages/CraCore/Tests/CraCoreTests/FloatingSidebarGeometryTests.swift::theStripLeadsOutToo  964e38f91bde
-#350   Tests/FloatingSidebarTests.swift::pointerPastTheLeftEdge  9f493d2b7b17
+#350   Tests/FloatingSidebarTests.swift::pointerPastTheLeftEdge  e43a7891ca05
 #350   Tests/FloatingSidebarTests.swift::thePanelsStayInsideTheWindow  73d72ca99e68
 #350   Tests/FloatingSidebarTests.swift::theRevealSwingsPastItsEdge  9009fb6ed80f
 #354   Packages/CraCore/Tests/CraCoreTests/PageWindowStartTests.swift::aNewPageWindowStartsOnTheWindowInUseNotOnThePrimaryDisplay  54a52c06fe08
@@ -2454,7 +2454,7 @@
 #1174  Packages/CraCore/Tests/CraCoreTests/TabRowSubtitleFitTests.swift::theAddressLineFitsFrom36WithArcsTitle  742b752242f7
 #1174  Tests/Scenarios/developer-row-short-tabs.scenario  1b1f1a5262c1
 #1175  Packages/CraCore/Tests/CraCoreTests/TrafficLightLayoutTests.swift::overAFullScreenWindowThePanelRidesAlong  389abef5da79
-#1175  Packages/CraCore/Tests/CraCoreTests/TrafficLightLayoutTests.swift::theyGoAsFullScreenStartsToEnd  7bc4caeed491
+#1175  Packages/CraCore/Tests/CraCoreTests/TrafficLightLayoutTests.swift::theyStayInTheTitleBarThroughTheExit  dfbd649b9967
 #1175  Tests/Scenarios/fullscreen-exit-floating-lights.scenario  5b1a0902b5c3
 #1177  Packages/CraCore/Tests/CraCoreTests/TrafficLightLayoutTests.swift::theEndOfFullScreenSetsThemAgain  931db4e01678
 #1177  Packages/CraCore/Tests/CraCoreTests/TrafficLightLayoutTests.swift::theSidebarOutOverAFullScreenWindowStaysOnItsSpace  ca1f4dd3295e
