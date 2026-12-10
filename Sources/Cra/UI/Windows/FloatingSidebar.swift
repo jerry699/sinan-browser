@@ -217,6 +217,7 @@ final class FloatingSidebarController {
             }
             return
         }
+        onPollTick?()
         // 司南（fork，2026-12-08 窄条修复）：双屏 Mac 上 AppKit 会无通知地微调全屏窗口帧
         //（实测在 (1680,150,1600,876)↔(1687,209,1584,816) 间摆），面板按旧帧摆好就留在旧帧里
         // → 侧栏只露一条窄边。30Hz 轮询发现帧不一致就重摆。
@@ -483,6 +484,9 @@ final class FloatingSidebarController {
     lazy var neighbourBesideKeepOut: () -> Bool = { NSScreen.screens.count > 1 }
     /// 司南（fork）：面板重摆/显隐后通知主窗口重定位红绿灯（全屏时红绿灯随面板头部）。
     var onLightsReposition: (() -> Void)?
+    /// 司南（fork，2026-12-10）：30Hz 心跳直通——红绿灯语义以侧栏实时状态为准，宿主在
+    /// 每次 tick 强制同步（哪条链路漏发 trafficLightsHidden 都会在 33ms 内归位）。
+    var onPollTick: (() -> Void)?
 
     /// A Chromium page, DevTools or floating panel can take keys or receive pointer events
     /// on the browser window's behalf.

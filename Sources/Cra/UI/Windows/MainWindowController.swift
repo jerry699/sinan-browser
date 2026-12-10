@@ -4151,6 +4151,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             floatingSidebar?.onLightsReposition = { [weak craWindow] in
                 craWindow?.placeSidebarLights()
             }
+            // 司南（fork，2026-12-10）：30Hz 心跳以侧栏实时状态强制同步 trafficLightsHidden——
+            // 全屏 ⌘S 的部分链路漏发该值（stale=false），灰点因此"固定"在面板上不消失。
+            floatingSidebar?.onPollTick = { [weak self, weak craWindow] in
+                guard let self, let craWindow else { return }
+                let shown = self.floatingSidebar?.isShown ?? false
+                if craWindow.trafficLightsHidden != !shown {
+                    craWindow.trafficLightsHidden = !shown
+                }
+            }
         }
         let f = FloatingSidebarController(shell: shell, window: window, palette: { [weak self] in
             self?.focusedSpace.theme.palette ?? SpaceTheme.presets[0].palette
