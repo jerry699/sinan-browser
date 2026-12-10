@@ -816,14 +816,20 @@ final class FloatingSidebarController {
     /// The window entered/left full screen: the stand-in lights exist only windowed (#315),
     /// and a staged slider keeps whatever visibility it was built with (the user's fullscreen
     /// overlap: two sets of lights interleaved at the sidebar's top-left).
-    /// 司南（fork，2026-12-10）：面板**原生**标准按钮也一并按全屏藏——替身灯组构建时若面板
-    /// 按钮尚未实例化（compactMap 拿空），原生按钮就留在面板标题栏里画灰圈，藏灯组视图
-    /// 藏不到它们。Arc 的面板从无灯：全屏全藏，窗口化由替身灯语义接管。
+    /// 司南（fork，2026-12-10 终版）：灰圈是 macOS 26 在系统层给带 .closable/.miniaturizable
+    /// 位的窗口画的玻璃圆钮（在窗口服务器玻璃层，不在 app 视图树——藏 NSButton/藏视图都够
+    /// 不着）。全屏摘掉这两个位（玻璃圆钮从源头消失），退出恢复位并重挂替身灯组（AppKit
+    /// 重建了标准按钮，旧引用失效）。
     func fullscreenChanged() {
         let fs = windowFullScreen()
-        trafficLights?.isHidden = fs
-        for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-            panel?.standardWindowButton(type)?.isHidden = fs
+        guard let p = panel else { return }
+        if fs {
+            p.styleMask.remove([.closable, .miniaturizable])
+            trafficLights?.isHidden = true
+        } else {
+            p.styleMask.insert([.closable, .miniaturizable])
+            trafficLights?.attach(panel: p)
+            trafficLights?.isHidden = false
         }
     }
 
@@ -1076,6 +1082,14 @@ final class FloatingTrafficLights: NSView {
     init(panel: NSPanel, browserWindow: NSWindow) {
         self.browserWindow = browserWindow
         super.init(frame: .zero)
+        attach(panel: panel)
+        autoresizingMask = [.maxXMargin, .minYMargin]
+    }
+
+    /// 司南（fork，2026-12-10）：面板的 .closable/.miniaturizable 位在全屏被摘掉时（系统玻璃
+    /// 圆钮从源头移除），AppKit 会重建标准按钮——本视图持引用的旧按钮随之失效，重挂取新按钮。
+    func attach(panel: NSPanel) {
+        for sub in subviews where sub is NSButton { sub.removeFromSuperview() }
         let controls: [(NSWindow.ButtonType, Selector)] = [
             (.closeButton, #selector(closeWindow)), (.miniaturizeButton, #selector(minimizeWindow)),
             (.zoomButton, #selector(zoomWindow))
@@ -1095,7 +1109,6 @@ final class FloatingTrafficLights: NSView {
             button.target = self
             button.action = action
         }
-        autoresizingMask = [.maxXMargin, .minYMargin]
     }
 
     required init?(coder: NSCoder) { fatalError() }
