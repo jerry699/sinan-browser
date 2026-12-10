@@ -2496,6 +2496,7 @@
 #1200  Packages/CraCore/Tests/CraCoreTests/ArcDataExportTests.swift::savesUnderArcsNameWithCrasWord  2fc59bffb434
 #1200  Packages/CraCore/Tests/CraCoreTests/ArcDataExportTests.swift::writesArcsMarkdown  f25f15fda821
 #1200  Tests/Scenarios/export-data.scenario  2f69f6a04611
+#1205  Tests/FloatingSidebarTests.swift::takenButtonsComeBack  6b84f742247f
 #1205  Tests/Scenarios/fullscreen-floating-sidebar-lights.scenario  59f137e3b313
 #1210  Packages/CraCore/Tests/CraCoreTests/MobileTests.swift::aPrivateTabsCertificateExceptionStaysInIt  1413b555a78f
 #1212  Packages/CraCore/Tests/CraCoreTests/MobileTests.swift::aSiteIsPinnedOnceWhateverItsSpelling  925566ad16e8

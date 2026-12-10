@@ -120,6 +120,7 @@ enum FloatingSidebarTests {
         theRevealSwingsPastItsEdge(window: window, sidebar: sidebar, panel: panel)
         thePanelsStayInsideTheWindow(window: window, sidebar: sidebar, panel: panel)
         noStandInLightsInFullScreen(sidebar: sidebar, panel: panel)
+        takenButtonsComeBack(sidebar: sidebar, panel: panel)
         staysInsideTheWindowsCorners(window: window, sidebar: sidebar, panel: panel)
         theShadowStaysUnderTheSidebar(window: window, sidebar: sidebar, panel: panel)
         anEmptyWindowKeepsItOut(window: window, sidebar: sidebar)
@@ -787,6 +788,47 @@ enum FloatingSidebarTests {
         expect(!lightsShown(), "a full-screen floating sidebar has no lights")
         sidebar.hide(animated: false)
         sidebar.windowFullScreen = { false }
+    }
+
+    // promise: #1205
+    /// GitHub #1205: the panel takes its full-screen role as it stages, and that change to its collection behaviour makes
+    /// AppKit lay its title bar out again and take the close, minimize and zoom buttons back into it, out of the
+    /// sidebar's row, where hiding the row couldn't reach them (the grey dots over the full-screen sidebar; #315's check
+    /// above only looked at the row). The row takes a button back once AppKit is done, and as the window enters or
+    /// leaves full screen the role, the row and the panel are set again. Ported from upstream (35b58e76, ea7c8b5e,
+    /// c31bfed1) with cra://debug?windowState's "window lights" line, which says of each button whether it is in the
+    /// row ("+") or AppKit has it ("!").
+    @MainActor
+    private static func takenButtonsComeBack(sidebar: FloatingSidebarController, panel: NSWindow) {
+        guard let lights = sidebar.trafficLights else { fatalError("missing stand-in lights") }
+        let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { panel.standardWindowButton($0) }
+        func inRow() -> Bool { !buttons.isEmpty && buttons.allSatisfy { $0.superview === lights } }
+        sidebar.windowFullScreen = { false }
+        sidebar.show()
+        drainAnimations()
+        expect(inRow() && !lights.isHidden && sidebar.lightsReadout.hasPrefix("1.0+,1.0+,1.0+@"),
+               "in a window the buttons sit in the sidebar's row, shown")
+        // The harness's window is borderless: it has no lights of its own to read from the sidebar.
+        expect(sidebar.windowLightsReadout == "none", "a window without lights of its own reads as none")
+        // AppKit lays the panel's title bar out again while the sidebar is out, as a screen recording starting makes
+        // it (#1306): it takes the buttons that same turn, and the row takes them back on the next.
+        sidebar.debugRetitle()
+        drainAnimations()
+        expect(inRow() && !sidebar.lightsReadout.contains("!"),
+               "buttons AppKit took into the panel's title bar come back into the row")
+        // The window goes into full screen with the sidebar out (#1318): the row is hidden, its buttons still in it.
+        sidebar.windowFullScreen = { true }
+        sidebar.windowFullScreenChanged()
+        drainAnimations()
+        expect(lights.isHidden && inRow() && sidebar.lightsReadout.hasPrefix("hidden+,hidden+,hidden+@"),
+               "in full screen the row is hidden and keeps its buttons")
+        // Out of full screen with the sidebar out: shown in the row again.
+        sidebar.windowFullScreen = { false }
+        sidebar.windowFullScreenChanged()
+        drainAnimations()
+        expect(!lights.isHidden && inRow() && sidebar.lightsReadout.hasPrefix("1.0+,1.0+,1.0+@"),
+               "back in a window the buttons are shown in the row")
+        sidebar.hide(animated: false)
     }
 
     // promise: #341
