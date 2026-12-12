@@ -3913,6 +3913,9 @@ static void MarkProfileExitedCleanly(NSString* profileDir) {
 + (NSString*)debugFreeWhileDefaultZoneMoves {
   return @"CEF";
 }
++ (NSString*)debugFileStreamCloseDropped {
+  return @"CEF";
+}
 + (NSInteger)pageHostTabAnimations {
   return 0;  // CEF has no Chrome tab strip
 }
@@ -3987,6 +3990,10 @@ static void MarkProfileExitedCleanly(NSString* profileDir) {
 + (void)setInstalledAppLinkHandler:(BOOL (^)(NSString*, NSString*, NSString*))handler {}
 + (void)setProfileLoadedHandler:(void (^)(NSString*))handler {
     g_profileLoadedHandler = [handler copy];
+}
+// Scenarios load the System profile on the Chromium engine only.
++ (void)loadSystemProfile:(void (^)(NSString*))completion {
+    completion(@"not on CEF");
 }
 + (void)setExtensionSettingsChangeHandler:(void (^)(void))handler {
     g_extensionSettingsHandler = [handler copy];
@@ -4245,14 +4252,3 @@ static BOOL CraIsSystemHotKey(NSEvent* event) {
 - (void)cancelTerminate:(id)sender {}
 
 @end
-
-// CraCEF.h: Picture in Picture's overlay goes on with AppKit's exceptions caught (crash-pip-attach-exception).
-NSString *CraAttachChildWindow(NSWindow *parent, NSWindow *child, NSWindowOrderingMode place) {
-  @try {
-    [parent addChildWindow:child ordered:place];
-    [child orderFront:nil];
-    return nil;
-  } @catch (NSException *exception) {
-    return [NSString stringWithFormat:@"%@: %@", exception.name, exception.reason];
-  }
-}

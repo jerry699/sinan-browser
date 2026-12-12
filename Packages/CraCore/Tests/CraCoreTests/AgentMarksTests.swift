@@ -26,6 +26,37 @@ struct AgentMarksTests {
         #expect(MCPAgentPresence.cardStack(media: [song], agents: cards, onScreen: [], enabled: false) == [.media(song)])
     }
 
+    /// An agent working only in a windowless page (tab_open windowless=true, e.g. a download) showed nothing with "Show
+    /// the pill only on pages the agent works in" on: its card was kept only in a window holding the tab, and a windowless
+    /// page is in none (Toni, Discussion #1123). Its card goes to every normal window; a tab's card stays with the windows
+    /// that have the tab, and a private window gets no windowless card.
+    @Test(.bug("https://github.com/VictorKildahl/cra/discussions/1123"))
+    func aWindowlessPagesCardShowsInEveryNormalWindow() {
+        let pulls = UUID(), download = UUID()
+        let cards = [MCPAgentPresence.AgentCard(tab: download, agent: "Claude Code", text: "Claude Code is downloading", at: t0.addingTimeInterval(20)),
+                     MCPAgentPresence.AgentCard(tab: pulls, agent: "Claude Code", text: "Claude Code is clicking", at: t0.addingTimeInterval(10))]
+        // A window with the pull request: both cards, oldest first.
+        #expect(MCPAgentPresence.windowCards(cards, windowHas: { $0 == pulls }, windowless: [download], privateWindow: false).map { $0.tab }
+            == [pulls, download])
+        // A window without it: the windowless page's card all the same.
+        #expect(MCPAgentPresence.windowCards(cards, windowHas: { _ in false }, windowless: [download], privateWindow: false).map { $0.tab }
+            == [download])
+        // A private window: only what it holds.
+        #expect(MCPAgentPresence.windowCards(cards, windowHas: { _ in false }, windowless: [download], privateWindow: true).isEmpty)
+        // Before: a card for a tab no window holds went nowhere.
+        #expect(MCPAgentPresence.windowCards(cards, windowHas: { _ in false }, windowless: [], privateWindow: false).isEmpty)
+    }
+
+    /// A windowless page has no row in the sidebar for the face, and nothing to open: a click on its card offers Take Over
+    /// instead of opening its page.
+    @Test(.bug("https://github.com/VictorKildahl/cra/discussions/1123"))
+    func aWindowlessPagesCardOffersTakeOver() {
+        let pulls = UUID(), download = UUID()
+        #expect(MCPAgentPresence.cardClick(windowless: true) == .offerTakeOver)
+        #expect(MCPAgentPresence.cardClick(windowless: false) == .openPage)
+        #expect(MCPAgentPresence.faceTabs(working: [pulls, download], windowless: [download]) == [pulls])
+    }
+
     /// An agent card is as tall as its words, not the player's open card: at rest and in the open stack one line fills
     /// the rest height (33 pt in Arc's player), with the words centred; open, words that wrap take a second line and the
     /// card grows by one line only. Victor, 4 Dec: the open cards were 65.5 pt with one line at the top.
@@ -63,14 +94,44 @@ struct AgentMarksTests {
     }
 
     /// The marks: the face alone unless chosen; a saved value that isn't one is the face alone; with Reduce Motion the
-    /// ring's light and the row's shimmer stay still.
+    /// glow's pulse and the row's shimmer stay still.
     @Test(.bug("https://github.com/VictorKildahl/cra/discussions/1123"))
     func theSidebarMarkIsTheFaceAloneUnlessChosen() {
         #expect(MCPAgentPresence.SidebarMark(saved: nil) == .none)
-        #expect(MCPAgentPresence.SidebarMark(saved: "glow") == .none)
-        #expect(MCPAgentPresence.SidebarMark(saved: "ring") == .ring)
-        #expect(MCPAgentPresence.SidebarMark.allCases.map(\.title) == ["Face only", "Ring around the icon", "Tinted row", "Face on the space"])
+        #expect(MCPAgentPresence.SidebarMark(saved: "halo") == .none)
+        #expect(MCPAgentPresence.SidebarMark(saved: "glow") == .glow)
+        #expect(MCPAgentPresence.SidebarMark.allCases.map(\.title) == ["Face only", "Glow around the row", "Tinted row", "Face on the space"])
         #expect(MCPAgentPresence.SidebarMark.moves(reduceMotion: false))
         #expect(!MCPAgentPresence.SidebarMark.moves(reduceMotion: true))
+    }
+
+    /// Glow around the row replaced Ring around the icon (Discussion #1227, Victor's pick of Toni's E): a saved ring is the
+    /// glow, so whoever picked a mark on the tab keeps one, and it saves as the glow from then on.
+    @Test(.bug("https://github.com/VictorKildahl/cra/discussions/1227"))
+    func aSavedRingIsTheGlowNow() {
+        let mark = MCPAgentPresence.SidebarMark(saved: "ring")
+        #expect(mark == .glow)
+        #expect(mark.rawValue == "glow")
+        #expect(!MCPAgentPresence.SidebarMark.allCases.map(\.rawValue).contains("ring"))
+    }
+
+    /// The glow, from Toni's mockup: a 1 pt edge, a halo from 3 to 6 pt of blur, brighter at its height, 2.4 s each way,
+    /// on a layer 12 pt past the row; with Reduce Motion it stays between rest and height.
+    @Test(.bug("https://github.com/VictorKildahl/cra/discussions/1227"))
+    func theGlowReachesPastTheRowAndPulses() {
+        typealias G = MCPAgentPresence.RowGlow
+        let row = CGRect(x: 8, y: 40, width: 220, height: 36)
+        #expect(G.frame(around: row) == CGRect(x: -4, y: 28, width: 244, height: 60))
+        #expect(G.frame(around: row).contains(row))
+        #expect(G.restRadius < G.peakRadius && G.restOpacity < G.peakOpacity)
+        #expect(G.peakRadius * 2 <= G.outset)
+        #expect(G.halfPeriod == 2.4)
+        #expect(G.stillRadius() == 4.5)
+        // Blue at the left to orange at the right, no white or cream.
+        #expect(G.colours.count == 4)
+        #expect(G.colours.first! == (0x41 / 255.0, 0x60 / 255.0, 1))
+        #expect(G.colours.last! == (0xF0 / 255.0, 0xA7 / 255.0, 0x75 / 255.0))
+        #expect(!G.colours.contains { $0 == (1, 1, 1) })
+        #expect(G.haloSource > G.edgeWidth)
     }
 }

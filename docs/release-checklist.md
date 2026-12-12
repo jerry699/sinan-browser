@@ -12,21 +12,25 @@ built release app with a test profile. Note anything that fails in the release's
 
 ### Themes and window chrome
 
-- **#739:** with Settings ▸ General ▸ App Icon on Segments (check `defaults read dk.kildahl.cra appIcon`: a pick is
-  drawn as it is, by design), System Settings ▸ Appearance ▸ Icon & widget style set to Dark, then Clear and Tinted,
+- **#739:** with Settings ▸ Icon on Segments (check `defaults read dk.kildahl.cra appIcon`: a ready-made pick is
+  drawn as it is, by design; a mark on another background follows the style as Segments does, #1399), System Settings ▸ Appearance ▸ Icon & widget style set to Dark, then Clear and Tinted,
   turns Cra's Dock icon dark, glassy and tinted like the other apps' (the Icon Composer icon, resources/AppIcon.icon,
   compiled into Assets.car; AppIconCatalogTests). Default is Gilad's white glass tile, with the white border round the
   C in every style (PR #935). On macOS 14 or 15 the .icns rendered from the same icon shows. Built on Xcode 27, check it on macOS 26 too, not only 27.
-- **#1107:** the browser window's traffic lights are red, yellow and green with another app in front and with a page
-  focused, on macOS 26 and later as on 14 and 15, while the docked sidebar still turns to its inactive look (#156). The
-  `window-buttons-colour` scenario checks what the buttons ask the window; this is how they look.
+- **#1321 (was #1107):** the traffic lights are drawn as in Apple's apps (Victor, 7 Dec 2026): red, yellow and green
+  while the browser window is in use, also with a page focused, and grey with another app in front, where the docked
+  sidebar turns to its inactive look too (#156). The floating sidebar's (⌃Space) are in colour as it slides out, before
+  any click, and an empty click in it changes nothing. Hovering grey ones shows the colours and ×, − and the arrows. On
+  macOS 26 and later as on 14 and 15. The `window-buttons-colour` scenario and FloatingSidebarTests check what the
+  buttons ask their window; this is how they look.
 - **#372:** Settings opens at 684 × 650 pt on the first tab (your first name, "Cra" without one) every time, whatever tab it was closed on, and ⌘W closes it. Go through the
   ten tabs in dark and in light: the window is the system's window colour (not Arc's navy, Victor 12 Nov 2026), the chosen tab's pill
   (white 10 % with a hairline in dark, white with a shadow in light), 36 × 16 pt switches, the cards, Max's banner (Cra's mark and "Max"),
-  Links' picture, Shortcuts' key caps and search ("command e"), Icon's radio list, Profiles' list beside its cards. Switching tabs is
+  Links' picture, Shortcuts' key caps and search ("command e"), Icon's preview beside its mark and background rows, over the ready-made row (each tile's blue ring on the one in use, none on a ready-made pick's mark and background), Profiles' list beside its cards. Switching tabs is
   instant: nothing fades or resizes. The first tab: the default-browser banner (only while Cra isn't the default), the member card (your macOS
   name, its colour and nickname, EARLY '26, a months stamp after a month), Share / Save / Copy under it (the saved PNG is the card at 2x),
-  and Share Cra: the sheet's COPY LINK puts the tagged crabrowser.app link on the clipboard and Share… offers Messages and Mail. (The scenario checks the
+  and Share Cra: the sheet's COPY LINK puts the tagged crabrowser.app/move-from-arc link on the clipboard and Share… offers Messages and Mail
+  (Cra ▸ Share Cra and the command bar's Share Cra open the same sheet on the browser window). (The scenario checks the
   size, the tab order and the first tab; this is how it looks.)
 - **Displays:** On a Mac with two displays of different scale (a 2x and a 1x), drag the window from one display to the other and
   back, several times, by the strip above the toolbar, by the toolbar's URL and by the sidebar's top next to the traffic lights:
@@ -68,6 +72,7 @@ built release app with a test profile. Note anything that fails in the release's
 - **#189:** colour swatches grow on hover and shrink when pressed; "Back to Pinned URL" slides
   in over 0.16 s.
 - **#88:** importing from Arc copies its Show Full URL setting.
+- **#1201:** on macOS 15 or later, Translate on a page in a language the Mac hasn't downloaded (System Settings ▸ General ▸ Language & Region ▸ Translation Languages) shows macOS's download prompt in the window; after Download the page is translated, and Cancel ends with Arc's "Translation error" toast and the page as it was.
 - **PR #269:** in Settings, the selected source-list row is inset 10 pt from both sidebar edges
   (glyph 20 pt and label 49 pt from the edge, as in Dia 1.55.1), and scrolling Performance or Advanced
   never draws under the back/forward pill or the pane title.
@@ -88,6 +93,10 @@ built release app with a test profile. Note anything that fails in the release's
   page and a pink one: its top rests 5 pt below the screen's edge and its shadow touches it all round,
   with no strip of page colour above it. macOS 26 places the panels right without the fix, so
   FloatingSidebarTests (AppKit's own constraint) and `floating-sidebar-shadow` stand in; ask the reporter.
+- **#1238 (macOS 27 only):** with a window in macOS full screen, ⇧⌘N, then close the new window with the close
+  button in the title bar macOS slides down (and once with ⇧⌘W): it leaves full screen, closes, and Mission Control
+  shows no black "Fullscreen" Space left behind. macOS 26's own close takes the Space, so FullScreenWindowCloseTests
+  and `close-fullscreen-window-space` (the macOS 27 way forced) stand in; ask the reporter.
 
 ### Boosts
 
@@ -133,6 +142,14 @@ built release app with a test profile. Note anything that fails in the release's
   pointer, on a dark space and a light one: a hollow ring 2 pt before the favicons, then a line to 3 pt
   inside the row, near-white on dark. Put it next to Arc's on the same spaces; Arc's ink was measured
   only on a dark space (#EFEFEC over #383830), so check the light one.
+
+- **#971, Dia's drag gap:** with Open folders on cards on, drag a Today tab down past three tabs, into an
+  open group, past its last tab, onto a closed folder, and an open group by its header, with a real
+  pointer, next to Dia 1.60.1: no line; the rows slide 41 pt in about 0.12 s, easing out; the floating
+  row is the open tab's look with its ✕, a little see-through, no shadow, 38 pt high, its middle 9 pt
+  above the pointer, and it takes the width and indent of the level it will land at as Dia's does,
+  without a jump (a dragged open group floats as its whole card); a closed folder's box slides down in
+  its color with the rows; a dropped row is in place at once.
 
 - **#393, Ask on Page:** with Apple Intelligence on and Settings ▸ Max ▸ Ask on Page on, press ⌘F on a
   long article: the card reads "Find or ask…"; typing a word finds it (count, ↑ ↓, highlights in the
@@ -228,9 +245,12 @@ built release app with a test profile. Note anything that fails in the release's
   If Options+ types them as a keyboard does, they reach the page instead and #233's keystroke assignment needs
   another tell.
 - **#260:** on a built-in trackpad, every space change by a two-finger swipe over the sidebar
-  ticks once: a short flick, a slow drag past half (the tick comes at half), and a swipe into
-  the Library and back out. A short drag that settles back is silent; a sideways wheel never
-  ticks (Arc). `PageDetentHaptics` holds the rule; only a finger feels the tick.
+  ticks once: a short flick, a slow drag (since #1392 the tick comes as it sets off), and a swipe
+  into the Library and back out. A sideways wheel never ticks (Arc). `PageDetentHaptics` holds the rule; only a finger feels the tick.
+- **#1392:** every swipe between spaces ticks once, as the sidebar sets off toward the next space,
+  so a quick flick lifted early ticks every time; a slow drag adds none at half, and back past half
+  ticks for home. With Settings ▸ Advanced ▸ "Haptic feedback when switching spaces" off, no swipe
+  ticks at all.
 - **#370:** on a built-in trackpad, click a link that opens a new tab, then swipe back with two
   fingers over its page: Chromium's back arrow shows, and letting go closes the tab and shows the
   one the link was clicked in, as the Back button does. On a pinned tab or a split pane with no
@@ -352,6 +372,10 @@ built release app with a test profile. Note anything that fails in the release's
   window leaves its Space first. ⌥⌘N from another app opens a Little Window at once, with the
   Dock icon. Closing it takes the icon away again. New Window in the item's menu brings the
   windows back, and Quit Cra there quits.
+- **#1399, the Dock tile after Cra quits:** with Midnight picked (Settings ▸ Icon), ⌘Q: Cra's tile in the Dock keeps
+  Midnight, with its white border, and is never an empty black tile; so too right after the next launch. With Mono on
+  Auto picked, ⌘Q: the tile keeps Mono (on sand in Light, on midnight in Dark, also after switching the appearance
+  while Cra is quit), not Segments; check on macOS 14 or 15 too. The Dock's plug-in host can't be reached by a scenario.
 - **#319:** with a custom app icon and Keep Cra in the menu bar on, ⌘Q, then New Window from the
   item's menu: ⌘-Tab and the Dock show the custom icon, not Segments
   (app-icon-dock-return.scenario only sees that Cra set it again). Then download a file: during
@@ -382,9 +406,9 @@ built release app with a test profile. Note anything that fails in the release's
   tab see that profile's cookies. The chip names the profile; switching it reloads the page in
   the other profile.
 - **#329:** a Little Window's strip is a gradient, deep blue-grey at the left to purple-grey at the
-  right, in every space (compare Arc 1.172.1 beside it). Its traffic lights are grey with the window
-  in front and the pointer elsewhere, and red, yellow and green with glyphs while the pointer is over
-  them. The address pill is a lighter wash over the strip, also under the pointer.
+  right, in every space (compare Arc 1.172.1 beside it). Its traffic lights are red, yellow and green while it is the
+  window in use and grey behind another, with glyphs under the pointer (Apple's apps, not Arc's grey
+  discs: #1321). The address pill is a lighter wash over the strip, also under the pointer.
 - **#330:** the address pill reads the host only (no port, path or query). An http page shows an
   orange open padlock on a pale orange tile where the magnifier is; an https page and a blank one
   show the magnifier, and so does a window still waiting for its first response.
@@ -472,6 +496,13 @@ built release app with a test profile. Note anything that fails in the release's
 
 ### Profiles, privacy, media and the engine
 
+- **YouTube ads on Standard (X, 7 Dec 2026):** on a test profile with Settings ▸ Privacy on Standard (no Strict lists),
+  signed out of YouTube, play a video, then click three suggested videos one after another: each starts at once with no
+  ad, no spinner at 0:00 and no ad-blocker wall, and the Shorts feed shows no ad Short. Then on Strict the same. Pausing
+  Ad Blocking for youtube.com in the site menu brings the ads back after a reload. `youtube-ads-standard` and
+  `filter-node-text-trusted-types` pin the wiring; only real YouTube shows whether uBlock Origin's current rules still
+  win. If next videos stall again, check that uBO's script ran: `ytcfg.data_.INNERTUBE_CONTEXT.client.userAgent` gains
+  a "; channel" marker once a stall is detected, and YouTube's `if (window.ytcsi)…js_ld` script starts with uBO's code.
 - **#111:** reset Cra's camera access (`tccutil reset Camera <bundle id>`), open Meet, click "Use
   microphone and camera" and Allow. One Cra prompt shows, then macOS's own dialog, and nothing
   crashes.
@@ -499,8 +530,27 @@ built release app with a test profile. Note anything that fails in the release's
     now on meet.google.com (or a Slack huddle's share screen) shows macOS's own picker, not Chrome's dialog of
     thumbnails, and asks for no permission; the window or screen picked is shared, and Stop sharing ends it.
     (`page-share-screen-native-picker` shares through Chromium's fake picker: macOS's own needs a human.)
+  - extension popup passkey (#1498): on the signed build, a password manager's popup (any that calls
+    navigator.credentials.get from its popup) stays up behind macOS's passkey prompt after "Sign in with a passkey";
+    if it closes, cra.log's "extension popup closed by focus:" or "closed by Chrome:" line says which window did it.
   - web feature: passkey with Touch ID. On webauthn.io, Register and then Authenticate each show the
     passkey sheet over the page and take Touch ID.
+  - iCloud Keychain passkeys (web-browser.public-key-credential, Apple approved it 8 Dec 2026;
+    scripts/check-entitlements.sh stops a release without it): on webauthn.io, Register offers to save the
+    passkey in iCloud Keychain (macOS asks once to let Cra use passkeys from iCloud Keychain); it then shows in the
+    Passwords app, Authenticate signs in with it, and a site where the Mac already has an iCloud passkey (saved
+    from Safari) signs in with that one. Needs Touch ID and the user's iCloud account.
+  - Passkey from an extension's popup: in a password manager extension whose popup offers "Sign in with a passkey"
+    (any popup that calls navigator.credentials.get), the click shows macOS's passkey sheet on the popup, and the
+    popup stays open behind it until the sheet is answered or cancelled, as in Arc. It closed with the sheet in
+    0.1.69. Needs the signed build: the sheet comes only with the web-browser passkey entitlement.
+  - #188: the iCloud Passwords extension (Chrome Web Store) connects to the Passwords app: it asks for the
+    6-digit code, then fills a saved password. Needs the user's iCloud account.
+  - #1435: a click in a sign-in field that offers passkeys (`autocomplete="username webauthn"` with a conditional
+    request, as GitHub's "Username or email address") shows Chrome's dark "Use Passkey from another device" entry
+    under it, as Arc 1.176.1 with no extensions does (docs/arc-reverse-engineering.md). Cra keeps it; a password
+    manager extension's own list may open beside it, as in Arc. Needs a real click: Chrome's autofill popup opens only
+    for one.
   - web feature: client certificate. On a site that asks for one (badssl.com's client certificate
     page), the certificate picker shows over the page, and Cancel shows the site's error.
   - web feature: Bluetooth chooser. On a Web Bluetooth demo (googlechrome.github.io/samples/web-bluetooth),
@@ -553,6 +603,30 @@ built release app with a test profile. Note anything that fails in the release's
   Chip once Intel Macs have updated. None means released copies aren't checking in (docs/sharing.md,
   "Install count"); the `install-checkin` scenario only proves a test copy does.
 
+### Notify Me
+
+- **Max ▸ Notify Me (Cra's own):** on a release build with Apple Intelligence on, watch a real page (a product page, a
+  status page) for a sentence, and press Check Now in Settings ▸ Max ▸ Watched Pages once the page says it. The macOS notification shows as a banner with the page's name and the page's own line (or the amounts compared), with Cra behind another
+  app, and clicking it brings Cra forward and shows the page (the tab already open, else a new one in the watch's profile).
+  The `page-watch` scenario checks the unread dot and what was delivered with a fake model; it can't see a banner or a click.
+- **First watch:** the first Notify Me made on a Mac that never answered asks for permission to send notifications, once;
+  allowing it posts banners, and refusing (or System Settings ▸ Notifications turning Cra off) leaves the popover and
+  Settings saying matches show in Cra only, while the dot and the toast still work. A test copy never shows the prompt.
+- **Signed-in page:** a page behind a real sign-in (a site you are signed in to in that space's profile) is read as you, and a
+  watch on it records a failed check, not a changed page, after you sign out of the site (it redirects to its sign-in page).
+- **A shop's stated price:** watch a real product page whose source has a schema.org offer for "the price drops below" an
+  amount above its price: the notification comes at once and reads "Price: <amount> <currency>". The harness checks the
+  lines and `PageWatchStructuredTests` the reading; only a real shop shows what its markup really holds.
+- **A shop's discount:** watch a real product page on sale (amazon.de shows the discount as a badge, "-40 %") for "the
+  discount is more than" an amount under its badge: the notification comes at once and reads the badge as the page writes
+  it. `PageWatchConditionTests` and the harness check the comparison and --real the model's reading on amazon.de's lines
+  of 5 Dec 2026; only a real shop shows how it writes a discount today.
+- **A watch that keeps failing:** sign out of a watched site and press Check Now six times in Settings ▸ Max ▸ Watched Pages
+  (or wait out the backoff): one banner says the page asks to sign in, clicking it opens the page, and the row says the same.
+- **Real model:** a real page judged by the real model: a price drop, a restock or "registration opens" sentence matches its
+  change, and a page that only changed a date or a rotating teaser does not (scripts/test-page-watch.sh --real measures
+  recorded diffs; this is a real page).
+
 ### Sync
 
 - **PR #289:** with a signed build on two Macs and Sync with iCloud on, a tab opened on one Mac
@@ -560,6 +634,10 @@ built release app with a test profile. Note anything that fails in the release's
   shows "Synced" on both and never asks which sidebar to keep after the first answer. Needs
   real iCloud: the harness only stands in for a file that is still downloading.
 - **PR #289:** the same with a folder in Dropbox, OneDrive or a similar service instead of iCloud.
+- **#1368:** with the signed release installed over one that showed a "Cra" folder in iCloud Drive, and Sync with iCloud
+  on: Finder's iCloud Drive no longer lists "Cra" (after Cra has launched once), System Settings ▸ Apple Account ▸
+  iCloud ▸ Manage lists Cra, and a tab opened on this Mac still shows on a Mac running the previous release and in the
+  iPhone's Spaces from your Mac. Needs real iCloud and the Developer ID profile.
 - **Easels in sync:** with a signed build on two Macs and Sync with iCloud on, an easel with a
   few pictures and captures made on one Mac opens on the other with every picture, within about
   a minute; a title changed on each Mac shows on both; deleting it in Library ▸ Easels removes it
@@ -568,10 +646,33 @@ built release app with a test profile. Note anything that fails in the release's
 
 ### iPhone
 
+- **#1324, the page menu through a Duo fold:** with a page open on an iPhone Duo, open the page menu,
+  fold and unfold: no bar + covers the menu, and the + returns when the menu closes. XCUIDevice can't
+  change the Duo's posture, so this check stays here.
 - **#866, the open iPhone Duo:** on a TestFlight build on an iPhone Duo (or the Duo simulator, which needs Xcode 27),
   unfolded: App Settings from the tab switcher's gear opens at full height; the bottom bar's tab and menu buttons sit
   within 540 pt in the middle; the onboarding Next button and the Spaces sync intro's buttons are no wider than 540 pt;
   the tab switcher shows a phone-sized card in the middle with its neighbours. Folded, everything is as on an iPhone.
+- **#1230 #1231 #1232, the closed iPhone Duo:** on a TestFlight build on a real iPhone Duo, closed: turned clockwise
+  and back the other way, the bar's ⌃ and tab buttons stand clear of the camera; on a dark page that declares white
+  (`<meta name=theme-color content=white>` over a dark body) the bar is dark and the time white, upright and on its side;
+  held upright, a swipe up and a little to the side scrolls a Wikipedia page without sliding it sideways, and the
+  scroll indicator runs down the screen's edge. XCUIDevice can't turn the closed Duo's simulator, and the Duo layout
+  readout `DuoLayoutTests` needs isn't on main (Discussion #1233).
+- **#1242, the widget's mic button:** on a TestFlight build on a real iPhone with Cra's small and medium widgets on the
+  home screen, tap the mic, with Cra running in the background and again after quitting it: Cra opens listening. The
+  mic runs the app's Voice Search intent (`openAppWhenRun`, performed in the app), not a `cra://voice` link, which iOS
+  hands over with no source app; `scripts/lint.py` (`widget-voice-intent`) keeps it so. Widget buttons do nothing in
+  the iOS 26 simulator. Then open `cra://voice` from a note or Safari: Cra opens on the search sheet, not listening.
+- **#1294, Summarize after a refusal:** on a TestFlight build on a real iPhone with iOS 26 and Apple Intelligence on,
+  open a long politics story (https://lite.cnn.com/2026/12/06/politics/chuck-schumer-retires-senator was the report's)
+  and Summarize: a summary shows, with the sparkle on its sections when it came from the plain text retry, not "too
+  little text". macOS 26.7's model refuses that story's typed summary ("May contain sensitive content") and writes the
+  plain one; the iOS 27.2 simulator's model wrote the typed one, so `testARefusedSummaryIsWrittenAsPlainTextAndADeclinedOneSaysSo`
+  checks the retry with the fake model's refusal.
+- **#1241, a page's location:** on a TestFlight build on a real iPhone, open a store finder or weather site that asks
+  for the location: iOS asks for Cra, then the page gets the position. `LocationTests` checks it on the simulator's
+  simulated location.
 - **#939, pinch on a page that forbids zooming:** on a TestFlight build on an iPhone with iOS 17 or 18, open a page
   whose viewport says `maximum-scale=1, user-scalable=no` (ads.vk.com was the report's) and pinch out, then turn to
   landscape and pinch in: the page zooms both ways, as in Safari. iOS 27's WebKit zooms such pages anyway, so

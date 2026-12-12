@@ -45,6 +45,29 @@ struct PeekTriggerTests {
         #expect(!Self.opens("cra://settings", shift: true))
     }
 
+    /// A pinned tab's or favorite's pop-up, a sign-in window window.open made with features (Colab's Mount Drive asks
+    /// Google so, GitHub #1371), peeks as the tab's new-tab links do. Not one behind the page (a middle click) or one
+    /// the blocked pop-ups button opens (Open All goes to tabs, #357), and not an about:blank a script fills in later.
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/1371"))
+    func aPinnedTabsPopUpPeeks() {
+        func peeks(_ url: String = Self.other, background: Bool = false, reopened: Bool = false, pinned: Bool = true,
+                   _ change: (inout AppSettings) -> Void = { _ in }) -> Bool {
+            var s = AppSettings()
+            change(&s)
+            return PeekTrigger.popUpPeeks(url, from: Self.page, inBackground: background, reopenedFromBlocked: reopened,
+                                          fromPinned: pinned, settings: s)
+        }
+        #expect(peeks())
+        #expect(peeks(Self.same))
+        #expect(!peeks(pinned: false))
+        #expect(peeks(pinned: false) { $0.peekInEveryTab = true })
+        #expect(!peeks(background: true))
+        #expect(!peeks(reopened: true))
+        #expect(!peeks { $0.peekLinksToOtherSites = false })
+        #expect(!peeks("about:blank"))
+        #expect(!peeks(""))
+    }
+
     /// Inside the Peek (GitHub #202).
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/202")) func aNewTabLinkInsideThePeekLeavesIt() {
         #expect(PeekTrigger.leavesPeek(Self.other, shiftClick: false, newTab: true))
@@ -59,5 +82,23 @@ struct PeekTriggerTests {
         #expect(!PeekTrigger.leavesPeek("", shiftClick: false, newTab: true))
         #expect(!PeekTrigger.leavesPeek("cra://settings", shiftClick: false, newTab: true))
         #expect(!PeekTrigger.leavesPeek("javascript:alert(1)", shiftClick: false, newTab: true))
+    }
+
+    /// A pinned Reddit tab's comment picture (target=_blank to preview.redd.it) peeked the comment again: the Peek
+    /// loaded the picture's address afresh, with no referrer, and Reddit sends such a request to the comment.
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/1545"))
+    func aNewTabLinksPeekHostsTheEnginesPage() {
+        #expect(PeekPage.engineMakes(newTab: true, shiftClick: false, webKit: false))
+        // The Peek it fills is the one the link always took: popUpPeeks decides as opens does for a new-tab link.
+        var settings = AppSettings()
+        settings.peekLinksToOtherSites = true
+        settings.peekInEveryTab = false
+        #expect(PeekTrigger.popUpPeeks(Self.page, from: Self.page, inBackground: false, reopenedFromBlocked: false,
+                                       fromPinned: true, settings: settings)
+                == PeekTrigger.opens(Self.page, from: Self.page, shiftClick: false, newTab: true, fromPinned: true, settings: settings))
+        // A plain link to another host, a Shift-click and WebKit's link: the Peek loads the address.
+        #expect(!PeekPage.engineMakes(newTab: false, shiftClick: false, webKit: false))
+        #expect(!PeekPage.engineMakes(newTab: false, shiftClick: true, webKit: false))
+        #expect(!PeekPage.engineMakes(newTab: true, shiftClick: false, webKit: true))
     }
 }

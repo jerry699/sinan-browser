@@ -34,6 +34,11 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
 - [O] Every space owns one pinned container and one unpinned ("Today") container; ordering = childrenIds; folders nest via parentID.
 - [O] A pinned tab keeps savedURL/savedTitle as its home; strings: resetTab, resetCurrentTab, replacePinnedTab,
   PinnedTabNavigationProfile, renamePinnedTabsEnabled=1.
+- [O live] Arc 1.177.0, 5 Dec 2026 (a page on 127.0.0.1, then its server stopped and a reload failed with connection
+  refused): while the error page shows, the row shows the host, 127.0.0.1. StorableSidebar.json keeps the last good
+  page's savedTitle through the failure, and the row shows that title again when the page loads. Cra saved the error
+  page's title as the tab's name. Cra: ErrorPageTitle and SidebarItem.errorPageTitle, pinned by ErrorPageTitleTests
+  and Tests/Scenarios/failed-page-keeps-title.scenario.
 - [O] Section chrome: UnpinnedSectionDivider/Header (the line between pinned and Today), SidebarClearButton,
   SidebarTidyButton, SidebarPlusButton (new tab button with menu: newTab/newFolder/newEasel/newNote/newSpace),
   PinnedSectionExpansionState, spacesWithCollapsedPinnedSections.
@@ -55,6 +60,9 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
   focusNextSpace/previous, LinkRouting rules (URL match -> space or Little Arc), per-space profile.
 
 ## Archive (StorableArchiveItems.json)
+- [O live] Rapid archive, Arc 1.175.0 (7 Dec 2026, #1347). In an incognito window with nine local pages,
+  eight clicks on the first row’s × with the pointer held still (166–185 ms between presses) left one tab.
+  In the 2x screen recording, the outgoing title fades as the next row moves up. The next click still archives it.
 - [O] { archivedAt, reason: manual|auto, source: space{id}|littleArc|standaloneSidebar|unknown, sidebarItem: <copy> }.
 - [O] Auto-archive thresholds enum: twelveHours, twentyFourHours, sevenDays, thirtyDays (this Mac: sevenDays, per profile).
 - [O] Actions: viewArchive, clearArchive, reopenClosedTab, resetSpace, archiveTab.
@@ -1252,6 +1260,10 @@ Duplicate pressed over AX, StorableSidebar.json read after each.
   32 pt tile) and −/+, "Tap to pick a color for this space" while it has none; nine 24 pt swatches 29.5 pt apart
   between arrows (#F1EAE5 #E69FBA #9E749B #E1686F #EF8C62 #F2D66D #73E59C #7FB8D6 #666786); a 224 × 15 pt wave
   slider and a dotted dial.
+- [O screenshots] The dial at no grain (Arc 1.175, #1293's captures, dark card 42 in sRGB): its centre is an empty
+  41 pt ring in the unlit dots' tone (both 82, white at 19 %), every dot unlit, the knob at twelve o'clock; with any
+  grain the centre is the texture disc and the dots up to the knob are lit (167, 59 %). Cra drew the disc at 15 %
+  grain even at none (#1304): `SpaceStyleControls.dialCentre`, scenario `theme-editor-no-grain`.
 
 ### Profiles and spaces: who shares cookies (Arc 1.171, live in a fake-home copy, 3 Nov)
 - [O] A space's cookies, logins, history and extensions are its profile's. Every space is on Default
@@ -1386,6 +1398,10 @@ File ▸ Open Command Bar on an open tab, its field set over AX, the `commandBar
   command bar, as with nothing picked; the picks stay picked, and Esc closes the bar and the empty pane. Arc has no
   key for the picks: Open in Split View in their menu is the only way to split them. Esc doesn't clear Arc's picks.
   Cra: ⌃⇧= unchanged; the menu row is pinned by Tests/Scenarios/picked-tabs-split.scenario.
+- [O live] Arc 1.175, 5 Dec 2026 (issue #1226, a Blank Window with example.com): View ▸ Add Split View, then one real click
+  on the example.com pane closes the command bar and the empty pane together; Esc does the same. Cra closed only the
+  bar. Cra: a bar dismissed without a pick closes its empty pane (EmptyPaneBar), pinned by
+  Tests/Scenarios/split-empty-pane-escape.scenario and split-empty-pane-click.scenario.
 - [O strings] The warning is Arc's Dialogs.SheetWindow (`showDialogSheetDeprecated(message:buttonTitle:icon:
   cancelButtonText:suppressionButtonText:informativeText:)`), "Alert title on privacy confirmation window for sharing
   tab collections": "Send this <type> to anyone, on any browser." with the type "Folder" for a folder and for picked
@@ -1800,6 +1816,11 @@ A screen recording of Arc 1.176.0 beside Cra, 54 frames read one by one, and the
   button is white 0.30 at rest over a dark space and black 0.38 over a light one (SidebarTones.todayClear), the
   palette's primary text under the pointer, and its tip is "Clear Today tabs" with Clear Today's keys (⇧⌘K unless
   rebound).
+- [O, #1331, the reporter on Arc] A floating sidebar (hidden, brought out from the window's edge) shows these
+  hover-only controls the whole time it is out; only the docked sidebar waits for the pointer over it. Arc keeps the
+  floating sidebar out with the pointer up to ~256 pt beside the window (below), so the pointer isn't over it then.
+  Cra: SidebarHover.controlsShown (CraCore), true while SidebarView sits in the FloatingSidebarPanel; moving between
+  the panel and the window re-reads where the pointer is, since no exit comes for the window it left.
 
 ### Pressing a sidebar row (Arc 1.172.1, 11 Nov 2026, static: method lists and disassembly)
 
@@ -2136,10 +2157,11 @@ search results) or cosmetic ad slots; requests from service workers and extensio
   deltas (flick > 0.8 pages/s or past half a page changes space). `PagedSpaceBackground` mixes the two spaces'
   gradients by progress. 0.4 s is a design choice, not a Dia measurement.
 - [O] Window buttons: Dia's `Window.PlatformWindow` overrides only key/main bookkeeping, `styleMask` (pass-through)
-  and `_usesCustomDrawing` (returns NO); no active-appearance override. Cra keeps its buttons coloured while
-  inactive by overriding AppKit's private `_hasActiveAppearanceForStandardWindowButton:` (checked on a test window).
-  macOS 26's glass buttons, which Cra gets since it records SDK 27.2 (#876), ignore that hook and ask the window's
-  `_hasActiveAppearanceIgnoringKeyFocus`, so `CraWindow` answers that too, except to `ActiveAppearanceProbe` (#1107).
+  and `_usesCustomDrawing` (returns NO); no active-appearance override. Cra kept its buttons coloured while
+  inactive by overriding AppKit's private `_hasActiveAppearanceForStandardWindowButton:` and, for macOS 26's glass
+  buttons (SDK 27.2, #876), `_hasActiveAppearanceIgnoringKeyFocus` (#1107). Since #1321 (Victor, 7 Dec 2026: Apple's
+  apps, not Arc) `CraWindow` keeps AppKit's answer, grey while inactive; only the floating sidebar's panel answers
+  those hooks, with its browser window's answer (`WindowLights`), since it carries that window's buttons.
 
 ## Arc Settings window (Arc 1.172.2 build 90755, 11 and 12 Nov 2026)
 
@@ -2369,7 +2391,9 @@ the arm64 slice. [O] = observed, [I] = inferred.
   update...", errors with "Download manually". ReleaseNotesView CSS: -apple-system 12px, rgb(20,20,20) / white in
   dark, li line-height 20px, links #458AFF, margin 12px 8px 16px 0.
 - [O] Check for Updates…, observed live (AX menu press, window-id capture): the Arc menu reads About Arc / Settings… /
-  Share Arc / Set as Default Browser / Import from Another Browser… / Check for Updates… The up-to-date window is
+  Share Arc / Set as Default Browser / Import from Another Browser… / Check for Updates… (Share Arc opens the
+  ReferralCodeFeature's "Share Arc with a friend" sheet, `ReferralCodeMenuProvider` / `ReferralCodeDialogSheetWindow`;
+  Cra ▸ Share Cra opens Share Cra with a Friend there, `AppMenu`.) The up-to-date window is
   270 × 342 with no title (traffic lights only), window background, the app icon 64 pt (84 pt AX frame at y 53, art
   x 109–160 y 69–120), "Arc" 24 pt bold label colour (frame y 147, 30 tall), "1.170.0 (89123)" 11 pt (y 175, 16
   tall), "Your browser is up to date" 13 pt (y 209, 208 wide), both white 50% in dark mode; "Close" button fill
@@ -3539,6 +3563,12 @@ curves fitted per frame. "p" = Library reveal progress, 0 = space, 1 = Library o
 - [O, #942, the reporter's second recording] Past the Library (rubber band) the rail flexes: 48 pt of overscroll
   moved the Media label, the grid and the rail panel's right edge 48 pt, and its left edge none (the panel's
   gradient stretches). Cra: `LibrarySwipe.railStretch`, the rail's wash reaching back to the column's edge.
+- [O, #1254 follow-up] In the [docked-sidebar comparison](https://github.com/user-attachments/assets/b4c0a097-d02c-4646-b9a7-6c714631fd6d)
+  (Arc is the right column; times are clip timestamps, not settle measurements), the Space's window controls are clear at
+  1.33 s, faint under the incoming Filter at 1.58 s, and gone at 2.08 s. The Library's controls come in on its own row
+  at 2.17 s. In the Cra 0.1.65 reference (left column) the controls stay bright in a fixed position above Search and Filter.
+  Cra uses the existing Space row fade for the outgoing controls, and the Library row's offset for the incoming ones;
+  this does not change the swipe travel, settle or the hidden-sidebar transition.
 - [O, #942] An incognito window swipes into its Library too, and that Library has Media, Downloads and Easels only
   (the reporter). Cra: `LibrarySwipe.pages(incognito:blank:)`, `LibraryPage.offered(incognito:)`.
 - [O] Commit, slow release (no velocity): p > 0.5. 412 px (p 0.494) snaps back, 424 px (0.508) opens; the same 0.5
@@ -3681,6 +3711,13 @@ one in front, the Tabs menu opened over AX and captured, ⌘O posted to Arc's pi
   gone, and the action is "Open Little Window or Peek in…" under Tabs in Settings ▸ Shortcuts. ⌘O from a Peek
   expands it into the parent window's space (scenario little-window-open-in-row).
 
+### The ⌘O icon in the toolbar and Tabs menu (Arc 1.176.1, 9 Dec 2026)
+
+- [O] Opened example.com in Little Arc on macOS 27.2.1 with Personal (🏠) as the destination. Captured the toolbar,
+  then opened Tabs over AX and captured the menu with the same Little Arc in front. The toolbar showed “Open in
+  Personal” with ⌘O and a picker chevron. The Tabs row showed 🏠 to the left of “Open in Personal” and ⌘O on
+  the right. This comparison covers an emoji Space.
+
 ## ⌘Return in the command bar and closed folders that keep their tab (Arc 1.171, 2 Nov 2026, issue #85)
 
 Victor's Arc, a window of my own (File ▸ New Window over AX, closed afterwards), keys posted to Arc's pid while it
@@ -3821,6 +3858,11 @@ Reported on #233: in Arc a mouse's back and forward buttons over the sidebar swi
   2, `otherMouseUp` with button 3 and with button 4.
 - [O live] (contributor, 12 Nov 2026) Back on the first space brings the Library in and forward takes it out,
   as a swipe does, and the ends don't wrap. [U] What the Bool gate is.
+- [O live] Spaces ▸ Previous Space / Next Space (⌥⌘← / ⌥⌘→; MainMenu.nib commands `focusPreviousSpace` /
+  `focusNextSpace`), Arc 1.176.1, Victor's Arc with two spaces and the sidebar docked (`sidebarMode` anchored), the
+  menu items pressed over AX, 8 Dec 2026 (GitHub #1408): Previous Space on the first space goes to the last space,
+  and Next Space on the last space to the first. No Library. Cra's keys wrap the same way (`WheelSpaceSwitch.menuTarget`);
+  the wheel, a swipe and the mouse's back button keep the Library before the first space.
 - Cra: `MouseButtonSpaceSwitch` (CraCore) maps 3 → −1 and 4 → +1. The window's `otherMouseUp` monitor, over the
   sidebar (docked or floating, not a Little Window), turns the sidebar's page like the wheel (`stepSidebarPage`: the
   Library before the first space, no wrap) and swallows the event; anywhere else the event goes on. Scenarios
@@ -3917,7 +3959,9 @@ doesn't pick a tab, and the selection saved in StorableWindows.json wasn't alway
 - [O] Arc goes back to the tab shown just before the closed one, if its page is still loaded: D → A, close A → D
   (not S, the tab A was opened from, loaded or not); S → P2 → close P2 hands back to S only while S is loaded.
 - [O] Only that one tab counts. D → A → B, close B → A, close A → C (the neighbour above), not D: Arc doesn't
-  walk further back. A previous tab without a page doesn't count either: one restored from `itemLastActiveDates`
+  walk further back. Measured again in Arc 1.176.1 (9 Dec 2026, #1443, Victor's Arc, a File ▸ Blank Window driven
+  over AX: Today V, Z, X, Y, Next Tab Z → X → Y, Previous Tab X → Z, close Z → X, close X → V, not Y). A Blank Window
+  has no Pinned section in 1.176.1 (Pin/Unpin Tab does nothing there), so the pinned case wasn't repeated. A previous tab without a page doesn't count either: one restored from `itemLastActiveDates`
   that hasn't loaded since launch, or a pinned tab closed with ⌘W (Arc never reloads it on a later close).
 - [O] Otherwise a Today tab hands over to its neighbour, the one above first (B → C, D → A), the one below at
   the top (C → A), loaded or not. The last Today tab hands over to nothing, with pinned tabs still in the
@@ -3930,8 +3974,8 @@ doesn't pick a tab, and the selection saved in StorableWindows.json wasn't alway
   Favorites visited before, one further each time (F1, F2, F3 in turn: ⌘W → F2, ⌘W → F1), as reported on Discord
   (26 Nov 2026, #870), not measured here. Cra: a Favorite closed with ⌘W never counts as a tab to go back to
   (`CloseSuccessor.counts`, as ⌃Tab leaves it out, #784), and a Favorite's ⌘W walks the window's `ShownTabs`, newest
-  first, to the first tab still loaded in the space (`CloseSuccessor.afterDeselectedFavorite`). Today and pinned-tab
-  closes keep the one-step rule above.
+  first, to the first tab still loaded in the space (`CloseSuccessor.afterDeselectedFavorite`). Since #1443 (Victor,
+  9 Dec 2026) Today and pinned-tab closes walk back the same way instead of Arc's one step, Cra's own.
 - [O] The tab a close hands over to loses its unread mark, as when it is picked.
 - [O] Splits (a `splitView` item needs `layoutOrientation`, `focusItemID` and `itemWidthFactors`, as Arc saves it;
   without them Arc moves the split into a pinned "Recently recovered" folder): a split row as the neighbour opens the
@@ -3944,8 +3988,12 @@ doesn't pick a tab, and the selection saved in StorableWindows.json wasn't alway
 - [O] Command bar "Move to Today in <space>" on the open tab: the window follows, and the space it left has nothing
   selected when you come back (C → B, move B, Previous Space → nothing; not C, not the neighbour A).
 - [?] Not measured: Move to ▸ on a tab open in another window.
-- Cra: CloseSuccessor (CraCore) with SidebarStore's per-window `previousTab` (not saved; set in `updateWindow`
+- Cra: CloseSuccessor (CraCore) with SidebarStore's per-window `ShownTabs` (not saved; added to in `updateWindow`
   whenever what the window shows changes) and `hasPage` (a window's browser manager has the page). A tab put to sleep has no page, like Arc's unloaded tabs.
+  Cra's own, not Arc (#1443, Victor 9 Dec 2026): a close walks back through every tab the window showed, newest first,
+  past closed, unloaded and other-space ones, to the first still loaded in the space, as a Favorite's ⌘W does, before
+  falling back to the Today neighbour. So pinned P1 → P2 → new tab, ⌘W, ⌘W shows P1 (Arc: nothing), D → A → B, close
+  B, close A shows D (Arc: C), and the space round trip above shows Y (Arc: W).
   `activeTabBeforeCreationID` is still saved and imported but no longer picks the next tab.
 
 ## The loading bar above the card (Arc 1.171, 2 Nov 2026, PR #130, Kevin McKelvin's 60 fps recordings)
@@ -4107,6 +4155,15 @@ properties {URL:…}`) on a local server that answers after 40 s; window capture
   it (GitHub's dark page, 15 → 41–46 below the pad).
 - Cra: `ThemeEditorReveal` (the spring, the anchor at the click's height) and `ThemeEditorCard` (the theme at 0.42
   over the HUD material, 27 + 0.52 × backdrop, leaves Arc's 0.3), scenario `theme-editor-reveal`.
+
+## Theme editor dismissal on navigation (10 Dec 2026)
+
+- [O live] Frame-by-frame review of the reporter's Arc recordings: during a committed Space
+  swipe, the card starts closing around 3.15 s in the clip and is gone by 3.32 s (about 170 ms).
+  In the Library clip it is already closing as the Library moves in, around 5.83–5.96 s (about
+  130 ms). These times bracket the visible motion; they are not configured animation durations.
+- [O live] The card shrinks toward its leading, sidebar-side opening point and fades before
+  disappearing, with no narrow residual strip.
 
 ## The theme editor's presets and commit (Arc 1.171, 4 Nov 2026, issue #170, asset catalog + strings)
 - [O static] The swatches are named colours in `ARCClients_BaseAssets.bundle`'s Assets.car (`assetutil --info`),
@@ -4344,6 +4401,13 @@ event with `shiftClickModalEntryPointEnabled` set for the run, AX frames and 60 
   ⌘-click opened a background Today tab. A Shift-click peeked, same host or not, also from a Today tab.
   With `modalEnabled` unset (Victor's defaults) the pinned tab's link to localhost opened a new tab.
   Cra: PeekTrigger (CraCore).
+- [O live, 8 Dec 2026, Arc 1.176.1, GitHub #1371] A pop-up with features from a pinned tab: offline Arc (fake home,
+  `modalEnabled` set, network denied but loopback), a pinned tab on `pin.lvh.me` whose click ran
+  `window.open('http://away.lvh.me/…', 'signin', 'popup,width=480,height=560')`, HID click. It opened in a Peek
+  (✕, Expand and Add To Split beside the card), not a 480 × 560 window and not a Today tab: the page reported
+  1171 × 994, `window.toolbar.visible` false, `window.opener` set, and its postMessage reached the pinned page.
+  Cra (#1371): PeekTrigger.popUpPeeks; BrowserManager asks the window (browserManagerPeekPopupHost), which hosts
+  Chromium's pop-up page in the Peek, so the opener stays. Cra had made it a Today tab.
 - [O] Inside the Peek, links to either host loaded in the Peek. A click on another sidebar row closed the
   Peek and opened that tab. ⌘W closed it, and ⇧⌘T right after brought the Peek back over the pinned tab.
   ⌘O and Expand made it a tab at the top of Today. Add To Split from the pinned tab left the pinned tab
@@ -4471,6 +4535,45 @@ Shift-click on a lab page's link, then HID clicks and drags; Peek open or closed
   and coloured traffic lights after a click in the Peek, edge clicks 1–3 pt in keep it and 4 pt in close it,
   and a drag from 2 pt inside resizes with the Peek open.
 
+## Capture in Portrait Mode (Arc 1.176.1, 7 Dec 2026, GitHub #1295, offline Arc on a fake home, 2x)
+
+Offline Arc ("One space" rig, network denied, defaults exported and imported back), a local page with
+`theme-color` #1F6FEB, the menu pressed over AX, the popover read over AX and captured, the clipboard read after
+its button (and the user's clipboard put back).
+- [O] "Portrait" is a camera's Portrait mode, not a phone: ContentPanel's `WindowScreenshot` (`…ViewModel`,
+  `…PopoverContent`, `…ColorSlider`, `CircularSelectionButton`, `…WatermarkToggle`, `…PreviewImage`). The image is
+  the page as laid out in the window (its desktop layout), framed on a background.
+- [O] Where: File ▸ Capture in Portrait Mode, and in Developer Mode the developer bar's Capture Window button
+  (`window-screenshot-icon`), before Capture. A normal site's Site Control Center has Share, New Boost, Capture a
+  portion of this page, Capture the full page only (the binary's "capture in Portrait Mode button in the site control
+  center" tooltip string is not shown there in 1.176.1).
+- [O] The popover is an NSPopover (AXPopover, 286 × 246 window, 260 × 220 content). From the menu it hangs off the
+  page's left edge, arrow at the page's middle (over the sidebar in a big window; centred over the page in a Little
+  Arc with no room to its left); from the developer bar under the button. Content (pt): a dark 240 × 32 button
+  "Capture in Portrait Mode" at 10,10 (#272727 to #161616, 1 px light top edge); the 240 × 128 preview at 10,50,
+  ~10 pt corners, the page 140 pt wide in it (AX 140 × 73 and 140 × 92) in a thin glass ring, no watermark text;
+  the watermark switch, a 32 pt tile at 14,142 (`window-screenshot-watermark-on/off`, Arc's logo, crossed out when
+  off); then on one line at y ≈ 198: the website dot (17 pt, the site's colour), the slider (176 × 12 pt at 42,192,
+  a capsule; knob a 10 pt white circle) and the wallpaper dot (16 pt thumbnail). The chosen dot sits in a 24 pt
+  white ring. The button closes the popover and shows "Screenshot Copied to Clipboard".
+- [O] Remembered in Arc's defaults: `portraitCaptureBackground` (2 = wallpaper on Victor's Arc),
+  `portraitCaptureColorPercentage`, `portraitCaptureHidesWatermark` (written when switched).
+- [O] The image (JPEG + TIFF on the clipboard): always 5088 px wide; the page scaled to 4320 px wide with 384 px of
+  background on every side (5088 × 3036 for a 2520 × 1323 pt page, 5088 × 3624 for 1387 × 917). Around the page a
+  17 px ring of white at ~50 % with a 2 px rim at ~88 %, 18 px round outside; the page's corners ~10 px; no shadow.
+  "Captured with Arc" (`ArcCaptureWatermark`, 254 × 32 pt) 60 px tall, white at ~80 %, centred in the bottom margin.
+  The wallpaper fills the image (aspect fill).
+- [O] Use Website Color: a gradient from 22/223/254 (left) to 29/115/254 (right) on the #1F6FEB page, slightly
+  bluer at the bottom: the colour at full brightness, 30° of hue back toward cyan on the leading side.
+- [O] The slider's track, every 5 %: 255/217/216, 255/192/210, (knob), 254/127/195, 238/112/191, 222/101/180,
+  249/96/154, 255/78/111, 255/76/79, 255/94/55, 255/118/23, 255/159/3, 255/198/1, 241/228/29, 164/250/80,
+  36/254/118, 0/246/181, 13/217/233, 64/181/241, 91/142/208, 98/116/181.
+- [U] The image Arc makes from a slider colour (clicks on the track missed in two runs); Cra gives it the website
+  colour's gradient. Whether the address menu lists Capture in Portrait Mode (the string is there; the right-click
+  didn't open the menu in the run).
+- Cra: `PortraitCapture` (CraCore: layout, colours, choices), `PortraitCapturePopover` (the popover, the renderer,
+  "Captured with Cra" with Cra's mark), `PageCommands.capturePortrait`; scenario portrait-capture.
+
 ## Capture (Arc 1.171, 4 Nov 2026, X request, Swift metadata + strings + offline Arc at 2x, 120 fps recordings)
 - [O metadata] Module `Capture`: ContentCaptureViewController holds ContentCaptureView (grayscale and darkened layers with
   shape masks, a lens ShadowView, a camera cursor view, single/double click and pan recognizers, an Esc monitor,
@@ -4597,6 +4700,9 @@ Apple Intelligence is on, so it's free and nothing leaves the Mac).
   that group where new tabs go, its top, while "Open background tabs below the current tab" is off; it went to the top
   of Today before, out of the group. Arc opens a link's tab right below its source (#532), so it stays in the group
   there too. `LinkTabPlacement.inTabGroup`, scenario `tidy-group-links`.
+  With Settings ▸ Tabs ▸ "Open folders on cards" on (Cra's own, after Dia, 2 Dec 2026) a link behind the page goes into
+  any group in Today it came from, a group a person made or a ⌘-click group too, at any depth, as Dia opens it: its top
+  or its end, as "New tabs at the top" says; `LinkTabPlacement.inGroup`, scenario `tab-group-link-end`.
 - [?] Not seen: Arc's real grouping (the server is gone), what Arc does with a model answer naming an existing
   group, whether a header can be dragged, and the arrow Arc sometimes draws before "Clear" (offline copy).
 - [O static, Arc 1.173.1, 16 Nov 2026, `strings` on the arm64 binary] Next to `createUnpinnedTabGroups()` sit the
@@ -5007,9 +5113,19 @@ Read from the arm64 slice's Swift field metadata (`__swift5_fieldmd`, case and f
   hoverStyleEnabled }` (paging arrows, `EditColorButtonsView` − / +, `LightDarkToggleView`, each with
   `shouldEnableButtonHover`), `PadWheel { _isDraggingKnob, _isKnobHovered, _knobPositionAtDragBegin }`,
   `SpaceStyleColorPadView { _isPadButtonsHovered, _isDraggingKnob, _isKnobHovered }`.
-  [?] Not measured: the hover/press scales and the hover colour. Cra (#189): swatches and knobs scale 1.08 hovered,
+  [O live] Measured on Arc 1.175 (5 Dec 2026, #1220; theme editor opened with Spaces ▸ Edit Theme…, the pointer moved
+  with cliclick, `screencapture -V` of the 382 × 534 pt editor at 2x, ≈ 37 fps): the pointer on ANY pad knob grows
+  every knob, main 45 → 49 pt and small 27 → 30 pt (× 1.1), in ≈ 0.1 s, back in ≈ 0.12 s once it leaves; the pad
+  outside the knobs grows nothing. The sun or moon under the pointer gets the chosen one's tile in the same fill
+  (#696552 over the pad's #545037, as Auto's) in ≈ 0.1 s, and its glyph grows ≈ × 1.06 (sun 16.7 → 17.8 pt across,
+  moon 16 → 16.8); the glyph's ink stays at ≈ 0.5 over either background. The chosen Auto's sparkles twinkle with
+  or without the pointer: its two small stars shrink almost away and come back, one cycle every 1.5 s.
+  [?] Whether a chosen sun or moon moves the same way (choosing one changes Arc's one appearance setting).
+  Before that, not measured: the hover/press scales and the hover colour. Cra (#189): swatches and knobs scale 1.08 hovered,
   0.92 pressed (ease-out 0.12 / 0.10 s, the reporter's estimates); arrows, − / +, Auto / Light / Dark get +0.3 white
-  on hover; pointing hand on the arrows, open hand over a knob, closed hand while dragging one; none with Reduce Motion.
+  on hover; pointing hand on the arrows, open hand over a knob, closed hand while dragging one; none with Reduce Motion. Cra (#1220): every knob 1.1 while the pointer is on any of them (a held one 0.92); Auto / Light /
+  Dark get the chosen one's tile and a 1.06 glyph instead of the brighter ink (`SpaceStyleControls`). The sparkles'
+  twinkle isn't copied yet.
 - [O metadata] Sidebar drops: `SidebarDropTarget = tabList(…) | appTray`, `SidebarDropTargetRegion = left | right`,
   `SidebarDropOperation = move | copy`, the window action `draggedToCombineSplitCompatibleItems(…)`. No drop makes a
   folder: `createFolderFromItems` / `createFolderFromSelection` are the menus' "New Folder with N Items". Cra (#191):
@@ -5249,6 +5365,9 @@ Read from the arm64 slice's Swift field metadata (`__swift5_fieldmd`, case and f
   ⌘S; icon centred 27.5 pt in, 13 pt semibold title at 50.5 pt, shortcut "⌘ R" ending 21 pt from the right. It
   opens with the first enabled row highlighted; the highlight follows the pointer over enabled rows and clears over
   a disabled row, the padding or outside; ↓/↑/Esc did nothing; a click outside or on ✕ closes it.
+- [O user screenshot, Discussion #1336, 7 Dec 2026] On a Developer Mode page (developer bar with the full https URL)
+  the narrow ••• lists four rows: Reload ⌘R, Force Reload ⇧⌘R, Clear Cookies (no shortcut, two chasing arrows),
+  Toggle Sidebar ⌘S. Cra: `SidebarMoreMenu.rows(developerMode:)`, Force Reload with Cra's double-headed ↻.
 - [O] Tones: fill = black + 15 % shadedDark, hovered row = fill + 41 % shadedDark + 13 % white. Yellow "Lab"
   (0.437, 0.336, −0.080): (17, 13, 0) and (81, 70, 26); blue JYSK (0.122, 0.166, 1.026): (5, 6, 39) and
   (47, 51, 145), predicted (5, 6, 39) and (47, 52, 147). Disabled text (121, 120, 129); a shortcut ≈ white 30 %.
@@ -5285,6 +5404,10 @@ ScreenCaptureKit region recorder that also drives the pointer and logs each move
   during the wait; it used to delay the first frame), and the spring starts 25 ms late so its first frames reach
   the screen (they appeared 25–55 % out). Cra measured after (120 fps, built-in display): first frame ~165–185 ms
   after the pointer arrives, at 16 %, then Arc's curve a frame ahead; the 86 ms brush shows nothing.
+  #1229 (reporter, 60 fps, same Mac: Arc ~0.25 s, Cra ~0.38 s from the edge to the first move): a pointer resting
+  in the strip sends no events, so the wait ended at the poll's next look, 0–43 ms after the 0.1 s with its 10 ms
+  tolerance (~20 ms on average). `FloatingSidebarRevealDwell.due` now says when it ends and the controller looks
+  once then, with no tolerance (`lookWhenTheWaitEnds`).
 - [O 120 fps] Reveal motion (right edge per frame, jump-in): 2, 64, 99, 132, 162, 188, 209, 227, 241, ·, 260, 265,
   269, 271, 273 (peak ~117 ms), back to 269 by ~230 ms. Fitted spring (mass 1): stiffness 759, damping 46.3,
   initial velocity 23.3 (ζ 0.84), every frame within 9 pt.
@@ -6042,3 +6165,27 @@ page and pressed with posted Return / ⇧⌘Return / ⌘Return, beacons to a loc
   site (Gmail) wasn't tried. Cra (#1103, Victor's call, not Arc): Cra's card asks with or without a click
   (patches/cra-link-handlers.patch), an allowed site gets the links (bridge LinkHandlerPage), and Settings ▸ Links ▸
   Websites… lists them (LinkHandlerSites).
+
+## The sidebar's address field with no tab (GitHub #1400, 8 Dec 2026)
+
+Measured from the reporter's capture of Arc beside Cra (dark space, 164 pt sidebar, 2.7 px a point); no Arc was run.
+
+- [O] The field is a magnifier and "Search..." (three periods: the dots are spaced wider than an ellipsis glyph's), in
+  the address's 13 pt. It isn't the Command Bar's "Search or Enter URL…", which stays on the bar, the address panel
+  and the toolbar.
+- [O] Magnifier: 11.8 pt of ink, its middle 17.5 pt from the field's left edge and centred in its height; a ring
+  10.65 pt across, 1.4 pt stroke, and a short 45° handle with a round end, about 1 pt past the ring (SF's
+  `magnifyingglass` reaches about 2 pt). Text ink from 34 to 87 pt.
+- [I] Tones on that dark space: the glass about white 0.38, the text dimmer, about 0.3. A light space wasn't captured.
+- Cra: `SidebarAddressField` and `SidebarTones.addressPlaceholder` (CraCore), `sidebar-empty-search-field` scenario.
+
+## A sign-in field that offers passkeys (Arc 1.176.1, offline, 9 Dec 2026, GitHub #1435)
+
+Offline Arc (fake home from `scripts/perf/xbench/prep.sh arc`, a fresh Chromium profile with no extensions, network
+only to localhost, defaults exported and imported back), a local page on localhost with an
+`autocomplete="username webauthn"` field and a conditional `navigator.credentials.get` (conditional mediation
+available), opened in a Little Arc window and the field clicked with the real pointer.
+- [O live] Arc shows Chrome's own autofill entry under the field: one dark row, the devices glyph and "Use Passkey
+  from another device", with the popup's arrow at the click. Arc does not hide it. On Victor's Arc, 1Password takes the
+  request over and shows its own bar instead, so that Arc shows no Chrome entry: the extension's doing, not Arc's.
+  Cra: keeps Chrome's entry (docs/release-checklist.md, #1435).

@@ -9,6 +9,7 @@ struct ShortcutsPane: View {
     let nav: SettingsNavigation
     let actions: SettingsActions
     @Environment(KeyBindingRegistry.self) private var bindings
+    @Environment(SidebarStore.self) private var store
     @State private var query = ""
     @State private var selectedID: String?
 
@@ -62,7 +63,12 @@ struct ShortcutsPane: View {
 
     /// Every action but Help's, by name; the ones the user changed first, as Arc's "Customized Shortcuts".
     private var visible: [(title: String, actions: [KeyAction])] {
-        let all = bindings.actions.filter { $0.section != .help && ShortcutSearch.matches(query, name: $0.name, shortcuts: $0.shortcuts) }
+        // The commands of cards only while Open folders on cards is on (TabGroupEdits.offers).
+        let cards = store.settings.folderCards
+        let all = bindings.actions.filter {
+            $0.section != .help && TabGroupEdits.offers(action: $0.id, cards: cards)
+                && ShortcutSearch.matches(query, name: $0.name, shortcuts: $0.shortcuts)
+        }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         let customized = all.filter { bindings.isOverridden($0.id) }
         let rest = all.filter { !bindings.isOverridden($0.id) }
@@ -71,7 +77,9 @@ struct ShortcutsPane: View {
 
     private func conflicts(of a: KeyAction) -> [KeyAction] {
         guard let s = a.primary else { return [] }
-        return bindings.actions.filter { $0.id != a.id && $0.shortcuts.contains(s) }
+        // A key shared with a command cards hide while they are off is no conflict (TabGroupEdits.offers).
+        let cards = store.settings.folderCards
+        return bindings.actions.filter { $0.id != a.id && $0.shortcuts.contains(s) && TabGroupEdits.offers(action: $0.id, cards: cards) }
     }
 
     private var list: some View {
@@ -308,6 +316,7 @@ enum ShortcutDescriptions {
         ChatGPTCommandBar.actionID: "Compose a ChatGPT message in the Command Bar.",
         "print": "Print the page.",
         "installApp": "Make the page an app of its own, with its own window and Dock icon.",
+        "notifyMe": "Have Cra check the page now and then, and tell you when what you described shows up.",
         "copyURL": "Copy the page’s URL.",
         "copyURLMarkdown": "Copy the page’s title and URL as a Markdown link.",
         "pasteAndGo": "Open the copied link as a new tab, or search the copied text. In a text field it just pastes.",
@@ -316,7 +325,9 @@ enum ShortcutDescriptions {
         "findPrevious": "Jump to the previous match.",
         "toggleSidebar": "Show or hide the sidebar.",
         "toggleToolbar": "Show or hide the toolbar above the page.",
+        "readerMode": "Show the page’s article alone as clean text, or go back to the page.",
         "stop": "Stop loading the page.",
+        ExitShortcut.id: ExitShortcut.summary,
         "reload": "Reload the page.",
         "hardReload": "Reload the page, ignoring cached content.",
         "clearCache": "Clear the browser cache and reload the page.",
@@ -340,7 +351,7 @@ enum ShortcutDescriptions {
         "nextSplitPane": "Focus the next split pane.",
         "previousSplitPane": "Focus the previous split pane.",
         "nextSpace": "Switch to the next space, or out of the Library to the first one.",
-        "previousSpace": "Switch to the previous space. On the first space, open the Library.",
+        "previousSpace": "Switch to the previous space. On the first space, go to the last one.",
         "editTheme": "Open the space’s theme editor: its colours, grain and light or dark.",
         "renameSpace": "Give the current space a new name.",
         "changeProfile": "Pick the profile the space’s sign-ins, cookies and extensions come from.",
@@ -357,7 +368,10 @@ enum ShortcutDescriptions {
         "favoriteTab": "Add the tab to the favorites grid.",
         "renameTab": "Give the tab a name of your own.",
         "duplicateTab": "Open a copy of the tab.",
+        "newGroupWithTab": "Put the current tab in a new group in its place, with the group’s name ready to type.",
+        "newTabInGroup": "Open a new tab at the end of the current tab’s group.",
         "resetTab": "Return a pinned tab to its original URL.",
+        "unloadTab": "Close the open tab’s page to free memory. The tab stays, and loads again when you open it.",
         "muteTab": "Mute or unmute the tab.",
         "pauseAllMedia": "Pause the audio and video playing in every window, space and profile. Sleeping tabs stay asleep, and nothing starts playing again by itself.",
         "goBack": "Go back a page.",
@@ -368,6 +382,7 @@ enum ShortcutDescriptions {
         "promoteLittleWindow": "Move the Little Window’s or Peek’s page into the space its Open in button names.",
         "closeLittleWindows": "Close all Little Windows.",
         "settings": "Open Settings.",
+        "shareCra": "Copy or share a link that helps a friend move from Arc to Cra.",
         "setDefaultBrowser": "Make Cra the default browser.",
         "importData": "Bring tabs, spaces and extensions over from Arc or Dia.",
         "connectAgent": "Let Claude, Codex, Cursor or another AI agent on this Mac use Cra.",

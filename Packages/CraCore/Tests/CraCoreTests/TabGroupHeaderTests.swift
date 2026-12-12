@@ -56,6 +56,38 @@ struct TabGroupHeaderTests {
         #expect(TabGroupCards.header(.linkGroup, expanded: expanded, cards: cards) == header)
     }
 
+    /// On cards a group a person made below the line, in Today, shows Dia's ✕ under the pointer, as a ⌘-click group's and a
+    /// Tidy Tabs group's do; a pinned one shows none, as in Dia, where it goes by Delete in its menu. A live folder shows
+    /// none. With cards off a folder is Arc's, with its tab count and no ✕, below the line too.
+    @Test func aGroupBelowTheLineOffersTheCloseButtonOnCards() {
+        for expanded in [true, false] {
+            #expect(TabGroupCards.header(.folder, expanded: expanded, cards: true, belowLine: true).close)
+            #expect(!TabGroupCards.header(.folder, expanded: expanded, cards: true, belowLine: false).close)
+            #expect(!TabGroupCards.header(.liveFolder, expanded: expanded, cards: true, belowLine: true).close)
+            #expect(TabGroupCards.header(.folder, expanded: expanded, cards: false, belowLine: true)
+                == TabGroupCards.header(.folder, expanded: expanded, cards: false))
+            for group in [TabGroupCards.Group.linkGroup, .tidyTabs] {
+                #expect(TabGroupCards.header(group, expanded: expanded, cards: true, belowLine: true)
+                    == TabGroupCards.header(group, expanded: expanded, cards: true))
+            }
+        }
+    }
+
+    /// Arc's − on a closed folder's row, "Close This Folder" (#1493, Arc 1.177.0 measured 10 Dec 2026, Discussion #1337):
+    /// only on Arc's folder, closed, while it keeps tabs in sight under it. Open, or closed with nothing in sight, it has
+    /// none and shows its tab count. A ⌘-click group and a Tidy Tabs group have their ✕, a live folder its refresh button,
+    /// and Dia's header on cards neither.
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/1493"))
+    func aClosedFolderWithTabsInSightOffersArcsMinus() {
+        #expect(TabGroupCards.closesTabsInSight(.folder, expanded: false, cards: false, inSight: true))
+        #expect(!TabGroupCards.closesTabsInSight(.folder, expanded: false, cards: false, inSight: false))
+        #expect(!TabGroupCards.closesTabsInSight(.folder, expanded: true, cards: false, inSight: true))
+        #expect(!TabGroupCards.closesTabsInSight(.folder, expanded: false, cards: true, inSight: true))
+        for group in [TabGroupCards.Group.linkGroup, .liveFolder, .tidyTabs] {
+            #expect(!TabGroupCards.closesTabsInSight(group, expanded: false, cards: false, inSight: true))
+        }
+    }
+
     @Test(arguments: headerCases)
     func headers(group: TabGroupCards.Group, expanded: Bool, cards: Bool, header: Header) {
         #expect(TabGroupCards.header(group, expanded: expanded, cards: cards) == header)
@@ -66,6 +98,34 @@ struct TabGroupHeaderTests {
     @Test func aClosedGroupsBoxRoundsAsACardAtItsDepth() {
         #expect([0, 1, 2, 3].map { SidebarFolderCards.cornerRadius(level: $0) } == [10, 6, 4, 4])
         #expect(SidebarFolderCards.Card(first: 0, last: 1, level: 1, bottomPads: 1).cornerRadius == SidebarFolderCards.cornerRadius(level: 1))
+    }
+
+    /// Dia 1.59, 2026-12-04, a neutral group holding 8 closed groups, one in each of Dia's colors: each colored one
+    /// draws its box at rest, the pointer on the page, and the neutral one draws none. So on cards a closed group with a
+    /// color, one of Dia's 7 or a custom one, draws its box at rest and under the pointer, and a closed neutral group
+    /// only under the pointer, as before. An open group's row draws none, its card is the box, and with cards off no row
+    /// draws one.
+    @Test func aClosedGroupWithAColorDrawsItsBoxAtRest() {
+        let colored = GroupColor.dias.filter { $0 != .neutral } + [.custom(0x12A5A8)]
+        for group: TabGroupCards.Group in [.folder, .linkGroup, .liveFolder, .tidyTabs] {
+            let closed = TabGroupCards.header(group, expanded: false, cards: true)
+            for color in colored {
+                #expect(closed.showsBox(color: color, hovered: false), "\(group) \(color) closed, at rest")
+                #expect(closed.showsBox(color: color, hovered: true), "\(group) \(color) closed, under the pointer")
+            }
+            #expect(!closed.showsBox(color: .neutral, hovered: false), "\(group) neutral closed, at rest")
+            #expect(closed.showsBox(color: .neutral, hovered: true), "\(group) neutral closed, under the pointer")
+            for color in colored + [.neutral] {
+                for hovered in [false, true] {
+                    let open = TabGroupCards.header(group, expanded: true, cards: true)
+                    #expect(!open.showsBox(color: color, hovered: hovered), "\(group) \(color) open, hovered \(hovered)")
+                    for expanded in [false, true] {
+                        let arc = TabGroupCards.header(group, expanded: expanded, cards: false)
+                        #expect(!arc.showsBox(color: color, hovered: hovered), "\(group) \(color) cards off, open \(expanded)")
+                    }
+                }
+            }
+        }
     }
 
     /// On cards a closed group's preview ends in a + row that opens a new tab at the group's end. A live folder fills

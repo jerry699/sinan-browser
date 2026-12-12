@@ -338,6 +338,7 @@ public extension AppSettings {
     /// (each Mac's own consent) and the one-time prompts and migrations are each Mac's own.
     func forSync() -> AppSettings {
         var s = self
+        s.sendAnonymousData = true
         s.shareUsageStats = false
         s.crashReports = .ask
         s.askedToShare = false
@@ -349,12 +350,14 @@ public extension AppSettings {
         s.toolbarDefaultMigrated = true
         s.newTabButtonDefaultMigrated = true
         s.commandBarScopeMigrated = true
+        s.splitStacksDefaultMigrated = true
         return s
     }
 
     /// Settings from another Mac, with this Mac's own fields kept.
     func applyingSynced(_ remote: AppSettings) -> AppSettings {
         var s = remote
+        s.sendAnonymousData = sendAnonymousData
         s.shareUsageStats = shareUsageStats
         s.crashReports = crashReports
         s.askedToShare = askedToShare
@@ -363,9 +366,15 @@ public extension AppSettings {
         s.chromeEngine = chromeEngine
         s.perfRecording = perfRecording
         s.perfHidesSiteNames = perfHidesSiteNames
+        // The home page's Default Browser bar is about this Mac (its week's try names an app here), and so is the version
+        // it updated to; the cards and switches sync.
+        s.homePage.defaultBrowserTrial = homePage.defaultBrowserTrial
+        s.homePage.defaultBrowserSnoozedUntil = homePage.defaultBrowserSnoozedUntil
+        s.homePage.whatsNewVersion = homePage.whatsNewVersion
         s.toolbarDefaultMigrated = true
         s.newTabButtonDefaultMigrated = true
         s.commandBarScopeMigrated = true
+        s.splitStacksDefaultMigrated = true
         return s
     }
 }

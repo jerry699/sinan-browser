@@ -20,9 +20,11 @@ struct AgentsPane: View {
                         .padding(.top, 20)
                     statusCard.padding(.top, 16)
                     profilesNote
-                    SettingsHeader(L10n.tr("Connect an agent")).padding(.top, 20)
+                    SettingsHeader("Connect an agent").padding(.top, 20)
                     SettingsCard { MCPAgentTiles() }
-                    SettingsHeader(L10n.tr("What agents may do")).padding(.top, 20)
+                    SettingsHeader("Command line").padding(.top, 20)
+                    SettingsCard { CommandLineRow(server: server) }
+                    SettingsHeader("What agents may do").padding(.top, 20)
                     access
                     answered
                     guide
@@ -57,21 +59,22 @@ struct AgentsPane: View {
                 AgentProfilesLine(model: AgentProfilesModel(store: store, server: server)).padding(.top, 3)
                     .settingsSearchTarget("Profiles agents can access")
                 if !allowed.isEmpty {
-                    HStack(spacing: 6) {
-                        ForEach(allowed.prefix(4)) { agent in
-                            HStack(spacing: 4) {
-                                ArtAgentFace(size: 10, rim: nil)
-                                Text(agent.name).font(.system(size: 11, weight: .medium))
-                            }
-                            .padding(.horizontal, 7).padding(.vertical, 3)
-                            .background(Capsule().fill(Color.primary.opacity(0.07)))
+                    // Each name once, on one line, wrapping to a new row rather than squeezing (MCPAgents.cardNames).
+                    let card = MCPAgents.cardNames(allowed)
+                    FlowRow(spacing: 6) {
+                        ForEach(card.names, id: \.self) { name in
+                            agentPill { ArtAgentFace(size: 10, rim: nil); Text(name) }
+                        }
+                        if card.more > 0 {
+                            agentPill { Text("+\(card.more) more").foregroundStyle(.secondary) }
+                                .help("Every agent you answered is listed under What agents may do.")
                         }
                     }
                     .padding(.top, 3)
                 }
             }
             Spacer(minLength: 8)
-            Toggle(L10n.tr("Allow local agents to control Cra"), isOn: Binding(get: { server.enabled }, set: { server.setEnabled($0) }))
+            Toggle("Allow local agents to control Cra", isOn: Binding(get: { server.enabled }, set: { server.setEnabled($0) }))
                 .toggleStyle(.arcSwitch).labelsHidden().scaleEffect(1.35).padding(.trailing, 6)
         }
         .padding(16)
@@ -81,14 +84,23 @@ struct AgentsPane: View {
             .strokeBorder(on ? Color.green.opacity(0.35) : Color.settingsHairline, lineWidth: 1))
     }
 
+    private func agentPill<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        HStack(spacing: 4) { content() }
+            .font(.system(size: 11, weight: .medium))
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 7).padding(.vertical, 3)
+            .background(Capsule().fill(Color.primary.opacity(0.07)))
+    }
+
     /// What a limited choice of profiles agents can access means (Discussion #1183), under the card whose Profiles line
     /// (AgentProfilesLine) makes the choice.
     @ViewBuilder private var profilesNote: some View {
         let access = server.profileAccess
         if access.isLimited && !access.allowsAny(of: [nil] + store.profiles.map(\.id)) {
-            SettingsFootnote(L10n.tr("Agents can’t use any profile until you choose one."))
+            SettingsFootnote("Agents can’t use any profile until you choose one.")
         } else if access.isLimited {
-            SettingsFootnote(L10n.tr("Agents can’t see or use the tabs, history and site notes of the other profiles. Claude in Chrome is paused until All Profiles is checked again; agents connected to Cra keep working."))
+            SettingsFootnote("Agents can’t see or use the tabs, history and site notes of the other profiles. Claude in Chrome is paused until All Profiles is checked again; agents connected to Cra keep working.")
         }
     }
 
@@ -98,28 +110,28 @@ struct AgentsPane: View {
         let on = server.enabled
         SettingsFeatureCard {
             SettingsSwitchRow("Let agents run JavaScript in pages",
-                              detail: L10n.tr("A script can read anything a page holds, including passwords Cra fills in."),
+                              detail: "A script can read anything a page holds, including passwords Cra fills in. Agents can also answer a local site’s requests with test data (localhost only).",
                               isOn: Binding(get: { server.allowsScripts }, set: { server.allowsScripts = $0 }), enabled: on) {
                 AgentsArt.scripts
             }
             SettingsCardDivider()
             SettingsSwitchRow("Let agents read your history",
-                              detail: L10n.tr("Agents can search the pages you visited in the profiles they can access, not only the tabs that are open."),
+                              detail: "Agents can search the pages you visited in the profiles they can access, not only the tabs that are open.",
                               isOn: Binding(get: { server.allowsHistory }, set: { server.allowsHistory = $0 }), enabled: on) {
                 AgentsArt.history
             }
             SettingsCardDivider()
             SettingsSwitchRow("Approve local agents without asking",
-                              detail: L10n.tr("Any program on this Mac can use Cra right away, without asking you first."),
+                              detail: "Any program on this Mac can use Cra right away, without asking you first.",
                               isOn: Binding(get: { server.approvesAgents }, set: { server.approvesAgents = $0 }), enabled: on) {
                 AgentsArt.approvesAgents
             }
             SettingsCardDivider()
             // Discussion #862: agents think for seconds between steps.
-            SettingsFeatureRow(L10n.tr("Keep an agent on screen for"),
-                               detail: L10n.tr("How long the agent’s pill, cursor and face stay after its last step, so they don’t come and go while it thinks."),
+            SettingsFeatureRow("Keep an agent on screen for",
+                               detail: "How long the agent’s pill, cursor and face stay after its last step, so they don’t come and go while it thinks.",
                                picture: { AgentsArt.linger }) {
-                Picker(L10n.tr("Keep an agent on screen for"), selection: Binding(get: { server.linger }, set: { server.linger = $0 })) {
+                Picker("Keep an agent on screen for", selection: Binding(get: { server.linger }, set: { server.linger = $0 })) {
                     ForEach(MCPAgentPresence.Linger.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .labelsHidden().fixedSize().disabled(!on)
@@ -127,28 +139,28 @@ struct AgentsPane: View {
             SettingsCardDivider()
             // Arc never had an agent, so this is off until turned on (MCPAgentPresence.PageGlow).
             SettingsSwitchRow("Glow on the page an agent controls",
-                              detail: L10n.tr("The page an agent works in glows softly at its edges while the agent works."),
+                              detail: "The page an agent works in glows softly at its edges while the agent works.",
                               isOn: Binding(get: { server.pageGlow }, set: { server.pageGlow = $0 }), enabled: on) {
                 AgentsArt.glow
             }
             // Discussion #1123's marks (Toni Biočić), each its own setting, off until turned on: with them off, as before.
             SettingsCardDivider()
             SettingsSwitchRow("Show the pill only on pages the agent works in",
-                              detail: L10n.tr("Each page an agent works in gets its own pill. Other pages show nothing, not even the agent’s face."),
+                              detail: "Each page an agent works in gets its own pill. Other pages show nothing, not even the agent’s face.",
                               isOn: Binding(get: { server.pillPerPage }, set: { server.pillPerPage = $0 }), enabled: on) {
                 AgentsArt.pillPerPage
             }
             SettingsCardDivider()
             SettingsSwitchRow("Agent card in the sidebar",
-                              detail: L10n.tr("A card at the bottom of the sidebar says what the agent does while its page isn’t in front. Click it to go there."),
+                              detail: "A card at the bottom of the sidebar says what the agent does while its page isn’t in front. Click it to go there.",
                               isOn: Binding(get: { server.agentCard }, set: { server.agentCard = $0 }), enabled: on) {
                 AgentsArt.agentCard
             }
             SettingsCardDivider()
-            SettingsFeatureRow(L10n.tr("Mark in the sidebar"),
-                               detail: L10n.tr("How the sidebar marks the tabs an agent works in, besides its face."),
+            SettingsFeatureRow("Mark in the sidebar",
+                               detail: "How the sidebar marks the tabs an agent works in, besides its face.",
                                picture: { AgentsArt.sidebarMark }) {
-                Picker(L10n.tr("Mark in the sidebar"), selection: Binding(get: { server.sidebarMark }, set: { server.sidebarMark = $0 })) {
+                Picker("Mark in the sidebar", selection: Binding(get: { server.sidebarMark }, set: { server.sidebarMark = $0 })) {
                     ForEach(MCPAgentPresence.SidebarMark.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .labelsHidden().fixedSize().disabled(!on)
@@ -158,7 +170,7 @@ struct AgentsPane: View {
 
     @ViewBuilder private var answered: some View {
         if !server.agents.isEmpty {
-            SettingsHeader(L10n.tr("Agents that asked")).padding(.top, 20)
+            SettingsHeader("Agents that asked").padding(.top, 20)
             SettingsCard {
                 ForEach(Array(server.agents.enumerated()), id: \.element.id) { index, agent in
                     if index > 0 { SettingsCardDivider() }
@@ -174,7 +186,7 @@ struct AgentsPane: View {
     private var guide: some View {
         HStack {
             Spacer()
-            Button(L10n.tr("How agents use Cra")) { actions.openURL(AgentsPane.guide) }
+            Button("How agents use Cra") { actions.openURL(AgentsPane.guide) }
                 .buttonStyle(.link)
                 .font(.system(size: 11))
         }
@@ -184,4 +196,3 @@ struct AgentsPane: View {
     /// The tools agents get and what each may reach (docs/mcp.md).
     static let guide = "https://github.com/VictorKildahl/cra/blob/main/docs/mcp.md"
 }
-

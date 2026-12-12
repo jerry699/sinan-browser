@@ -1,23 +1,5 @@
 import SwiftUI
 
-// Metrics measured from Dia 1.54's import window at 2x (window 928×544 pt, left
-// column inset 32, art panel from x 451); colours from its asset catalogs
-// (BoostBrowser_UnboxingUI / BoostBrowser_Onboarding), dark values checked
-// against pixels. See docs/arc-reverse-engineering.md, "Dia import onboarding".
-enum ImportMetrics {
-    static let inset: CGFloat = 32
-    static let columnWidth: CGFloat = 440
-    static let titleTop: CGFloat = 56
-    static let subtitleTop: CGFloat = 104
-    static let listTop: CGFloat = 174
-    static let listHeight: CGFloat = 280
-    static let buttonTop: CGFloat = 470
-    static let buttonHeight: CGFloat = 42
-    static let artX: CGFloat = 451
-    static let card = CGSize(width: 215, height: 80)
-    static let gap: CGFloat = 10
-}
-
 struct ImportFlowView: View {
     @Bindable var model: ImportFlowModel
     @Environment(\.colorScheme) private var scheme
@@ -151,23 +133,18 @@ private struct SourceStep: View {
     let c: ImportColors
     var body: some View {
         ZStack(alignment: .topLeading) {
-            StepHeader(title: L10n.tr("Import now to get connected"),
-                       subtitle: L10n.tr("Import once and stay in your flow. Your spaces, tabs, folders and extensions come with you."), c: c)
+            StepHeader(title: "Import now to get connected",
+                       subtitle: "Import once and stay in your flow. Your spaces, tabs, folders and extensions come with you.", c: c)
             let cols = [GridItem(.fixed(ImportMetrics.card.width), spacing: ImportMetrics.gap),
                         GridItem(.fixed(ImportMetrics.card.width))]
             // Three rows of cards fit; more browsers scroll under a soft edge.
-            ScrollView {
+            ImportList(bottom: 8) {
                 LazyVGrid(columns: cols, alignment: .leading, spacing: ImportMetrics.gap) {
                     ForEach(model.listedSources) { s in
                         BrowserCard(source: s, model: model, c: c)
                     }
                 }
-                .padding(.vertical, 8)
             }
-            .scrollIndicators(.never)
-            .frame(width: ImportMetrics.columnWidth, height: ImportMetrics.listHeight + 8, alignment: .topLeading)
-            .mask(ScrollFade())
-            .offset(y: ImportMetrics.listTop - 8)
             if model.needsFullDiskAccess, let name = model.source?.rawValue {
                 Text("macOS keeps \(name)'s data from other apps. Turn on Cra in Full Disk Access, then come back here. If Cra is already on, quit and reopen Cra.")
                     .font(.system(size: 12)).foregroundStyle(c.body)
@@ -207,10 +184,10 @@ private struct SpacesStep: View {
         let name = model.source?.rawValue ?? "Arc"
         ZStack(alignment: .topLeading) {
             BackLink(c: c) { model.go(.source) }
-            StepHeader(title: L10n.tr("Select spaces to import"),
-                       subtitle: model.source?.kind == .bookmarksFile ? L10n.tr("Your bookmarks come over as one space, with their folders.")
-                           : L10n.tr("We'll import your %@ spaces, tabs, and folders to Cra.", name), c: c)
-            ScrollView {
+            StepHeader(title: "Select spaces to import",
+                       subtitle: model.source?.kind == .bookmarksFile ? "Your bookmarks come over as one space, with their folders."
+                           : "We'll import your \(name) spaces, tabs, and folders to Cra.", c: c)
+            ImportList {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array((plan?.spaces ?? []).enumerated()), id: \.offset) { i, sp in
                         SelectableRow(c: c, checked: model.selectedSpaces.contains(i),
@@ -249,13 +226,8 @@ private struct SpacesStep: View {
                         }
                     }
                 }
-                .padding(.bottom, 12)
             }
-            .scrollIndicators(.never)
-            .frame(width: ImportMetrics.columnWidth, height: ImportMetrics.listHeight + 12)
-            .mask(ScrollFade())
-            .offset(y: ImportMetrics.listTop - 8)
-            PrimaryButton(title: L10n.tr("Continue"), c: c, enabled: model.hasAnythingSelected) { model.continueFromSpaces() }
+            PrimaryButton(title: "Continue", c: c, enabled: model.hasAnythingSelected) { model.continueFromSpaces() }
                 .offset(x: -1, y: ImportMetrics.buttonTop)
         }
     }
@@ -267,9 +239,9 @@ private struct ExtensionsStep: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             BackLink(c: c) { model.go(.spaces) }
-            StepHeader(title: L10n.tr("Import your extensions"),
-                       subtitle: L10n.tr("Pick your essentials. You can always add more extensions later as you settle in with Cra."), c: c)
-            ScrollView {
+            StepHeader(title: "Import your extensions",
+                       subtitle: "Pick your essentials. You can always add more extensions later as you settle in with Cra.", c: c)
+            ImportList {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(model.extensions) { e in
                         let installed = ExtensionStore.isInstalled(id: e.id)
@@ -284,17 +256,11 @@ private struct ExtensionsStep: View {
                         }
                     }
                 }
-                .padding(.bottom, 12)
             }
-            .scrollIndicators(.never)
-            .frame(width: ImportMetrics.columnWidth, height: ImportMetrics.listHeight + 12)
-            .mask(ScrollFade())
-            .offset(y: ImportMetrics.listTop - 8)
             HStack(spacing: 6) {
-                SecondaryButton(title: L10n.tr("Skip"), c: c) { model.startImport(withExtensions: false) }
+                SecondaryButton(title: "Skip", c: c) { model.startImport(withExtensions: false) }
                     .frame(width: 146)
-                PrimaryButton(title: model.selectedExtensions.isEmpty ? L10n.tr("Continue")
-                                        : L10n.tr(model.selectedExtensions.count == 1 ? "Import %d Extension" : "Import %d Extensions", model.selectedExtensions.count),
+                PrimaryButton(title: model.selectedExtensions.isEmpty ? "Continue" : "Import \(model.selectedExtensions.count) Extension\(model.selectedExtensions.count == 1 ? "" : "s")",
                               c: c, enabled: true, width: 290) { model.startImport(withExtensions: true) }
             }
             .frame(width: ImportMetrics.columnWidth + 2)
@@ -356,17 +322,6 @@ private struct ProgressStep: View {
 }
 
 // MARK: - Controls
-
-/// Soft top and bottom edges on the scrolling lists.
-struct ScrollFade: View {
-    var body: some View {
-        VStack(spacing: 0) {
-            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 8)
-            Color.black
-            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 16)
-        }
-    }
-}
 
 /// Dia's ImportBrowserItemView: logo, name, radio; the selected card shows how
 /// many spaces will come over, which opens the space picker.

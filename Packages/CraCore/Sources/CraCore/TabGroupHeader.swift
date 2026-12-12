@@ -32,7 +32,8 @@ extension TabGroupCards {
         /// Arc's three dots in the glyph of a closed folder that keeps a tab in sight (FolderPeek). Dia's closed group is
         /// a plain row: the tab listed under it is enough.
         public var peekDots: Bool
-        /// Dia's box around a closed group under the pointer: the open group's card, one row tall.
+        /// Dia's box around a closed group under the pointer: the open group's card, one row tall. A closed group with a
+        /// color draws it at rest too (`showsBox`).
         public var boxOnHover: Bool
 
         public init(icon: Bool, semibold: Bool, chevron: Chevron?, countOnHover: Bool, createFolder: Bool, close: Bool,
@@ -41,19 +42,30 @@ extension TabGroupCards {
             self.countOnHover = countOnHover; self.createFolder = createFolder; self.close = close
             self.peekDots = peekDots; self.boxOnHover = boxOnHover
         }
+
+        /// Whether the header's row draws Dia's box in the group's color (GroupColor.drawn): a closed group with a color,
+        /// its own or one it inherits, at rest, as Dia 1.59 draws it, and under the pointer; a closed neutral group draws
+        /// none at rest, as Dia's, and gets it under the pointer. The depth does not change it: Dia's closed groups were
+        /// seen inside another group, and its box tones are the same at the top level (GroupColor.look). An open group's
+        /// row draws none, as its card is the box, and with cards off no row draws one.
+        public func showsBox(color: GroupColor, hovered: Bool) -> Bool {
+            boxOnHover && (hovered || color != .neutral)
+        }
     }
 
     /// A group's header. On cards every group's is Dia's: the icon, the name in semibold, a chevron after it and no tab
     /// count. A Tidy Tabs header keeps Arc's Create Folder and ✕ under the pointer: its menu has no other way to make a
-    /// folder of it. A closed group is a plain row, with no dots in its icon, and the pointer gives it a box.
+    /// folder of it. A closed group is a plain row, with no dots in its icon, and the pointer gives it a box, which a
+    /// group with a color draws at rest too (`Header.showsBox`).
     /// A ⌘-click group is a folder whose header has the ✕ too, on cards and off, as Dia's group header has (Discussion
     /// #1104): one click closes the links it gathered, where a folder's menu would take Delete Folder. The ✕ takes the
-    /// place of a closed folder's tab count.
-    public static func header(_ group: Group, expanded: Bool, cards: Bool) -> Header {
+    /// place of a closed folder's tab count. On cards a group a person made below the line (`belowLine`, in Today) shows
+    /// the ✕ too, as every group of Dia's there does; a pinned one shows none, as in Dia, and goes by Delete in its menu.
+    public static func header(_ group: Group, expanded: Bool, cards: Bool, belowLine: Bool = false) -> Header {
         if cards {
+            let close = group == .tidyTabs || group == .linkGroup || (group == .folder && belowLine)
             return Header(icon: true, semibold: true, chevron: expanded ? .open : .closed, countOnHover: false,
-                          createFolder: group == .tidyTabs, close: group == .tidyTabs || group == .linkGroup, peekDots: false,
-                          boxOnHover: !expanded)
+                          createFolder: group == .tidyTabs, close: close, peekDots: false, boxOnHover: !expanded)
         }
         switch group {
         case .folder:
@@ -69,6 +81,16 @@ extension TabGroupCards {
             return Header(icon: false, semibold: true, chevron: nil, countOnHover: false, createFolder: true, close: true,
                           peekDots: false, boxOnHover: false)
         }
+    }
+
+    /// Arc's − on a closed folder's row under the pointer, "Close This Folder" (#1493, Arc 1.177.0 measured 10 Dec 2026,
+    /// Discussion #1337): it shows while the folder keeps tabs in sight under it (FolderPeek, `inSight`), in the place a
+    /// tab's own − takes, and a click closes those tabs as each one's − would; they stay in the folder and the folder
+    /// stays closed. An open folder, or a closed one with nothing in sight, has none and shows its tab count. A ⌘-click
+    /// group and a Tidy Tabs group have their ✕ (`Header.close`), a live folder its refresh button, and Dia's header on
+    /// cards neither.
+    public static func closesTabsInSight(_ group: Group, expanded: Bool, cards: Bool, inSight: Bool) -> Bool {
+        group == .folder && !cards && !expanded && inSight
     }
 
     /// Whether a closed group's preview (Arc's FolderPreview) ends in Dia's + row, which opens a new tab at the group's

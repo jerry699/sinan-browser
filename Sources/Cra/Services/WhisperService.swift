@@ -1,4 +1,5 @@
 import AVFoundation
+import CraCore
 
 /// W2: transcription of downloaded audio/video via CraWhisper (whisper.cpp). Cra decodes the
 /// media's audio track to a 16 kHz mono WAV with AVFoundation, and the one-shot CraWhisper
@@ -50,12 +51,15 @@ enum WhisperService {
         process.arguments = [modelURL.path, wavURL.path, "zh"]
         let out = Pipe(); let err = Pipe()
         process.standardOutput = out; process.standardError = err
+        // ProcessExit (CraCore) returns as the child ends; waitUntilExit() polls on a run-loop timer
+        // and returned about 70 ms late (upstream's wait-until-exit lint rule).
+        let exited = ProcessExit(process)
         do { try process.run() } catch {
             CraLog.note("Whisper: cannot run (\(error))")
             return nil
         }
         let data = out.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
+        exited.wait()
         let stderr = err.fileHandleForReading.readDataToEndOfFile()
         guard process.terminationStatus == 0,
               let text = String(data: data, encoding: .utf8), !text.isEmpty else {

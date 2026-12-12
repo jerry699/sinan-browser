@@ -76,12 +76,14 @@ enum ExtensionPopupWindowTests {
         closesOnAClickElsewhere()
         ExtensionPopupWindow.leftButtonDown = { NSEvent.pressedMouseButtons & 1 != 0 }
         await staysOpenForItsDevTools()
+        await staysOpenForASheetOnIt()
         // Before the drag tests: they dequeue events themselves, after which an await never resumes in this harness.
         await takesItsBubbleBackFromChrome()
         hangsUnderItsButtonUntilDragged()
         keepsItsPageInTheFrameWhenChromeMovesItMidDrag()
         dragsItsTitleBarWithThePageItself()
         keepsADragWithARealMouse()
+        showsAsAPopoverWhenAttachedToItsIcon()
         print("Extension popup window: \(checks) checks passed")
     }
 
@@ -162,6 +164,34 @@ enum ExtensionPopupWindowTests {
         expect(frame.isVisible && page.parent === frame, "the popup's DevTools taking focus keep it open")
         NSApp.sendEvent(click(at: NSPoint(x: 100, y: 100), in: devtools))
         expect(frame.isVisible && page.parent === frame, "a click in its DevTools keeps it open")
+        let other = NSWindow(contentRect: NSRect(x: -12000, y: -10000, width: 300, height: 200),
+                             styleMask: [.titled], backing: .buffered, defer: false)
+        other.title = "Cra"
+        other.isReleasedWhenClosed = false
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: other)
+        expect(!frame.isVisible && page.parent == nil, "another of Cra's windows taking focus closes it")
+    }
+
+    /// "Sign in with a passkey" in a password manager's popup: Chrome presents macOS's passkey sheet on the page's own
+    /// window, which for a popup is its bubble. A sheet is no child window, so it taking focus closed the popup, and
+    /// the sheet and sign-in with it (0.1.69). The popup stays while a sheet on it takes focus or a click, as in Arc;
+    /// another window taking focus still closes it.
+    @MainActor
+    private static func staysOpenForASheetOnIt() async {
+        let anchor = NSPoint(x: -9800, y: -9700)
+        let (page, frame) = presentPopup(anchor: anchor)
+        // The observer leaves the first moments alone (the click that opened the popup can still be making its window key).
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        let sheet = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 280, height: 160),
+                             styleMask: [.titled], backing: .buffered, defer: false)
+        sheet.isReleasedWhenClosed = false
+        page.beginSheet(sheet, completionHandler: nil)
+        expect(sheet.sheetParent === page && sheet.parent == nil, "the stand-in passkey sheet hangs on the bubble as a sheet")
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: sheet)
+        expect(frame.isVisible && page.parent === frame, "a sheet on the popup taking focus keeps it open")
+        NSApp.sendEvent(click(at: NSPoint(x: 40, y: 40), in: sheet))
+        expect(frame.isVisible && page.parent === frame, "a click in a sheet on the popup keeps it open")
+        page.endSheet(sheet)
         let other = NSWindow(contentRect: NSRect(x: -12000, y: -10000, width: 300, height: 200),
                              styleMask: [.titled], backing: .buffered, defer: false)
         other.title = "Cra"
@@ -494,6 +524,38 @@ enum ExtensionPopupWindowTests {
         expect(current?.type == type && NSApp.currentEvent?.window === window, "the \(type) is on the popup's frame")
     }
 
+    // promise: #1379
+    /// Settings ▸ Extensions ▸ Popups ▸ "Attach popups to their icon" (#1379): the popup is a popover, with no title
+    /// bar, lights or drag, its arrow's tip under the middle of its 32 pt button, and Chrome's page filling the body
+    /// under the arrow. A place the user dragged Arc's window to doesn't move it. Off again, it is Arc's window.
+    @MainActor
+    private static func showsAsAPopoverWhenAttachedToItsIcon() {
+        let defaults = UserDefaults.standard
+        defaults.set("{107, -14}", forKey: "extensionPopupWindowOffset")
+        defer { defaults.removeObject(forKey: "extensionPopupWindowOffset") }
+        ExtensionPopupWindow.style = { .popover }
+        let anchor = NSPoint(x: -9800, y: -9700)
+        let (page, frame) = presentPopup(anchor: anchor)
+        expect(!frame.styleMask.contains(.titled) && !frame.isMovable && frame.lights.isEmpty,
+               "a popover has no title bar, lights or drag (#1379)")
+        expect(frame.contentView is ExtensionPopoverBackground && !frame.isOpaque && frame.hasShadow,
+               "a popover draws its own outline and arrow, with a shadow (#1379)")
+        expect(ExtensionPopupWindow.shownTip == NSPoint(x: anchor.x - 16, y: anchor.y),
+               "the arrow points at the middle of the button, not where Arc's window was dragged (#1379)")
+        let inset = ExtensionPopupWindow.bubbleInset
+        let pageOnScreen = page.frame.insetBy(dx: inset, dy: inset)
+        let f = frame.frame
+        expect(pageOnScreen.minX == f.minX && pageOnScreen.maxX == f.maxX && pageOnScreen.minY == f.minY
+               && pageOnScreen.maxY == f.maxY - ExtensionPopover.arrowHeight,
+               "Chrome's page fills the popover's body under the arrow (#1379)")
+        frame.performClose(nil)
+        ExtensionPopupWindow.style = { .window }
+        let (_, window) = presentPopup(anchor: anchor)
+        expect(window.styleMask.contains(.titled) && window.isMovable && window.lights.count == 3
+               && ExtensionPopupWindow.shownTip == nil, "switched off, the popup is Arc's titled window again (#1379)")
+        window.performClose(nil)
+    }
+
     /// A stand-in for Chrome's bubble, framed under `anchor`.
     @MainActor
     private static func presentPopup(anchor: NSPoint) -> (page: NSWindow, frame: ExtensionPopupWindow) {
@@ -540,6 +602,12 @@ final class PopupTestMainWindow {
 
 enum HitchMonitor {
     static func mark(_ message: String) {}
+}
+
+/// cra.log, kept for the checks.
+enum CraLog {
+    static var notes: [String] = []
+    static func note(_ s: String) { notes.append(s) }
 }
 
 enum ChromiumWindowCorners {

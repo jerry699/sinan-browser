@@ -7,11 +7,19 @@
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
-failed=()
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/cra-test-sh.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+# Most suites wait (on launches, the file coordinator, a clock) more than they compute: 8 at once ran the whole list in
+# 67 s on the M2 Max where 4 took 94 s, and 12 no faster than 8 (6 Dec 2026).
+JOBS="${CRA_TEST_JOBS:-$(sysctl -n hw.ncpu)}"
+[ "$JOBS" -gt 8 ] && [ -z "${CRA_TEST_JOBS:-}" ] && JOBS=8
+# Each `suite` line only lists the suite; scripts/suites.py runs them, JOBS at a time, longest first, and the
+# on-screen ones (scripts/coverage.py's SERIAL) one at a time beside them.
+LIST="$WORK/suites"
+: > "$LIST"
 suite() {
   local name="$1"; shift
-  echo "==> $name"
-  if ! "$@"; then failed+=("$name"); fi
+  { printf '%s' "$name"; printf '\x1f%s' "$@"; printf '\n'; } >> "$LIST"
 }
 
 suite "CraCore" swift test --package-path Packages/CraCore
@@ -26,12 +34,20 @@ suite "Web features map" python3 -I scripts/web-features.py
 suite "Settings search index (#1089)" python3 -I scripts/settings-index.py --check
 suite "Web features check" python3 Tests/test_web_features.py
 suite "Harness list" python3 Tests/test_harnesses.py
+suite "CI workflow" python3 Tests/test_ci_workflow.py
+suite "Test runner (scripts/suites.py)" python3 Tests/test_suites.py
 suite "Notarize dist (#720)" scripts/test-notarize-dist.sh
 suite "Load paths (#720)" scripts/test-load-paths.sh
+suite "Mach-O files (one file call)" scripts/test-macho-files.sh
+suite "Install app (CRA_INSTALL_DIR)" scripts/test-install-app.sh
 suite "Linked SDK (#876)" scripts/test-sdk-version.sh
+suite "Release entitlements (passkeys, sync)" scripts/test-entitlements.sh
+suite "SwiftPM bin folder, asked once" scripts/test-swift-bin-path.sh
 suite "Dev app (dev.sh on the engine)" scripts/test-dev-app.sh
 suite "Back-deployed Date operators (crash-date-compare-27-2-beta)" scripts/test-weak-imports.sh
 suite "Scenario files" scripts/test-scenario-files.sh
+suite "Scenario helpers, built once" scripts/test-scenario-helper.sh
+suite "Scenario runs stop when the Mac starts no Cra" scripts/test-scenario-wedge.sh
 suite "Scenario lines" scripts/test-scenario-line.sh
 suite "Scenario stalls" scripts/test-scenario-stalls.sh
 if [ "${1:-}" != core ]; then
@@ -41,14 +57,16 @@ if [ "${1:-}" != core ]; then
   suite "Ask on Page quote scripts" scripts/test-ask-on-page-quotes.sh
   suite "Ask on Page service" scripts/test-ask-on-page-service.sh
   suite "Ask on Page lifecycle" scripts/test-ask-on-page-lifecycle.sh
-  # iOS popup ownership / iPhone SDK check：fork 无 iOS（上游合并会带回这两行，见清单第 8/10 条）
+  # iOS popup ownership / iPhone SDK check / CraCore for iPhone / TestFlight upload：fork 无 iOS（上游合并会带回这几行，见清单第 8/10 条）
   suite "Floating sidebar" scripts/test-floating-sidebar.sh
   suite "Space pages mask" scripts/test-pager-mask.sh
+  suite "Sidebar button repeated presses (crash-sidebar-button-press-loop)" scripts/test-repeat-press.sh
   suite "Extension popup candidate" scripts/test-extension-popup-candidate.sh
   suite "Extension popup window" scripts/test-extension-popup-window.sh
   suite "Peek dismiss panel" scripts/test-peek-dim-panel.sh
   suite "Shiny toast" scripts/test-shiny-toast.sh
   suite "Docked window accessibility" scripts/test-docked-window-accessibility.sh
+  suite "Exception diagnostics" scripts/test-exception-diagnostics.sh
   suite "Window content grabber" scripts/test-window-content-grabber.sh
   suite "5-Second Previews copy" scripts/test-link-summary-share.sh
   suite "5-Second Previews card" scripts/test-link-summary-panel.sh
@@ -71,19 +89,26 @@ if [ "${1:-}" != core ]; then
   suite "DNS provider menu" scripts/test-dns-provider-menu.sh
   suite "Policies" scripts/test-policies.sh
   suite "Import skipped list" scripts/test-skipped-list.sh
+  suite "Import lists" scripts/test-import-list.sh
   suite "Content blocker" scripts/test-content-blocker.sh
+  suite "Safe Browsing launch update (#1444)" scripts/test-safe-browsing-update.sh
   suite "WebKit stores" scripts/test-webkit-stores.sh
   suite "WebKit media presentations" scripts/test-webkit-media.sh
   suite "Update channels" scripts/test-update-channels.sh
+  suite "Appcast deltas" scripts/test-appcast-deltas.sh
+  suite "Sparkle fetch lock" scripts/test-fetch-sparkle.sh
   suite "Feed counts kept on promote" scripts/test-feed-counts.sh
   suite "Command bar glyph" scripts/test-command-bar-glyph.sh
   suite "Command bar address selection" scripts/test-field-editor-selection.sh
   suite "Command bar typing undo" scripts/test-field-typing-undo.sh
+  suite "No AutoFill panel over fields" scripts/test-autofill-heuristics.sh
   suite "Folder glyph" scripts/test-folder-glyph.sh
+  suite "Arc glass" scripts/test-arc-glass.sh
   suite "Tidy title layout" scripts/test-tidy-title-layout.sh
   suite "Tidy title requests" scripts/test-tidy-titles.sh
   suite "Tidy title model" scripts/test-tidy-titles-model.sh
   suite "Tidy group names" scripts/test-tidy-group-names.sh
+  suite "Notify Me" scripts/test-page-watch.sh
   suite "Emoji label" scripts/test-emoji-label.sh
   suite "Resize handle cursor (#994)" scripts/test-resize-handle-cursor.sh
   suite "Theme noise" scripts/test-theme-noise.sh
@@ -96,15 +121,21 @@ if [ "${1:-}" != core ]; then
   suite "Key bindings" scripts/test-key-bindings.sh
   suite "Perf recorder" scripts/test-perf.sh
   suite "MCP transport" scripts/test-mcp-transport.sh
+  suite "MCP bridge in an agent's sandbox (crash-mcp-bridge-sandboxed-launch)" scripts/test-mcp-bridge-launch.sh
   suite "MCP agent row" scripts/test-mcp-agent-row.sh
   suite "CEF download" python3 Tests/test_cef_download.py
   suite "CEF update check" python3 Tests/test_cef_update_check.py
   suite "Sponsors" python3 Tests/test_sponsors.py
+  suite "CI retry of jobs no runner took" python3 Tests/test_ci_unstarted_jobs.py
+  suite "Harness compile cache" scripts/test-harness-cache.sh
+  suite "Harness incremental builds" scripts/test-harness-incremental.sh
+  # 司南（fork）：上游的图标合成管线三个套件不跑——build.sh 不执行 compile-app-icon.sh / layered-app-icons.sh
+  # （见 build.sh 里“司南（fork）的图标走自己的 .icns”一段）。
+  suite "Dock tile plug-in (#1399)" scripts/test-dock-tile-plugin.sh
+  suite "Slim app module (debug builds)" scripts/test-slim-app-module.sh
+  suite "Lint rules" python3 Tests/test_lint.py
   suite "Lint" scripts/lint.py
 fi
 
-if [ ${#failed[@]} -gt 0 ]; then
-  printf 'Failed: %s\n' "${failed[@]}"
-  exit 1
-fi
-echo "All tests passed."
+# Without `core`, CraCore's library for the harnesses builds once, as the first suite (scripts/harness-cracore.sh).
+python3 -I scripts/suites.py "$LIST" "$JOBS" $([ "${1:-}" != core ] && echo --library)

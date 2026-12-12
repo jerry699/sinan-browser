@@ -91,9 +91,19 @@ enum LinkTabPlacement { typealias Slot = SidebarStore.LinkSlot }
         var keepActiveHosts: Set<String> = []
         /// Settings ▸ Tabs ▸ "Player with artwork" (Discussion #761): only the island reads what plays.
         var nowPlayingStyle: NowPlayingStyle = .arc
+        /// Settings ▸ Privacy ▸ "Translate with Google" (#1311), off by default.
+        var translateWithGoogle = false
+        /// Settings ▸ Advanced ▸ "Full-screen videos in their own Space" (FullscreenVideoSpaces), off by default.
+        var fullscreenVideosOwnSpace = false
         func keepsActive(url: String) -> Bool { keepActiveHosts.contains(URL(string: url)?.host ?? "") }
         var defaultLinkDestination: LinkDestination = .littleWindowInUse
         var linkRoutes: [LinkRoute] = []
+        /// Settings ▸ Pages ▸ Dark websites and its sites kept light (#1452), by host; AppSettings matches subdomains.
+        var darkenWebsites = false
+        var keptLightHosts: Set<String> = []
+        func keptLightCSS(url: String) -> String {
+            darkenWebsites && keptLightHosts.contains(URL(string: url)?.host ?? "") ? KeptLightPage.css : ""
+        }
     }
     func cookieBannerCSS(item: UUID) -> String? { settings.blockCookieBanners ? "#onetrust-banner-sdk { display: none !important; }" : nil }
     func themeDataCSS(item: UUID, systemDark: Bool) -> String? {
@@ -151,29 +161,42 @@ enum LinkTabPlacement { typealias Slot = SidebarStore.LinkSlot }
     func rootContainer(of: UUID) -> TestRoot? { nil }
     /// The slot below a link's source tab (#532); CraCore's LinkTabPlacementTests pin where it is.
     struct LinkSlot { let parent: UUID; let index: Int }
-    /// The slots asked for, in order, each answered with `linkSlot` (nil: where new tabs go).
-    var linkSlotRequests: [(source: UUID, afterEarlierLinks: Bool)] = []
+    /// The slots asked for, in order, each answered with `linkSlot` (nil: where new tabs go), with the space whose Today a
+    /// pinned tab's or a favorite's later links line up in.
+    var linkSlotRequests: [(source: UUID, afterEarlierLinks: Bool, space: UUID?)] = []
     var linkSlot: LinkSlot?
     /// Settings ▸ Links ▸ "Group links you ⌘-click" (#999) is off in these tests: no link is grouped.
     func linkGroupSlot(for source: UUID) -> LinkSlot? { nil }
     func linkOpenedUngrouped(_ tab: UUID, from source: UUID) {}
+    /// Settings ▸ Links ▸ "⌥⇧-click opens tab in group": the clicks asked about, in order, each answered with
+    /// `groupLinkClick` (nil: the click stays a Shift-click); CraCore's GroupLinkClickTests pin the rule.
+    var groupLinkClickRequests: [(url: String, source: UUID, clickModifiers: UInt, clickAge: TimeInterval)] = []
+    var groupLinkClick: LinkSlot?
+    func groupLinkClickSlot(_ url: String, from source: UUID, clickModifiers: UInt, clickAge: TimeInterval) -> LinkSlot? {
+        groupLinkClickRequests.append((url, source, clickModifiers, clickAge))
+        return groupLinkClick
+    }
 
-    func linkTabSlot(below source: UUID, afterEarlierLinks: Bool) -> LinkSlot? {
-        linkSlotRequests.append((source, afterEarlierLinks))
+    func linkTabSlot(below source: UUID, afterEarlierLinks: Bool, space: UUID? = nil) -> LinkSlot? {
+        linkSlotRequests.append((source, afterEarlierLinks, space))
         return linkSlot
     }
-    /// The Tidy Tabs group slot (LinkTabPlacement.inTabGroup): the sources asked for, in order, each answered
-    /// with `tabGroupSlot` (nil: the source isn't in a group).
+    /// The Tidy Tabs group slot (LinkTabPlacement.inTabGroup), or on cards where new tabs go in any group (inGroup): the sources
+    /// asked for, in order, each answered with `tabGroupSlot` (nil: the source isn't in a group).
     var tabGroupSlotRequests: [UUID] = []
     var tabGroupSlot: LinkSlot?
     func linkTabGroupSlot(for source: UUID) -> LinkSlot? {
         tabGroupSlotRequests.append(source)
         return tabGroupSlot
     }
-    func updateTab(_ id: UUID, url: String? = nil, title: String? = nil) {
+    /// The error page's title a tab's row shows while it shows one (SidebarItem.errorPageTitle), never saved.
+    var errorPageTitles: [UUID: String] = [:]
+    func updateTab(_ id: UUID, url: String? = nil, title: String? = nil, errorPage: Bool = false) {
         if let url { items[id]?.tab?.url = url }
-        if let title { items[id]?.tab?.savedTitle = title }
+        guard let title else { return }
+        if errorPage { errorPageTitles[id] = title } else { errorPageTitles[id] = nil; items[id]?.tab?.savedTitle = title }
     }
+    func endErrorPage(_ id: UUID) { errorPageTitles[id] = nil }
     func setThemeColor(_ id: UUID, _ hex: String) { items[id]?.tab?.themeColor = hex }
     func setFaviconKey(_ id: UUID, _ key: String) { items[id]?.tab?.faviconKey = key }
     /// The URLs a finished load counted as visits, in order.
@@ -301,6 +324,7 @@ final class PictureInPictureChrome {
 final class DocumentPictureInPictureSpring {
     static let shared = DocumentPictureInPictureSpring()
     func readout() -> String { "windows=0" }
+    static func windows() -> [NSObject] { [] }
 }
 /// The WebKit page (Sources/Cra/Services/WebKit/WebKitBrowser.swift): here only its type, which
 /// is what PageEngines and BrowserManager decide on.
@@ -316,6 +340,9 @@ final class WebKitBrowser: CraBrowser {
         savedInteractionState = interactionState
         self.resume = resume
     }
+    /// Another tab's video went into Picture in Picture (#1309): how many times this page was asked to take its back.
+    var leftPictureInPicture = 0
+    func leavePictureInPicture() { leftPictureInPicture += 1 }
 }
 /// WebKit's stores (Sources/Cra/Services/WebKit/WebKitStores.swift): here only what was copied in.
 @MainActor

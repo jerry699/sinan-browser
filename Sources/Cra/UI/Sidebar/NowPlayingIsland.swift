@@ -35,7 +35,8 @@ enum NowPlayingIslandMetrics {
                                            gap: 6, peek: 6, peekInset: 5, inset: 8, ghostRow: false,
                                            openDuration: 0.2, openCurve: (0.15, 0.85, 0.3, 1), closeDuration: 0.2,
                                            closeCurve: (0.15, 0.85, 0.3, 1), hoverDelay: 0,
-                                           openHeight: { CGFloat(NowPlayingIsland.openLayout(width: Double($0)).height) })
+                                           openHeight: { CGFloat(NowPlayingIsland.openLayout(width: Double($0)).height) },
+                                           corner: { corner })
 }
 
 @MainActor
@@ -318,7 +319,7 @@ final class NowPlayingIslandCardView: NSView, NowPlayingCard {
     func setOpened(_ open: Bool, animated: Bool) {
         guard open != opened else { return }
         opened = open
-        guard animated, window != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+        guard animated, window != nil, !ReduceMotion.isOn else {
             rest.alphaValue = open ? 0 : 1
             self.open.alphaValue = open ? 1 : 0
             return
@@ -425,7 +426,7 @@ final class NowPlayingIslandCardView: NSView, NowPlayingCard {
     /// cra://debug's readout of the card: what it shows and its colour.
     var debugReadout: String {
         let left = transport.leading, right = transport.trailing
-        return "island h=\(Int(frame.height.rounded())) open=\(opened ? 1 : 0) line=\"\(line.stringValue)\" art=\(model?.artwork.map { "\(Int($0.size.width))x\(Int($0.size.height))" } ?? "none") fill=\(colors.fillHex)\(fill.isGlass ? " glass" + (fill.ground == .behindWindow ? "" : "/\(fill.ground.rawValue)") : "") times=\(elapsed.isHidden ? "-" : elapsed.stringValue)/\(remaining.isHidden ? "-" : remaining.stringValue) buttons=\(left)/\(right) layout=\(layoutReadout) call=\(callReadout)"
+        return "island h=\(Int(frame.height.rounded())) open=\(opened ? 1 : 0) line=\"\(line.stringValue)\" art=\(model?.artwork.map { "\(Int($0.size.width))x\(Int($0.size.height))" } ?? "none") fill=\(colors.fillHex)\(fill.isGlass ? " glass" + (fill.ground == .behindWindow ? "" : "/\(fill.ground.rawValue)") : "") times=\(elapsed.isHidden ? "-" : elapsed.stringValue)/\(remaining.isHidden ? "-" : remaining.stringValue) buttons=\(left)/\(right) layout=\(layoutReadout) call=\(callReadout) cover=\(fill.coverReadout)"
     }
 
     /// "none", or what the call's buttons show: "mic:on,camera:off", "-dimmed" where the page has no handler.
@@ -516,8 +517,8 @@ final class NowPlayingIslandEndButton: NSView {
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
-        for t in trackingAreas where t.owner === self { removeTrackingArea(t) }
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self, userInfo: nil))
+        // From the pointer, also when it is already inside (#1546).
+        trackPointer()
     }
 
     override func mouseEntered(with event: NSEvent) { hovering = true }
@@ -593,7 +594,7 @@ final class NowPlayingBarsView: NSView {
 
     private func refreshMotion() {
         let h = bounds.height
-        let still = !playing || window == nil || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let still = !playing || window == nil || ReduceMotion.isOn
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for (i, b) in bars.enumerated() {
@@ -649,5 +650,13 @@ final class NowPlayingIslandScrubber: NSView {
         }
         dragging = nil
         needsDisplay = true
+    }
+}
+
+extension NowPlayingIslandEndButton: PointerHovering {
+    var pointerHovered: Bool { hovering }
+    func pointerHoverChecked(_ inside: Bool) {
+        guard hovering != inside else { return }
+        hovering = inside
     }
 }

@@ -26,11 +26,13 @@ public struct SplitPaneLayout {
     }
 
     /// A divider between two panes: `axis` is the way the panes it divides sit (`.horizontal`, side by
-    /// side, is dragged left and right), `index` the divider's place among that axis's dividers.
+    /// side, is dragged left and right), `index` the divider's place among that axis's dividers. In a
+    /// stacked split (`SplitStackLayout`) `line` names the line whose panes it divides; nil between lines.
     public struct Divider: Equatable, Sendable {
         public var axis: SplitOrientation
         public var index: Int
-        public init(axis: SplitOrientation, index: Int) { self.axis = axis; self.index = index }
+        public var line: Int?
+        public init(axis: SplitOrientation, index: Int, line: Int? = nil) { self.axis = axis; self.index = index; self.line = line }
     }
 
     public enum Constants {
@@ -42,6 +44,9 @@ public struct SplitPaneLayout {
         public static let minimumPaneLength: CGFloat = 220
         /// The handle reacts a little outside the visible gap (Arc: draggerHandleHitTargetOutset).
         public static let handleHitOutset: CGFloat = 4
+        /// A divider let go this close to where its two panes are equal snaps them equal. It was 6 pt, too narrow to
+        /// notice with nothing to feel (Discord, nvestor 8 Dec 2026); 12 pt with a haptic tick (`SplitSnapTick`).
+        public static let snapDistance: CGFloat = 12
     }
 
     public var panes: [Pane]
@@ -172,7 +177,7 @@ public struct SplitPaneLayout {
     /// Move the divider after pane `index` by `delta` points along the main
     /// axis, respecting minimum sizes; returns the new factors. Snaps to the
     /// centre when two panes would end up within `snapDistance` of equal.
-    public func dragging(dividerAfter index: Int, by delta: CGFloat, snapDistance: CGFloat = 6) -> (factors: [UUID: CGFloat], snapped: Bool) {
+    public func dragging(dividerAfter index: Int, by delta: CGFloat, snapDistance: CGFloat = Constants.snapDistance) -> (factors: [UUID: CGFloat], snapped: Bool) {
         let n = panes.count
         guard index >= 0, index + 1 < n else { return (Dictionary(uniqueKeysWithValues: panes.map { ($0.id, $0.factor) }), false) }
         let horizontal = orientation == .horizontal

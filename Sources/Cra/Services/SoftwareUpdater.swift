@@ -12,6 +12,97 @@ import Sparkle
 @MainActor
 @Observable
 final class SoftwareUpdater: NSObject {
+    private(set) var phase: Phase = .idle
+
+    /// Downloaded and waiting for a restart: "An update is ready!" in the sidebar.
+    private(set) var readyRelease: Release?
+
+    /// Found by a background check while automatic updates are off.
+    private(set) var foundRelease: Release?
+
+    /// The first launch after an update: "司南 Updated!" with See What's New.
+    private(set) var updatedTo: String? {
+        // The card's rows are settled when it appears, so a click on Star on GitHub saves the
+        // answer without the row leaving the card under the pointer.
+        didSet { if updatedTo != nil, oldValue == nil { updatedRows = UpdatedCardRow.rows(app?.store.settings ?? AppSettings()).filter { $0 != .sponsor } } }
+    }
+
+    /// The "司南 updated!" card's rows (UpdatedCardRow.rows).
+    /// 司南（fork）：Sponsor 行暂时空着（2026-12-05 用户定：考虑中）——把这两处的 `.filter { $0 != .sponsor }`
+    /// 去掉即可恢复（`cardRowURL` 里已经是 jerry699 自己的页）。
+    private(set) var updatedRows: [UpdatedCardRow] = UpdatedCardRow.allCases.filter { $0 != .sponsor }
+
+    /// The close button on a banner hides it until the next launch (Arc counts these in
+    /// autoUpdateBannerDismissalCount).
+    var bannerDismissed = false
+
+    /// Arc's "Automatically update my Arc" (Dia: "Automatically update Dia"): download in
+    /// the background and restart while the user is away. Off, a found update only shows a
+    /// banner. Stored by Sparkle as SUAutomaticallyUpdate.
+    var automaticallyUpdates = true {
+        didSet { updater?.automaticallyDownloadsUpdates = automaticallyUpdates }
+    }
+
+    private(set) var isAvailable = false
+
+    /// New or Stable (GitHub #476), each Mac's own, kept beside Sparkle's settings. A change takes effect at the next
+    /// check, which Sparkle moves up to a moment from now.
+    var channel = UpdateChannel(stored: UserDefaults.standard.string(forKey: Keys.channel)) {
+        didSet {
+            guard channel != oldValue else { return }
+            UserDefaults.standard.set(channel.rawValue, forKey: Keys.channel)
+            CraLog.note("update channel \(channel.rawValue), feed \(feedURL ?? "none")")
+            updater?.resetUpdateCycleAfterShortDelay()
+            lookUpStable()
+        }
+    }
+
+    /// The Stable release while it is older than this build. Sparkle never installs an older version, so a Mac that
+    /// switched to Stable stays where it is until Stable passes it, and Settings offers Stable's disk image instead.
+    private(set) var olderStable: AppcastRelease?
+
+    /// This launch came from an automatic restart, so it should not take focus.
+    private(set) var launchedByAutoUpdate = false
+
+    @ObservationIgnored private var updater: SPUUpdater?
+
+    @ObservationIgnored private weak var app: AppDelegate?
+
+    @ObservationIgnored private var window: UpdaterWindowController?
+
+    @ObservationIgnored private var installNow: (() -> Void)?
+
+    @ObservationIgnored private var choiceReply: ((SPUUserUpdateChoice) -> Void)?
+
+    @ObservationIgnored private var cancellation: (() -> Void)?
+
+    @ObservationIgnored private var acknowledgement: (() -> Void)?
+
+    @ObservationIgnored private var autoRestartTimer: ScheduledWork?
+
+    @ObservationIgnored private var inactiveSince: Date?
+
+    /// The last release Sparkle offered, so a staged copy of it can be found (showReady has no item).
+    @ObservationIgnored private var offeredBuild: String?
+
+    @ObservationIgnored private lazy var prewarmer = UpdatePrewarmer(clock: app?.composition.clock ?? LiveScheduler.shared)
+
+    // MARK: Cra.app replaced while it runs
+
+    /// The version of the Cra.app on disk once it is another build than this running copy (InstalledBundle):
+    /// `brew upgrade --greedy` or a copy put over it. Its banner says "An update is ready!", as for Sparkle's.
+    private(set) var replacedBy: String?
+
+    /// This copy's version, read before anything could replace the bundle.
+    @ObservationIgnored private var runningBundle: InstalledBundle.Version?
+
+    @ObservationIgnored private var bundleCheck: ScheduledWork?
+
+    /// "Downloads in progress" is up for Install and Relaunch.
+    @ObservationIgnored private var askingAboutDownloads = false
+}
+
+extension SoftwareUpdater {
     static let shared = SoftwareUpdater()
 
     struct Release: Equatable {
@@ -44,27 +135,11 @@ final class SoftwareUpdater: NSObject {
         case failed(String)
     }
 
-    private(set) var phase: Phase = .idle
-    /// Downloaded and waiting for a restart: "An update is ready!" in the sidebar.
-    private(set) var readyRelease: Release?
-    /// Found by a background check while automatic updates are off.
-    private(set) var foundRelease: Release?
-    /// The first launch after an update: "Cra Updated!" with See What's New.
-    private(set) var updatedTo: String? {
-        // The card's rows are settled when it appears, so a click on Star on GitHub saves the
-        // answer without the row leaving the card under the pointer.
-        didSet { if updatedTo != nil, oldValue == nil { updatedRows = UpdatedCardRow.rows(app?.store.settings ?? AppSettings()) } }
-    }
-    /// The "司南 updated!" card's rows (UpdatedCardRow.rows).
-    /// 司南（fork）：Sponsor 行暂时空着（2026-12-05 用户定：考虑中）——OSC 财政主办审核通过后，
-    /// 把这里的 `.sponsor` 过滤去掉即可恢复（链接已是 jerry699 自己的页）。
-    private(set) var updatedRows: [UpdatedCardRow] = UpdatedCardRow.allCases.filter { $0 != .sponsor }
     func debugUpdated(_ v: String?) { updatedTo = v }
+
     /// Shows the "An update is ready!" banner for `version` (screenshots, cra://debug?bannerReady=).
     func debugReady(_ version: String?) { readyRelease = version.map { Release(version: $0, build: $0) } }
-    /// The close button on a banner hides it until the next launch (Arc counts these in
-    /// autoUpdateBannerDismissalCount).
-    var bannerDismissed = false
+
     /// What the "ready" banner says, and the toast says for a window whose sidebar is hidden.
     var notice: UpdateNotice? {
         UpdateNotice.current(ready: readyRelease?.version ?? replacedBy, found: foundRelease?.version, dismissed: bannerDismissed)
@@ -80,55 +155,32 @@ final class SoftwareUpdater: NSObject {
         case .available: showFoundUpdate()
         }
     }
-    /// Arc's "Automatically update my Arc" (Dia: "Automatically update Dia"): download in
-    /// the background and restart while the user is away. Off, a found update only shows a
-    /// banner. Stored by Sparkle as SUAutomaticallyUpdate.
-    var automaticallyUpdates = true {
-        didSet { updater?.automaticallyDownloadsUpdates = automaticallyUpdates }
-    }
-    private(set) var isAvailable = false
-    /// New or Stable (GitHub #476), each Mac's own, kept beside Sparkle's settings. A change takes effect at the next
-    /// check, which Sparkle moves up to a moment from now.
-    var channel = UpdateChannel(stored: UserDefaults.standard.string(forKey: Keys.channel)) {
-        didSet {
-            guard channel != oldValue else { return }
-            UserDefaults.standard.set(channel.rawValue, forKey: Keys.channel)
-            CraLog.note("update channel \(channel.rawValue), feed \(feedURL ?? "none")")
-            updater?.resetUpdateCycleAfterShortDelay()
-            lookUpStable()
-        }
-    }
-    /// The Stable release while it is older than this build. Sparkle never installs an older version, so a Mac that
-    /// switched to Stable stays where it is until Stable passes it, and Settings offers Stable's disk image instead.
-    private(set) var olderStable: AppcastRelease?
+
     /// Settings ▸ Advanced, next to Check for Updates: when Sparkle last looked.
     var lastCheckSummary: String {
         guard isAvailable else { return L10n.tr("Development builds don’t update.") }
         guard let date = updater?.lastUpdateCheckDate else { return L10n.tr("Not checked yet.") }
         return L10n.tr("Last checked %@.", RelativeDateTimeFormatter().localizedString(for: date, relativeTo: Date()))
     }
-    /// This launch came from an automatic restart, so it should not take focus.
-    private(set) var launchedByAutoUpdate = false
 
     /// What's new on the "司南 updated!" card: 司南's own Releases page, the Help ▸ Release Notes link's address.
     /// (Upstream's crabrowser.app page, its visit counting and its go-links are not ours: CraCore's
     /// UpdatedCardRow.url is not read here.)
     static let releaseNotesURL = SiteLinks.tagged("https://github.com/jerry699/sinan-browser/releases", from: .whatsNew)
+
     /// The updater window's "Download Manually": 司南's own latest release, the channel Info.plist's feed reads.
     static let downloadURL = "https://github.com/jerry699/sinan-browser/releases/latest"
 
-    @ObservationIgnored private var updater: SPUUpdater?
-    @ObservationIgnored private weak var app: AppDelegate?
-    @ObservationIgnored private var window: UpdaterWindowController?
-    @ObservationIgnored private var installNow: (() -> Void)?
-    @ObservationIgnored private var choiceReply: ((SPUUserUpdateChoice) -> Void)?
-    @ObservationIgnored private var cancellation: (() -> Void)?
-    @ObservationIgnored private var acknowledgement: (() -> Void)?
-    @ObservationIgnored private var autoRestartTimer: ScheduledWork?
-    @ObservationIgnored private var inactiveSince: Date?
-    /// The last release Sparkle offered, so a staged copy of it can be found (showReady has no item).
-    @ObservationIgnored private var offeredBuild: String?
-    @ObservationIgnored private lazy var prewarmer = UpdatePrewarmer(clock: app?.composition.clock ?? LiveScheduler.shared)
+    /// A card row's page in 司南: our own addresses, straight to GitHub. Upstream's rows go through crabrowser.app
+    /// `go/…` redirects so its site can count the click (UpdatedCardRow.url) and through Air Traffic Control; neither
+    /// is ours. The sponsor row is left out of the card for now (see `updatedRows`).
+    static func cardRowURL(_ row: UpdatedCardRow) -> String {
+        switch row {
+        case .sponsor: return "https://github.com/sponsors/jerry699"
+        case .star: return "https://github.com/jerry699/sinan-browser"
+        case .whatsNew: return releaseNotesURL
+        }
+    }
 
     private enum Keys {
         static let pendingBuild = "updateSummaryPendingBuild"
@@ -138,6 +190,7 @@ final class SoftwareUpdater: NSObject {
 
     /// Arc's feed override: a feed URL for testing (e.g. a local appcast).
     private var feedOverride: String? { ProcessInfo.processInfo.environment["CRA_UPDATE_FEED"] }
+
     /// The feed this Mac's channel reads: the build's own (or the test's), or Stable's beside it.
     private var feedURL: String? {
         (feedOverride ?? Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String).map(channel.feedURL(from:))
@@ -159,6 +212,7 @@ final class SoftwareUpdater: NSObject {
             CraLog.note("stable release \(stable?.version ?? "none"), older than this build: \(self.olderStable == nil ? "no" : "yes")")
         }
     }
+
     /// Shortens every wait of the automatic restart to this many seconds, for testing.
     private var quickRestart: TimeInterval? { ProcessInfo.processInfo.environment["CRA_UPDATE_IDLE_SECONDS"].flatMap(TimeInterval.init) }
 
@@ -197,15 +251,6 @@ final class SoftwareUpdater: NSObject {
         }
         if !NSApp.isActive { inactiveSince = Date() }
     }
-
-    // MARK: Cra.app replaced while it runs
-
-    /// The version of the Cra.app on disk once it is another build than this running copy (InstalledBundle):
-    /// `brew upgrade --greedy` or a copy put over it. Its banner says "An update is ready!", as for Sparkle's.
-    private(set) var replacedBy: String?
-    /// This copy's version, read before anything could replace the bundle.
-    @ObservationIgnored private var runningBundle: InstalledBundle.Version?
-    @ObservationIgnored private var bundleCheck: ScheduledWork?
 
     /// Development builds too: scripts/build.sh replaces build/Cra.app under a running copy the same way.
     private func watchInstalledBundle(clock: Scheduler) {
@@ -273,9 +318,6 @@ final class SoftwareUpdater: NSObject {
         }
     }
 
-    /// "Downloads in progress" is up for Install and Relaunch.
-    @ObservationIgnored private var askingAboutDownloads = false
-
     private func restartIntoUpdate() {
         if let reply = choiceReply {
             choiceReply = nil
@@ -326,31 +368,32 @@ final class SoftwareUpdater: NSObject {
         }
     }
 
-    /// The updated banner's sponsors row (Arc's "Gift Arc"): straight to GitHub, as before the merge. Upstream's
-    /// crabrowser.app/go/… redirect (UpdatedCardRow.sponsor.url) is there so its site can count the click.
-    static let sponsorsURL = "https://github.com/sponsors/jerry699"
-
+    /// The updated banner's "Sponsor Cra" row (Arc's "Gift Arc").
     func openSponsors() {
-        guard let app else { return }
-        app.store.createTab(url: Self.sponsorsURL, select: true)
-        app.main.showWindow(nil)
+        openCardRow(.sponsor)
     }
 
-    /// The updated banner's "Star on GitHub" row (in Arc's referral row's place): 司南's own repository (the Help
-    /// menu's Project Home), not upstream's through its counted go-link (UpdatedCardRow.star.url). Once clicked
+    /// The updated banner's "Star on GitHub" row (in Arc's referral row's place). Once clicked
     /// it doesn't come back on later updates.
     func openRepository() {
-        guard let app else { return }
-        app.store.settings.answerStarRow()
-        app.store.createTab(url: "https://github.com/jerry699/sinan-browser", select: true)
-        app.main.showWindow(nil)
+        app?.store.settings.answerStarRow()
+        openCardRow(.star)
     }
 
     /// The updated banner's "What's new" row. The card stays so Sponsor Cra is still there
     /// after reading; only its ✕ (or the next launch) puts it away.
     func openReleaseNotes() {
+        openCardRow(.whatsNew)
+    }
+
+    /// A card row's page in a new tab: 司南's own address (`cardRowURL`), in the window in use. Upstream sends its
+    /// rows through Air Traffic Control because they are crabrowser.app go/ redirects (#1334); a link straight to
+    /// GitHub has no route to follow.
+    private func openCardRow(_ row: UpdatedCardRow) {
         guard let app else { return }
-        app.store.createTab(url: Self.releaseNotesURL, select: true)
+        let url = Self.cardRowURL(row)
+        let window = app.useNormalWindow()
+        app.store.createTab(url: url, select: true, window: window.windowID)
         app.main.showWindow(nil)
     }
 

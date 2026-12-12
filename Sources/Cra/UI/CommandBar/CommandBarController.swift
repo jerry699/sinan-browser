@@ -8,78 +8,127 @@ import SwiftUI
 @Observable
 final class CommandBarController {
     var isOpen = false
+    /// How many times the bar has opened, so a command can tell it opened the bar itself (CommandBarShortcut, #1428).
+    @ObservationIgnored var openings = 0
+
     var mode: CommandBarMode = .newTab
+
     var query = ""
+
     var result = SuggestionResult()
+
     var selectedIndex = 0
+
     /// Text pushed into the field from outside (prefill); bump version to apply.
     var fieldText = ""
+
     var fieldTextVersion = 0
+
     /// Pushed text arrives selected (a prefill); false puts the caret after it.
     var fieldTextSelected = true
+
     var allowCompletion = true
+
     /// Text shown in the field while arrowing through rows (Chrome/Arc fill the
     /// field with the selected row); nil shows what was typed. Bump version to apply.
     var previewText: String?
+
     var previewVersion = 0
+
     /// Layout hints set by the window controller before opening.
     var panelWidth: CGFloat = CraMetrics.commandBarWidth
+
     var attached = false
+
     /// Arc's address panel (#663): opened by a click on the sidebar's address, it hangs from that
     /// field, sized to the address (CraCore SidebarAddressPanel), not centred in the window.
     var compact = false
+
     /// Arc's ⌘L on a page with the developer bar (#663 follow-up): the bar's address edited in place, the panel over the
     /// bar and across the card (CraCore DeveloperBarPanel). nil for every other bar.
     var developer: CommandBarDeveloperInput?
+
     /// The space whose palette colours the selected row and the info badge (CraCore CommandBarTones).
     var theme: SpaceTheme?
+
     var focusedSpaceID: UUID?
+
     /// The space "Switch to" leaves out when it isn't the focused one: a Little Window's (#316).
     var spaceShown: UUID?
+
     /// The window the bar belongs to. A Little Window's lists open tabs and archived pages as pages
     /// to load in it, not tabs to switch to in the browser window (CraCore LittleBarRows, #599).
     var window: CommandBarOpening.Window = .browser
-    var spaceName: (UUID) -> String = { _ in "" }
+
     /// Arc's scoped search: Tab on "youtube" scopes the bar to YouTube, on "%" to the space's open
     /// tabs, on the empty field to the browser's actions (a pill before the field) until Backspace
     /// on an empty field or Escape.
     private(set) var scope: CommandBarScope?
-    /// Settings ▸ Advanced ▸ Command bar (#457, not in Arc): a site search fills the bar with the
-    /// site's colour (CraCore ScopedSearchFill).
-    var fillsSiteScope: Bool { store.settings.commandBarSiteColor }
+
     /// What was typed when Tab entered the scope; Backspace puts it back.
     private var scopeTyped = ""
+
     /// The URL ⌘L opened with (the page's), nil for ⌘T.
     private(set) var openedPrefill: String?
+
     /// Rows that open or change under a still pointer don't take the selection from the top row (#382).
     @ObservationIgnored private var hoverGate = HoverGate()
+
     /// The arrows moved the selection since the text last changed: a late answer leaves the rows as they are
     /// (CraCore CommandBarRelist). Set by ↑ and ↓, cleared by the next edit, wherever the selection is.
     @ObservationIgnored private var arrowed = false
+
     @ObservationIgnored private var searchEngineWatcher: DispatchSourceFileSystemObject?
 
     unowned let engine: SuggestionEngine
+
     unowned let store: SidebarStore
+
     var onCommit: (Suggestion?, String, CommandBarMode) -> Void = { _, _, _ in }
+
     /// Opens the row in a background tab; false when it has no page to open there.
     var onOpenInBackground: (Suggestion?, String) -> Bool = { _, _ in false }
+
     /// Opens the row as a split pane beside the current tab; false when it can't go there.
     var onOpenInSplit: (Suggestion?, String) -> Bool = { _, _ in false }
+
     /// Shift-Return on a search (Instant Links, #407): the phrase and the engine the bar searched with.
     /// Nil where the host has no space to open results in (a Little Window).
     var onInstantLinks: ((String, ChromiumSearchEngine) -> Void)?
+
     var onClose: () -> Void = {}
+
     /// Arc's search-suggestions notice (CraCore SearchSuggestionsNotice, #314): the (i) at the field's end
     /// opens a banner in the bottom row's place for this ⌘T.
     private(set) var noticePressed = false
+
     /// The banner's Search Settings… and its "here" (Cra's privacy page).
     var onNoticeSettings: () -> Void = {}
+
     var onNoticeLearnMore: () -> Void = {}
 
     init(engine: SuggestionEngine, store: SidebarStore) {
         self.engine = engine
         self.store = store
     }
+
+    /// The group whose + row opened the bar (Open folders on cards), where its new tab goes; every opening sets it.
+    private(set) var group: UUID?
+
+    /// How the bar is closing, read by `onClose`: a pick, or a dismissal (Esc, its ✕, a click past it). Add Split
+    /// View's empty pane goes with a dismissed bar (EmptyPaneBar, #1226).
+    private(set) var closing: EmptyPaneBar.Closing = .dismissed
+
+    /// Open on the home page: it lists nothing until something is typed (CraCore HomePage.listsRows). Set before `open`.
+    var quietUntilTyped = false
+    /// Set while Escape closes the bar (HomePage.escapeClosesTab).
+    var closingByEscape = false
+}
+
+extension CommandBarController {
+    /// Settings ▸ Advanced ▸ Command bar (#457, not in Arc): a site search fills the bar with the
+    /// site's colour (CraCore ScopedSearchFill).
+    var fillsSiteScope: Bool { store.settings.commandBarSiteColor }
 
     var placeholder: String {
         if case .site(let site)? = scope { return site.placeholder }
@@ -90,10 +139,8 @@ final class CommandBarController {
         }
     }
 
-    /// The group whose + row opened the bar (Open folders on cards), where its new tab goes; every opening sets it.
-    private(set) var group: UUID?
-
     func open(mode: CommandBarMode, prefill: String?, group: UUID? = nil) {
+        openings += 1
         engine.resetIndex()
         // Its keys are built off the main thread while the bar comes up (#617).
         engine.prepareIndex()
@@ -127,6 +174,18 @@ final class CommandBarController {
         focusedSpaceID = space
         engine.spaceChanged()
         if scope == .tabs { update(query: query, allowCompletion: allowCompletion) } else { relist() }
+    }
+
+    /// Open on the home page: it lists nothing until something is typed (CraCore HomePage.listsRows), so the site cards
+    /// under it stay in view. Set before `open`.
+    private var quiet: Bool { quietUntilTyped && !HomePage.listsRows(query: query, scoped: scope != nil) }
+
+    /// Text typed on the home page before the bar was open: it goes in with the caret after it, so typing goes on.
+    func typeIn(_ text: String) {
+        fieldText = text
+        fieldTextSelected = false
+        fieldTextVersion += 1
+        update(query: text, allowCompletion: true)
     }
 
     /// Replace the typed text (scripting / tests).
@@ -299,6 +358,13 @@ final class CommandBarController {
         pushFieldText("")
     }
 
+    /// The home page's Tabs and Actions chips (Search Scopes): the bar, just opened, in that scope.
+    func openScoped(_ to: CommandBarScope) {
+        scopeTyped = ""
+        scope = to
+        pushFieldText("")
+    }
+
     /// Backspace on the empty scoped field: back to what was typed, the hint showing again.
     func leaveScope() {
         guard scope != nil else { return }
@@ -331,7 +397,7 @@ final class CommandBarController {
 
     func commit() {
         guard let (selected, typed) = committed() else { return }
-        close()
+        close(for: .pick)
         onCommit(selected, typed, mode)
     }
 
@@ -342,10 +408,10 @@ final class CommandBarController {
         if let onInstantLinks, InstantLinksService.shared.isAvailable(store), let phrase = instantLinksPhrase(selected) {
             // Before close(): the row needs to know whether the New Tab row is the open one.
             onInstantLinks(phrase, engine.searchEngine)
-            close()
+            close(for: .pick)
             return
         }
-        close()
+        close(for: .pick)
         onCommit(selected, typed, mode)
     }
 
@@ -371,7 +437,7 @@ final class CommandBarController {
     func commitInBackground() {
         guard let (selected, typed) = committed() else { return }
         if onOpenInBackground(selected, typed) { return }
-        close()
+        close(for: .pick)
         onCommit(selected, typed, mode)
     }
 
@@ -379,7 +445,7 @@ final class CommandBarController {
     /// hosts with no split to make (a Little Window, an empty tab), take it as Return.
     func commitInSplit() {
         guard let (selected, typed) = committed() else { return }
-        close()
+        close(for: .pick)
         if !onOpenInSplit(selected, typed) { onCommit(selected, typed, mode) }
     }
 
@@ -394,6 +460,7 @@ final class CommandBarController {
 
     /// The row Return runs and the text it takes, nil when it runs nothing.
     private var target: (Suggestion?, String)? {
+        if quiet { return nil }
         let selected = result.items.indices.contains(selectedIndex) ? result.items[selectedIndex] : nil
         // No tab or action matched: Return has nowhere to go, and neither scope searches the web.
         if scope == .tabs || scope == .actions, selected == nil { return nil }
@@ -410,12 +477,15 @@ final class CommandBarController {
         return "\(selected?.id ?? "-") \(typed) preview=\(previewText ?? "-")"
     }
 
+    /// A row clicked (or picked by cra://debug?commandBarPick): a pick like Return, so Add Split View's empty pane
+    /// takes it instead of closing with the bar (#645, #1226).
     func commit(_ suggestion: Suggestion) {
-        close()
+        close(for: .pick)
         onCommit(suggestion, query, mode)
     }
 
     private var suggestionsOn: Bool { store.settings.searchSuggestions }
+
     private var noticeDismissed: Bool { store.prefs.searchSuggestionsNoticeDismissed }
 
     var showsNoticeBadge: Bool {
@@ -498,6 +568,10 @@ final class CommandBarController {
     private func listed(_ r: SuggestionResult) -> SuggestionResult {
         hoverGate.listChanged(pointerAt: NSEvent.mouseLocation)
         var r = r
+        if quiet {
+            r.items = []
+            r.inlineCompletion = nil
+        }
         r.items = r.items.map(inWindow)
         return r
     }
@@ -523,8 +597,20 @@ final class CommandBarController {
                           faviconKey: s.faviconKey, symbol: s.symbol, trailing: nil, score: s.score, loose: s.loose)
     }
 
-    func close() {
+    /// Escape on the field (no scope to leave): the bar closes, and the home page's New Tab with nothing typed closes
+    /// with it (HomePage.escapeClosesTab).
+    func escape() {
+        closingByEscape = true
+        defer { closingByEscape = false }
+        close()
+    }
+
+    func close() { close(for: .dismissed) }
+
+    private func close(for how: EmptyPaneBar.Closing) {
         guard isOpen else { return }
+        closing = how
+        defer { closing = .dismissed }
         isOpen = false
         scope = nil
         searchEngineWatcher?.cancel()

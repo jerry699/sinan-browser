@@ -11,6 +11,7 @@ extensions-manifest-v2.patch
 keychain-service-name.patch
 page-live-connections.patch
 safe-browsing-update-interval.patch
+safe-browsing-launch-update.patch
 settings-no-on-startup.patch
 speech-on-device.patch
 webauthn-keychain-access-group.patch
@@ -104,3 +105,10 @@ cra-pip-session-gone.patch
 cra-input-unreadable-events.patch
 cra-find-bar-hosted-page.patch
 cra-web-app-folder.patch
+cra-adopted-page-draws.patch
+cra-extension-page-chooser.patch
+cra-file-stream-unguard-on-delete.patch
+cra-webauthn-icloud-keychain-window.patch
+cra-dialog-closed-frame-gone.patch
+cra-notifications-modern-client.patch
+cra-returning-page-loads-fresh.patch

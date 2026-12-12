@@ -116,7 +116,7 @@ final class BoostEditorController {
     /// its right edge. The window's shadow can't scale, so the content carries one meanwhile.
     private func growIn(_ panel: NSPanel, _ view: NSView) {
         view.wantsLayer = true
-        guard let layer = view.layer, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        guard let layer = view.layer, !ReduceMotion.isOn else { return }
         let b = view.bounds
         let s = BoostEditorMotion.openScale
         // The layer scales about its anchor point; move the pivot to the right edge's middle.
@@ -197,6 +197,22 @@ final class BoostEditorController {
         }
     }
 
+    /// cra://debug?boostHeader=<name>: the boost renamed to <name>, then where the header's Done and Undo
+    /// buttons sit, from the panel's left and right edges (negative: pushed out of the panel). Logs
+    /// "boost header: done=<x> undo=<x>". A long name pushed both out, so neither could be clicked.
+    func debugHeader(name: String) {
+        guard let model else { return CraLog.note("boost header: no editor") }
+        if model.showingCode { model.setCode(false) }
+        model.change { $0.name = name }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            guard let root = self?.panel?.contentView else { return CraLog.note("boost header: no editor") }
+            guard let done = DialogClick.frames["Boost Done"], let undo = DialogClick.frames["Boost Undo"] else {
+                return CraLog.note("boost header: buttons not drawn")
+            }
+            CraLog.note("boost header: done=\(Int(done.minX.rounded())) undo=\(Int((root.bounds.width - undo.maxX).rounded()))")
+        }
+    }
+
     private static func textView(in view: NSView) -> NSTextView? {
         if let tv = view as? NSTextView { return tv }
         for v in view.subviews { if let tv = textView(in: v) { return tv } }
@@ -229,7 +245,7 @@ final class BoostEditorController {
         f.origin.x = f.maxX - width
         f.size.width = width
         // Arc: Code widens the panel in 0.35 s, Back narrows it in 0.13 s, both easing out.
-        guard duration > 0, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { panel.setFrame(f, display: true); return }
+        guard duration > 0, !ReduceMotion.isOn else { panel.setFrame(f, display: true); return }
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = duration
             ctx.timingFunction = Self.easeOut
@@ -359,13 +375,13 @@ private struct BoostEditorView: View {
         if model.showingCode {
             ZStack {
                 Picker("", selection: $model.codeIsJS) {
-                    Text(L10n.tr("CSS")).tag(false)
-                    Text(L10n.tr("JS")).tag(true)
+                    Text("CSS").tag(false)
+                    Text("JS").tag(true)
                 }
                 .pickerStyle(.segmented).labelsHidden().frame(width: 92)
                 HStack {
                     Button { model.setCode(false) } label: {
-                        Label(L10n.tr("Back"), systemImage: "arrow.left").font(.system(size: 13, weight: .semibold))
+                        Label("Back", systemImage: "arrow.left").font(.system(size: 13, weight: .semibold))
                     }
                     .buttonStyle(.plain).foregroundStyle(BoostStyle.ink).padding(.leading, 10)
                     Spacer()
@@ -386,31 +402,32 @@ private struct BoostEditorView: View {
                         .frame(width: 40, height: 40).contentShape(Rectangle())
                 }
             }
-            .buttonStyle(.plain).help(L10n.tr("Done"))
+            .buttonStyle(.plain).help("Done").clickTarget("Boost Done")
             Spacer(minLength: 0)
             Menu {
-                Button(L10n.tr("Rename this Boost…")) { rename() }
-                Button(L10n.tr("Shuffle")) { model.shuffle() }
-                Button(L10n.tr("Reset all Edits")) { model.resetAll() }
-                Button(L10n.tr("Delete this Boost")) { delete() }
+                Button("Rename this Boost…") { rename() }
+                Button("Shuffle") { model.shuffle() }
+                Button("Reset all Edits") { model.resetAll() }
+                Button("Delete this Boost") { delete() }
                 Divider()
-                Button(L10n.tr("Share Boost…")) {
+                Button("Share Boost…") {
                     BoostInstall.share(model.boost) { text in (NSApp.delegate as? AppDelegate)?.main?.showToast(text) }
                 }
                 .disabled(!BoostInstall.canShare(model.boost))
-                Button(L10n.tr("All Boosts…")) { NotificationCenter.default.post(name: .craShowBoostsLibrary, object: nil) }
+                Button("All Boosts…") { NotificationCenter.default.post(name: .craShowBoostsLibrary, object: nil) }
             } label: {
                 HStack(spacing: 4) {
                     Text(model.boost.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(BoostStyle.ink).lineLimit(1)
                     Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(BoostStyle.ink)
                 }
             }
-            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             Button { model.undo() } label: {
                 Image(systemName: "arrow.counterclockwise").font(.system(size: 14, weight: .semibold)).frame(width: 40, height: 40)
             }
-            .buttonStyle(.plain).foregroundStyle(model.history.isEmpty ? Color(white: 0.75) : BoostStyle.ink).disabled(model.history.isEmpty).help(L10n.tr("Undo"))
+            .buttonStyle(.plain).foregroundStyle(model.history.isEmpty ? Color(white: 0.75) : BoostStyle.ink).disabled(model.history.isEmpty).help("Undo")
+            .clickTarget("Boost Undo")
         }
         .frame(height: 40)
         // Arc's header is a shade darker than the panel under it (#1045).
@@ -427,10 +444,10 @@ private struct BoostEditorView: View {
             .frame(width: 147, height: 147)
             .padding(.top, 18)
             HStack(spacing: 10) {
-                square("lightbulb", on: model.boost.invert, help: L10n.tr("Invert lightness")) { model.change { $0.invert.toggle() } }
-                square("slider.horizontal.3", on: model.showingColors, help: L10n.tr("Advanced color controls")) { model.showingColors.toggle() }
+                square("lightbulb", on: model.boost.invert, help: "Invert lightness") { model.change { $0.invert.toggle() } }
+                square("slider.horizontal.3", on: model.showingColors, help: "Advanced color controls") { model.showingColors.toggle() }
                     .popover(isPresented: $model.showingColors, arrowEdge: .bottom) { advanced }
-                square("nosign", on: false, help: L10n.tr("Reset to original colors")) {
+                square("nosign", on: false, help: "Reset to original colors") {
                     model.change { $0.hue = 0; $0.strength = 0; $0.invert = false; $0.contrast = 50; $0.brightness = 50; $0.darkHue = BoostWheel.accentOffset; $0.saturation = 50 }
                 }
                 .opacity(model.boost.colorsUntouched ? 0.45 : 1)
@@ -439,23 +456,23 @@ private struct BoostEditorView: View {
             HStack(spacing: 9) {
                 Menu {
                     ForEach([0.8, 0.9, 1, 1.1, 1.25, 1.5], id: \.self) { s in
-                        Button(s == 1 ? L10n.tr("Original") : "\(Int(s * 100)) %") { model.change { $0.textScale = s } }
+                        Button(s == 1 ? "Original" : "\(Int(s * 100)) %") { model.change { $0.textScale = s } }
                     }
-                } label: { wide(L10n.tr("Size"), trailing: nil) }
-                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).help(L10n.tr("Change text size"))
+                } label: { wide("Size", trailing: nil) }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).help("Change text size")
                 Menu {
                     ForEach(Boost.TextCase.allCases, id: \.self) { c in Button(L10n.tr(c.title)) { model.change { $0.textCase = c } } }
-                } label: { wide(L10n.tr("Case"), trailing: nil) }
-                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).help(L10n.tr("Change text case"))
+                } label: { wide("Case", trailing: nil) }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).help("Change text case")
             }
             .frame(width: 147)
             // Arc 1.172.2: with something zapped the bolt gives way to the count.
             Button { model.toggleZap() } label: {
-                wide(L10n.tr("Zap"), trailing: "bolt.fill", count: model.boost.zapped.count, on: model.zapping)
+                wide("Zap", trailing: "bolt.fill", count: model.boost.zapped.count, on: model.zapping)
             }
             .buttonStyle(.plain).accessibilityLabel(model.boost.zapped.isEmpty ? L10n.tr("Zap") : L10n.tr("Zap, %d", model.boost.zapped.count))
-                .help(L10n.tr("Click things on the page to hide them"))
-            Button { model.setCode(true) } label: { wide(L10n.tr("Code"), trailing: "curlybraces") }.buttonStyle(.plain)
+                .help("Click things on the page to hide them")
+            Button { model.setCode(true) } label: { wide("Code", trailing: "curlybraces") }.buttonStyle(.plain)
             Spacer(minLength: 0)
         }
         .frame(width: 183)
@@ -465,9 +482,9 @@ private struct BoostEditorView: View {
     /// system's dark popover left the editor's light controls on a dark grey (#478).
     private var advanced: some View {
         VStack(alignment: .leading, spacing: 18) {
-            slider(L10n.tr("Contrast"), \.contrast)
-            slider(L10n.tr("Brightness"), \.brightness)
-            slider(L10n.tr("Original Saturation"), \.saturation)
+            slider("Contrast", \.contrast)
+            slider("Brightness", \.brightness)
+            slider("Original Saturation", \.saturation)
         }
         .padding(.horizontal, 19).padding(.vertical, 20)
         .frame(width: 224)
@@ -536,14 +553,14 @@ private struct BoostEditorView: View {
                                      set: { v in if model.codeIsJS { model.boost.js = v } else { model.boost.css = v } }))
             // Arc: 38 pt squares 15 pt in, in a 69 pt strip under the 479 pt editor.
             HStack(spacing: 10) {
-                square("eyedropper", on: model.picking, help: model.picking ? L10n.tr("Hide Selector Picker") : L10n.tr("Show Selector Picker"), size: 38) {
+                square("eyedropper", on: model.picking, help: model.picking ? "Hide Selector Picker" : "Show Selector Picker", size: 38) {
                     model.togglePicker()
                 }
-                square("hammer", on: model.devToolsOpen, help: model.devToolsOpen ? L10n.tr("Hide Developer Tools") : L10n.tr("Show Developer Tools"), size: 38) {
+                square("hammer", on: model.devToolsOpen, help: model.devToolsOpen ? "Hide Developer Tools" : "Show Developer Tools", size: 38) {
                     model.toggleDevTools()
                 }
                 if model.codeIsJS {
-                    square("arrow.clockwise", on: false, help: L10n.tr("Refresh this Page"), size: 38) { model.page.reload() }
+                    square("arrow.clockwise", on: false, help: "Refresh this Page", size: 38) { model.page.reload() }
                 }
                 Spacer()
             }
@@ -555,21 +572,21 @@ private struct BoostEditorView: View {
 
     private func rename() {
         let alert = NSAlert()
-        alert.messageText = L10n.tr("Rename this Boost")
+        alert.messageText = "Rename this Boost"
         let field = NSTextField(string: model.boost.name)
         field.frame = NSRect(x: 0, y: 0, width: 220, height: 24)
         alert.accessoryView = field
-        alert.addButton(withTitle: L10n.tr("Rename"))
-        alert.addButton(withTitle: L10n.tr("Cancel"))
+        alert.addButton(withTitle: "Rename")
+        alert.addButton(withTitle: "Cancel")
         if alert.runModal() == .alertFirstButtonReturn, !field.stringValue.isEmpty { model.change { $0.name = field.stringValue } }
     }
 
     private func delete() {
         let alert = NSAlert()
-        alert.messageText = L10n.tr("Delete this Boost?")
+        alert.messageText = "Delete this Boost?"
         alert.informativeText = L10n.tr("Its changes to %@ go away.", model.boost.host)
-        alert.addButton(withTitle: L10n.tr("Delete"))
-        alert.addButton(withTitle: L10n.tr("Cancel"))
+        alert.addButton(withTitle: "Delete")
+        alert.addButton(withTitle: "Cancel")
         alert.buttons.first?.hasDestructiveAction = true
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         BoostStore.shared.delete(model.boost.id)

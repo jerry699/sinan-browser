@@ -147,8 +147,8 @@ final class SettingsWindowController: NSWindowController {
     func showFirstTabIfClosed() { if window?.isVisible != true { nav.show(.first) } }
 
     init(store: SidebarStore, bindings: KeyBindingRegistry, sync: SettingsSyncService, actions: SettingsActions) {
-        let window = NSWindow(contentRect: NSRect(origin: .zero, size: SettingsMetrics.windowSize),
-                              styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
+        let window = SettingsWindow(contentRect: NSRect(origin: .zero, size: SettingsMetrics.windowSize),
+                                    styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         super.init(window: window)
         window.title = tabTitle(.first)
         window.titleVisibility = .hidden
@@ -179,6 +179,14 @@ final class SettingsWindowController: NSWindowController {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+}
+
+/// Takes neither the keyboard nor main while Cra comes forward for a press on Picture in Picture's window, as the
+/// browser windows do (#1411): AppKit raised it then, over the app the user was in. The covered one is out of sight
+/// meanwhile (BrowserWindowsBehind); this keeps AppKit from picking one that isn't, such as one on another Space.
+final class SettingsWindow: NSWindow {
+    override var canBecomeKey: Bool { !CraWindow.stayBehindWhileComingForward && super.canBecomeKey }
+    override var canBecomeMain: Bool { !CraWindow.stayBehindWhileComingForward && super.canBecomeMain }
 }
 
 /// The tabs over the pane of the chosen one.
@@ -337,7 +345,10 @@ private struct SettingsSearchField: View {
             .strokeBorder(Color.settingsHairline, lineWidth: 1))
         .frame(maxWidth: .infinity)
         .padding(.top, 8)
-        .onAppear { focused = true }
+        .onAppear {
+            // Let the new field join the window before asking it to take keyboard input.
+            DispatchQueue.main.async { focused = true }
+        }
     }
 }
 

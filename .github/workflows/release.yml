@@ -160,6 +160,9 @@ jobs:
     name: Publish
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      # 司南（fork）：上游的 Discord 公告步骤已移除（不接上游社区），不再需要 actions: write。
     env:
       CRA_VERSION: ${{ github.event.inputs.version || github.ref_name }}
     steps:

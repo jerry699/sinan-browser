@@ -2,19 +2,18 @@ import AppKit
 import QuartzCore
 
 /// Discussion #1123's marks in the sidebar (Toni Biočić), each behind its setting in Settings ▸ Agents, off by default:
-/// the agent's card in the player's stack (AgentCardView), a ring in Dia's gradient round a tab's icon
-/// (AgentRingLayer) and a tint of it over the row (AgentTintLayer). The colours are the page glow's
+/// the agent's card in the player's stack (AgentCardView, its spinner an AgentRingLayer), a glow in Dia's gradient
+/// round the row (AgentRowGlowLayer, Discussion #1227) and a tint of it over the row (AgentTintLayer). The colours are the page glow's
 /// (MCPAgentPresence.PageGlow.colours); with Reduce Motion nothing in them moves (SidebarMark.moves).
 @MainActor
 enum AgentMarkColors {
     static var dia: [CGColor] {
         MCPAgentPresence.PageGlow.colours.map { NSColor(srgbRed: $0.red, green: $0.green, blue: $0.blue, alpha: 1).cgColor }
     }
-    static var moves: Bool { MCPAgentPresence.SidebarMark.moves(reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) }
+    static var moves: Bool { MCPAgentPresence.SidebarMark.moves(reduceMotion: ReduceMotion.isOn) }
 }
 
-/// A thin ring in Dia's gradient round a site icon, a light running round it while the agent works (Mark in the sidebar ▸
-/// Ring around the icon). The gradient turns inside the ring's mask; with Reduce Motion it stays still.
+/// A thin ring in Dia's gradient, a light running round it: the agent card's spinner. With Reduce Motion it stays still.
 @MainActor
 final class AgentRingLayer: CALayer {
     private let gradient = CAGradientLayer()
@@ -66,6 +65,87 @@ final class AgentRingLayer: CALayer {
         turn.duration = 2.4
         turn.repeatCount = .infinity
         gradient.add(turn, forKey: "turn")
+    }
+}
+
+/// A soft glow in Dia's gradient round a row or a favorite's tile, slowly pulsing while the agent works (Mark in the
+/// sidebar ▸ Glow around the row, Toni's E in Discussion #1227). The gradient runs blue to orange across, in the page
+/// glow's colours (MCPAgentPresence.RowGlow.colours); it shows through a mask that is a 1 pt edge on the row's outline and that edge's blurred shadow, so it lies
+/// round the row and fades out past it. The pulse grows the blur and brightens it (MCPAgentPresence.RowGlow); with
+/// Reduce Motion it stays still between the two.
+@MainActor
+final class AgentRowGlowLayer: CALayer {
+    private let gradient = CAGradientLayer()
+    private let edge = CAShapeLayer()
+    typealias G = MCPAgentPresence.RowGlow
+
+    override init() {
+        super.init()
+        gradient.colors = G.colours.map { NSColor(srgbRed: $0.red, green: $0.green, blue: $0.blue, alpha: 1).cgColor }
+        gradient.startPoint = CGPoint(x: 0, y: 0.5)
+        gradient.endPoint = CGPoint(x: 1, y: 0.5)
+        addSublayer(gradient)
+        edge.fillColor = nil
+        edge.strokeColor = NSColor.black.cgColor
+        edge.lineWidth = G.edgeWidth
+        edge.shadowColor = NSColor.black.cgColor
+        edge.shadowOffset = .zero
+        edge.shadowOpacity = 1
+        edge.shadowRadius = G.restRadius
+        mask = edge
+    }
+
+    override init(layer: Any) { super.init(layer: layer) }
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// Round `rect` (in the superlayer's coordinates: a row's fill, a favorite's tile), `radius` its corners.
+    func place(around rect: CGRect, radius: CGFloat) {
+        let outer = G.frame(around: rect)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        frame = outer
+        gradient.frame = bounds
+        edge.frame = bounds
+        let inner = CGRect(x: G.outset, y: G.outset, width: rect.width, height: rect.height).insetBy(dx: G.edgeWidth / 2, dy: G.edgeWidth / 2)
+        let path = CGPath(roundedRect: inner, cornerWidth: radius, cornerHeight: radius, transform: nil)
+        edge.path = path
+        edge.shadowPath = path.copy(strokingWithWidth: G.haloSource, lineCap: .butt, lineJoin: .round, miterLimit: 10)
+        CATransaction.commit()
+        run()
+    }
+
+    /// The halo's blur now and how bright it is, for scenarios: "glow r=<blur> o=<opacity> pulse=<0|1>".
+    var readout: String {
+        let p = presentation() ?? self
+        let r = (edge.presentation() ?? edge).shadowRadius
+        return String(format: "glow r=%.1f o=%.2f pulse=%d", r, p.opacity, edge.animation(forKey: "pulse") == nil ? 0 : 1)
+    }
+
+    /// The pulse, or the still glow with Reduce Motion.
+    func run() {
+        guard AgentMarkColors.moves else {
+            edge.removeAnimation(forKey: "pulse")
+            removeAnimation(forKey: "pulse")
+            edge.shadowRadius = G.stillRadius()
+            opacity = (G.restOpacity + G.peakOpacity) / 2
+            return
+        }
+        guard edge.animation(forKey: "pulse") == nil else { return }
+        edge.shadowRadius = G.restRadius
+        opacity = G.restOpacity
+        let grow = CABasicAnimation(keyPath: "shadowRadius")
+        grow.fromValue = G.restRadius
+        grow.toValue = G.peakRadius
+        let brighten = CABasicAnimation(keyPath: "opacity")
+        brighten.fromValue = G.restOpacity
+        brighten.toValue = G.peakOpacity
+        for (layer, a) in [(edge as CALayer, grow), (self as CALayer, brighten)] {
+            a.duration = G.halfPeriod
+            a.autoreverses = true
+            a.repeatCount = .infinity
+            a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            layer.add(a, forKey: "pulse")
+        }
     }
 }
 
@@ -137,7 +217,9 @@ final class AgentCardView: NSView, NowPlayingCard {
     private let face = AgentFaceLayer()
     private let label = NSTextField(wrappingLabelWithString: "")
     private let spinner = AgentRingLayer()
-    private let open: () -> Void
+    private let open: (AgentCardView) -> Void
+    /// A windowless page's card (Discussion #1123): a click offers Take Over, as there is no page to open.
+    let windowless: Bool
     private(set) var text = ""
     var colors: NowPlayingColors
     var drawerOpen = false
@@ -151,8 +233,9 @@ final class AgentCardView: NSView, NowPlayingCard {
     static let faceSide: CGFloat = 18
     static let ringSide: CGFloat = 12
 
-    init(tab: UUID, colors: NowPlayingColors, open: @escaping () -> Void) {
+    init(tab: UUID, colors: NowPlayingColors, windowless: Bool = false, open: @escaping (AgentCardView) -> Void) {
         self.tab = tab
+        self.windowless = windowless
         self.colors = colors
         self.open = open
         super.init(frame: .zero)
@@ -188,7 +271,7 @@ final class AgentCardView: NSView, NowPlayingCard {
         text = card.text
         label.stringValue = card.text
         setAccessibilityLabel(card.text)
-        setAccessibilityHelp("Opens the page the agent works in")
+        setAccessibilityHelp(windowless ? "Offers Take Over: the agent works in a page with no window" : "Opens the page the agent works in")
         needsLayout = true
     }
 
@@ -199,6 +282,11 @@ final class AgentCardView: NSView, NowPlayingCard {
 
     /// The stack's rest height, which a card with one line keeps when the stack opens (set by the tray's style).
     var restHeight: CGFloat = NowPlayingMetrics.collapsedHeight
+    /// The player's corners, so the card matches the cards it stacks with (set by the tray's style): the island's are a
+    /// tab row's 10 pt, not Arc's 6 (Victor, 5 Dec: the agent card's corners were tighter than the player's above it).
+    var corner: () -> CGFloat = { NowPlayingMetrics.corner } {
+        didSet { needsLayout = true }
+    }
     private static let lead: CGFloat = 12, gap: CGFloat = 9
     /// Measures words as the label lays them out (its cell's padding included), so the lines the card counts are the
     /// lines the label draws.
@@ -236,14 +324,15 @@ final class AgentCardView: NSView, NowPlayingCard {
         MCPAgentPresence.agentCardLayout(neededLines: neededLines(width: width), opened: true, lineHeight: lineHeight, rest: restHeight).height
     }
 
-    /// "agent h=48 lines=2 drawn=2 mid=1 '…'": the card's height, the lines it gives its words, the lines the label
-    /// draws in its frame, and whether the words sit in the card's middle as the face and ring do.
+    /// "agent h=48 lines=2 drawn=2 mid=1 r=6 '…'": the card's height, the lines it gives its words, the lines the label
+    /// draws in its frame, and whether the words sit in the card's middle as the face and ring do, and its corner radius.
     var debugReadout: String {
         let fits = label.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: label.frame.width, height: CGFloat.greatestFiniteMagnitude)).height ?? 0
         let oneLine = label.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)).height ?? 1
         let drawn = min(label.maximumNumberOfLines, Int((fits / max(oneLine, 1)).rounded()))
         let mid = abs(label.frame.midY - bounds.midY) < 1.5 ? 1 : 0
-        return "agent h=\(Int(frame.height.rounded())) lines=\(label.maximumNumberOfLines) drawn=\(drawn) mid=\(mid) '\(text)'"
+        let r = layer?.cornerRadius ?? 0
+        return "agent h=\(Int(frame.height.rounded())) lines=\(label.maximumNumberOfLines) drawn=\(drawn) mid=\(mid) r=\(Int(r.rounded())) '\(text)'"
     }
 
     override func viewDidChangeBackingProperties() {
@@ -253,6 +342,8 @@ final class AgentCardView: NSView, NowPlayingCard {
 
     override func layout() {
         super.layout()
+        // Tab height (Discussions #637) changes the island's corner while the card shows.
+        if layer?.cornerRadius != corner() { layer?.cornerRadius = corner() }
         content.frame = bounds
         let scale = window?.backingScaleFactor ?? 2
         let lead = Self.lead, gap = Self.gap
@@ -274,10 +365,22 @@ final class AgentCardView: NSView, NowPlayingCard {
         label.frame = CGRect(x: textX, y: (bounds.height - h) / 2, width: textW, height: h)
     }
 
+    // The card takes every click itself: its words are a label, which took a click on them and its mouse-up for itself,
+    // so a click there opened nothing, and an untaken press could drag the window instead (Victor, 5 Dec).
+    override func hitTest(_ point: NSPoint) -> NSView? { frame.contains(point) ? self : nil }
+    override var mouseDownCanMoveWindow: Bool { false }
+    override func mouseDown(with event: NSEvent) {}
     override func mouseUp(with event: NSEvent) {
         guard bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
-        open()
+        open(self)
     }
 
-    override func accessibilityPerformPress() -> Bool { open(); return true }
+    override func accessibilityPerformPress() -> Bool { open(self); return true }
+
+    /// For cra://debug?agentCardHits: the face's, the words' and the ring's middles, in the card's coordinates.
+    var debugSpots: [(String, NSPoint)] {
+        [("face", NSPoint(x: face.frame.midX, y: face.frame.midY)), ("words", NSPoint(x: label.frame.minX + 6, y: label.frame.midY)),
+         ("ring", NSPoint(x: spinner.frame.midX, y: spinner.frame.midY)), ("mid", NSPoint(x: content.bounds.midX, y: content.bounds.midY))]
+            .map { ($0.0, content.convert($0.1, to: self)) }
+    }
 }

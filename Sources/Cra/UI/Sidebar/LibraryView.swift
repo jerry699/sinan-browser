@@ -52,7 +52,7 @@ final class LibraryView: NSView {
         rail.onBack = { actions.closeLibrary() }
         rail.onGift = { actions.shareCra() }
         rail.pageMenu = { [store, weak self] p in LibraryListView.pageMenu(p, store: store, profile: (self?.window?.windowController as? MainWindowController)?.profileDirectoryName) }
-        list.onEscape = { actions.closeLibrary() }
+        list.onEscape = { [weak self] in self?.escapeInLibrary() }
         addSubview(rail)
         addSubview(list)
         apply()
@@ -76,6 +76,9 @@ final class LibraryView: NSView {
 
     /// Scenarios (#649): see LibraryListView.debugDownloadMore.
     func debugDownloadMore() -> String { list.debugDownloadMore() }
+
+    /// Scenarios: see LibraryListView.debugTipStays.
+    func debugTipStays(_ done: @escaping (String) -> Void) { list.debugTipStays(done) }
 
     /// Scenarios: see LibraryListView.debugRestore.
     func debugRestore(_ text: String) -> String { list.debugRestore(text) }
@@ -138,7 +141,15 @@ final class LibraryView: NSView {
         "pages=\(rail.pages.map(\.rawValue).joined(separator: ",")) wash x=\(Int(rail.washFrame.minX.rounded())) w=\(Int(rail.washFrame.width.rounded()))"
     }
 
-    override func cancelOperation(_ sender: Any?) { actions.closeLibrary() }
+    override func cancelOperation(_ sender: Any?) { escapeInLibrary() }
+
+    /// Esc in the Library (its view, or its search field): it leaves the Library, and with no page open in the user's
+    /// full screen Arc's leaves full screen at once instead (#1398).
+    private func escapeInLibrary() {
+        if (window?.windowController as? MainWindowController)?.escapeLeavesWindowFullscreen(NSApp.currentEvent, origin: .window,
+                                                                                              from: "the Library", inLibrary: true) == true { return }
+        actions.closeLibrary()
+    }
 
     override func layout() {
         super.layout()
@@ -355,7 +366,7 @@ private final class LibraryRailButton: NSView {
         CATransaction.setDisableActions(true)
         wash.frame = to
         CATransaction.commit()
-        guard animated, window != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, from != to else {
+        guard animated, window != nil, !ReduceMotion.isOn, from != to else {
             wash.removeAnimation(forKey: "press")
             return
         }
@@ -378,8 +389,8 @@ private final class LibraryRailButton: NSView {
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
-        for t in trackingAreas where t.owner === self { removeTrackingArea(t) }
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self, userInfo: nil))
+        // From the pointer, also when it is already inside (#1546).
+        trackPointer()
     }
 
     override func mouseEntered(with event: NSEvent) { hovering = true }
@@ -418,6 +429,15 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         case boost(Boost)
         case download(DownloadHistory.Listed)
         case archived(ArchivedItem)
+
+        /// The row as ListRefresh names it: a header by its text, a download by its id. Other rows rebuild the list.
+        var refreshKey: String? {
+            switch self {
+            case .header(let label): return "h:" + label
+            case .download(let e): return "d:" + e.id
+            default: return nil
+            }
+        }
     }
 
     private let store: SidebarStore
@@ -434,6 +454,8 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
     private var query = ""
     private var rows: [Row] = []
     private var mediaHiddenObserver: NSObjectProtocol?
+    /// Its rows re-check the pointer as they scroll under it (#1546).
+    private var scrollHover: NSObjectProtocol?
     /// This page's files at MediaScanner: each window's Media page reads its own search's.
     private let mediaPage = UUID()
     /// The width the grid rows were last sized for.
@@ -455,6 +477,22 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         let shown = cell.debugHoverMore()
         let items = cell.downloadMenu()?.items.map { $0.isSeparatorItem ? "|" : $0.title } ?? []
         return "more=\(shown ? 1 : 0) menu=\(items.joined(separator: ", ")) tip=\(cell.debugTip) icon=\(cell.debugIcon)"
+    }
+
+    /// Scenarios (#1172): over 2.5 s of a running download, how many tip anchors left the window (each one restarts the
+    /// hovered row's wait, so a tip that waits 1.6 s never showed) and how many reloads kept the rows in place.
+    func debugTipStays(_ done: @escaping (String) -> Void) {
+        guard rows.contains(where: { if case .download(.live) = $0 { return true } else { return false } }) else { return done("no running download") }
+        let detaches = ArcTooltipAnchorView.debugDetaches, inPlace = Self.debugInPlaceRefreshes
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+            let tip = self?.firstDownloadCell?.debugTip ?? "none"
+            done("detached=\(ArcTooltipAnchorView.debugDetaches - detaches) inPlace=\(Self.debugInPlaceRefreshes - inPlace) tip=\(tip)")
+        }
+    }
+
+    private var firstDownloadCell: LibraryItemCell? {
+        guard let i = rows.firstIndex(where: { if case .download = $0 { return true } else { return false } }) else { return nil }
+        return table.view(atColumn: 0, row: i, makeIfNecessary: false) as? LibraryItemCell
     }
 
     /// Scenarios: the archived row whose address holds `text`, its Restore pressed as the button's click sends it.
@@ -531,11 +569,13 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         addSubview(scroll)
         addSubview(empty)
         observe()
+        scrollHover = PointerHover.followScrolling(scroll)
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
     deinit {
+        if let scrollHover { NotificationCenter.default.removeObserver(scrollHover) }
         // Its files and its walk, if one waits, are no one's now.
         let page = mediaPage
         Task { @MainActor in MediaScanner.shared.forget(page) }
@@ -640,13 +680,28 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
             empty.show(symbol: "archivebox", title: store.archive.isEmpty ? "Nothing here yet!" : "No matches",
                        detail: store.archive.isEmpty ? "Tabs you close end up here." : nil)
         }
+        let inPlace = ListRefresh.inPlace(old: rows.map(\.refreshKey), new: out.map(\.refreshKey))
         rows = out
         needsLayout = true
         empty.isHidden = !out.isEmpty || (page == .media && !store.settings.mediaLibraryEnabled)
         scroll.isHidden = out.isEmpty
-        table.reloadData()
+        // A running download's progress keeps its rows: they show the new numbers in place, so the hovered
+        // row keeps its view and its speed tip (#1172). A rebuild took every row out of the window.
+        if inPlace { refreshVisibleRows() } else { table.reloadData() }
         refresh()
     }
+
+    private func refreshVisibleRows() {
+        let visible = table.rows(in: table.visibleRect)
+        for i in visible.location..<(visible.location + visible.length) where rows.indices.contains(i) {
+            guard case .download(let e) = rows[i], let v = table.view(atColumn: 0, row: i, makeIfNecessary: false) as? LibraryItemCell else { continue }
+            v.showDownload(e, colors: colors)
+        }
+        Self.debugInPlaceRefreshes += 1
+    }
+
+    /// For scenarios (#1172): how many reloads refreshed the rows in place.
+    static var debugInPlaceRefreshes = 0
 
     private func refresh() {
         let ink: NSColor = colors.isDark ? .white : .black
@@ -821,7 +876,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
             var places = [Chip(id: "little", label: "Little Window", on: f.places.contains(.littleWindow))]
             for id in store.spaceOrder {
                 guard let sp = store.space(id) else { continue }
-                places.append(Chip(id: "space:" + id.uuidString, label: sp.title, icon: sp.emoji.isEmpty ? nil : sp.emoji,
+                places.append(Chip(id: "space:" + id.uuidString, label: sp.title, icon: SpaceMenuIcon.image(for: sp),
                                    on: f.places.contains(.space(id))))
             }
             sections.append(.init(title: L10n.tr("Where was the tab?"), chips: places))
@@ -881,6 +936,8 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
 
     func tableView(_ tableView: NSTableView, didAdd rowView: NSTableRowView, forRow row: Int) {
         rowView.clipsToBounds = false
+        // A reused row keeps the shade it had where it was: it takes the pointer's word where it is now (#1546).
+        PointerHover.sweep(rowView)
     }
 
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
@@ -1277,8 +1334,8 @@ private final class LibraryItemCell: NSView, NSDraggingSource {
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
-        for t in trackingAreas where t.owner === self { removeTrackingArea(t) }
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self, userInfo: nil))
+        // From the pointer, also when it is already inside (#1546).
+        trackPointer()
     }
 
     override func mouseEntered(with event: NSEvent) { hovering = true }
@@ -1362,5 +1419,21 @@ private final class LibraryEmptyView: NSView {
         y += 21 + 8
         let dh = detail.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: w, height: 200)).height ?? 17
         detail.frame = NSRect(x: 16, y: y, width: w, height: ceil(dh))
+    }
+}
+
+extension LibraryItemCell: PointerHovering {
+    var pointerHovered: Bool { hovering }
+    func pointerHoverChecked(_ inside: Bool) {
+        guard hovering != inside else { return }
+        hovering = inside
+    }
+}
+
+extension LibraryRailButton: PointerHovering {
+    var pointerHovered: Bool { hovering }
+    func pointerHoverChecked(_ inside: Bool) {
+        guard hovering != inside else { return }
+        hovering = inside
     }
 }

@@ -99,7 +99,8 @@ final class FolderPreviewController {
         extended = false
         let panel = self.panel ?? FolderPreviewPanel()
         self.panel = panel
-        panel.preview.show(title: folder.title ?? "Folder", items: items, adds: adds)
+        let untitled = TabGroupEdits.containerName(cards: list.store.settings.folderCards)
+        panel.preview.show(title: folder.title ?? untitled, items: items, adds: adds)
         // Right of the sidebar (left of one on the right, #464), centred on the folder, kept 18 pt inside the window.
         let size = NSSize(width: FolderPreviewMetrics.width, height: FolderPreviewMetrics.height(rows: items.count + (adds ? 1 : 0)))
         let rowRect = host.convertToScreen(row.convert(row.bounds, to: nil))
@@ -122,6 +123,19 @@ final class FolderPreviewController {
         installMonitors()
     }
 
+    /// Scenarios (#1527): "open=<0|1> attached=<0|1> visible=<0|1>", whether the controller holds a preview open, and
+    /// whether its panel still hangs from a window or is on screen.
+    var debugPanelState: String {
+        "open=\(isOpen ? 1 : 0) attached=\(panel?.parent != nil ? 1 : 0) visible=\(panel?.isVisible == true ? 1 : 0)"
+    }
+
+    /// The window the preview hangs from is going away (the floating sidebar hiding, #1527): the preview goes with it
+    /// for good, instead of hiding with it and coming back on the next reveal.
+    func hostGoesAway(_ host: NSWindow?) {
+        guard let host, panel?.parent === host else { return }
+        close(restoreFocus: false)
+    }
+
     func debugOpen(_ id: UUID, row: SidebarRowView, list: SpaceListView) {
         open(id, row: row, list: list)
         extended = true
@@ -132,7 +146,9 @@ final class FolderPreviewController {
     func close(restoreFocus: Bool = true, keepingNext: Bool = false) {
         if !keepingNext { showWork?.cancel() }
         closeWork?.cancel()
-        guard let panel, isOpen else { folderID = nil; return }
+        // Off screen with the floating sidebar but still hanging from it, it would come back with the next reveal (#1527).
+        guard let panel, FolderPreviewPresence.hasPanelToTakeAway(open: isOpen, visible: panel.isVisible, attached: panel.parent != nil)
+        else { folderID = nil; return }
         let wasKey = panel.isKeyWindow
         folderID = nil
         extended = false
@@ -332,6 +348,13 @@ final class FolderPreviewPanel: NSPanel {
     }
 
     func dismiss() {
+        // Off screen (its sidebar hid with it) there is nothing to fade, and a fade would leave it hanging from the
+        // sidebar's panel until it ended (#1527).
+        if FolderPreviewPresence.goesAtOnce(visible: isVisible) {
+            parent?.removeChildWindow(self)
+            orderOut(nil)
+            return
+        }
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = FolderPreviewMetrics.fadeOut
             animator().alphaValue = 0

@@ -7,6 +7,8 @@ import SwiftUI
 /// ticked; Create Profile makes the profile and moves the ticked spaces onto it.
 struct NewProfileDialog: View {
     let spaces: [Space]
+    /// Settings ▸ General ▸ Sync is on: the line under the name says what reaches the other Macs (#1453).
+    var syncOn = false
     let onCreate: (String, Set<UUID>) -> Void
     let onCancel: () -> Void
     @State private var name = ""
@@ -18,8 +20,9 @@ struct NewProfileDialog: View {
     static let body = DialogTheme.body
     private var trimmed: String { name.trimmingCharacters(in: .whitespaces) }
 
-    init(spaces: [Space], ticked: Set<UUID>, onCreate: @escaping (String, Set<UUID>) -> Void, onCancel: @escaping () -> Void) {
+    init(spaces: [Space], ticked: Set<UUID>, syncOn: Bool = false, onCreate: @escaping (String, Set<UUID>) -> Void, onCancel: @escaping () -> Void) {
         self.spaces = spaces
+        self.syncOn = syncOn
         self.onCreate = onCreate
         self.onCancel = onCancel
         _ticked = State(initialValue: ticked)
@@ -41,11 +44,11 @@ struct NewProfileDialog: View {
     private var nameStep: some View {
         VStack(alignment: .leading, spacing: 0) {
             ProfileAvatar().padding(.top, 38.5)
-            Text(L10n.tr("Create a new Profile"))
+            Text("Create a new Profile")
                 .font(.system(size: 17.5, weight: .semibold))
                 .foregroundStyle(.white)
                 .padding(.top, 19)
-            Text(L10n.tr("Profiles make your Spaces truly separate — with their own history, saved passwords, extensions, and other browsing data. No more flipping between work and personal accounts!"))
+            Text("Profiles make your Spaces truly separate — with their own history, saved passwords, extensions, and other browsing data. No more flipping between work and personal accounts!")
                 .font(.system(size: 14))
                 .lineSpacing(0.7)
                 .foregroundStyle(Self.body)
@@ -53,11 +56,11 @@ struct NewProfileDialog: View {
                 // Arc's text column runs 2.5 pt past the field and buttons.
                 .frame(width: 375.5, alignment: .leading)
                 .padding(.top, 12)
-            Text(L10n.tr("What do you want to call this Profile?"))
+            Text("What do you want to call this Profile?")
                 .font(.system(size: 14))
                 .foregroundStyle(Self.body)
                 .padding(.top, 20)
-            TextField("", text: $name, prompt: Text(L10n.tr("Personal")).foregroundStyle(Color(hex: "#9699A1")))
+            TextField("", text: $name, prompt: Text("Personal").foregroundStyle(Color(hex: "#9699A1")))
                 .textFieldStyle(.plain)
                 .font(.system(size: 14))
                 .foregroundStyle(.white)
@@ -69,16 +72,18 @@ struct NewProfileDialog: View {
                 .padding(.top, 7)
             HStack(spacing: 4) {
                 Image(systemName: "clock.arrow.2.circlepath").font(.system(size: 11, weight: .semibold))
-                Text(L10n.tr("Profiles are ")) + Text(L10n.tr("not synced")).bold() + Text(L10n.tr(" between computers."))
+                // Arc's line with Sync off; with it on, the profile reaches the other Macs, its logins and history don't.
+                let note = ProfileSyncNote.runs(syncOn: syncOn)
+                Text(note.lead) + Text(note.bold).bold() + Text(note.tail)
             }
             .font(.system(size: 11))
             .foregroundStyle(Color(hex: "#8F929E"))
             .padding(.top, 4)
             HStack(spacing: 8.5) {
                 Spacer()
-                DialogButton(title: L10n.tr("Cancel"), key: "ESC", enabled: true, primary: false, action: onCancel)
+                DialogButton(title: "Cancel", key: "ESC", enabled: true, primary: false, action: onCancel)
                     .keyboardShortcut(.cancelAction)
-                DialogButton(title: L10n.tr("Next"), key: "↩", enabled: !trimmed.isEmpty, primary: true, action: next)
+                DialogButton(title: "Next", key: "↩", enabled: !trimmed.isEmpty, primary: true, action: next)
             }
             .padding(.top, 27)
             Spacer(minLength: 0)
@@ -86,7 +91,12 @@ struct NewProfileDialog: View {
         .padding(.horizontal, 38.5)
         .frame(width: 450, height: 426)
         .modifier(DialogSurface())
-        .onAppear { focused = true }
+        .onAppear {
+            focused = true
+            // For a scenario: the line under the name as it shows (#1453).
+            let note = ProfileSyncNote.runs(syncOn: syncOn)
+            CraLog.note("new profile dialog: \(note.lead)*\(note.bold)*\(note.tail)")
+        }
     }
 }
 

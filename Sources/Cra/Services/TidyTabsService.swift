@@ -12,17 +12,6 @@ import FoundationModels
 /// provider (Settings ▸ Max). What the answer does to the sidebar is TidyTabs (CraCore) and the store.
 @MainActor @Observable
 final class TidyTabsService {
-    static let shared: TidyTabsService = {
-        let service = TidyTabsService()
-        service.activation = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak service] _ in
-            MainActor.assumeIsolated { service?.refresh() }
-        }
-        return service
-    }()
-
-    /// Where Apple Intelligence stands on this Mac, as Settings explains it (CraCore decides).
-    typealias Status = AppleIntelligenceStatus
-
     /// Read again when Cra comes to the front and while Settings shows it, so turning Apple
     /// Intelligence on in System Settings shows the button without a relaunch.
     private(set) var status: Status = .needsNewerMacOS {
@@ -32,31 +21,21 @@ final class TidyTabsService {
             }
         }
     }
-    var modelAvailable: Bool { status == .available }
-    /// Re-read where it matters (a download's rename, an Ask request and its answer), even before the
-    /// cached status refreshes.
-    var currentModelAvailable: Bool { Self.currentStatus() == .available }
+
     @ObservationIgnored var downloadsUnavailable: () -> Void = {}
+
     @ObservationIgnored var previewsUnavailable: () -> Void = {}
+
     @ObservationIgnored var titlesUnavailable: () -> Void = {}
 
-    typealias Generate = @MainActor (TidyTabs.Request) async throws -> TidyTabsModel.Answer
-    private struct Key: Hashable { let store: ObjectIdentifier; let space: UUID }
-    private struct Run {
-        let token = UUID()
-        weak var store: SidebarStore?
-        let today: UUID
-        let started: Date
-        /// The poller's own runs announce themselves in the divider (the fork's auto-tidy).
-        var auto = false
-        var task: Task<Void, Never>?
-        var delay: ScheduledWork?
-    }
-    /// A failure keeps the request it sent: Arc hides Tidy after any run, even one that grouped nothing.
-    private enum Outcome { case success(TidyTabsModel.Answer), failure(TidyTabs.Request) }
+    @ObservationIgnored var notifyMeUnavailable: () -> Void = {}
+
     @ObservationIgnored private let generate: Generate
+
     @ObservationIgnored private let availability: (@MainActor () -> Bool)?
+
     @ObservationIgnored private var runs: [Key: Run] = [:]
+
     @ObservationIgnored private var activation: NSObjectProtocol?
     /// The local model is one llama.cpp process serving one request; its two-stage progress
     /// lands on the space that started the current local run (the fork's TidyStage divider).
@@ -79,11 +58,48 @@ final class TidyTabsService {
             }
         }
     }
+}
+
+extension TidyTabsService {
+    static let shared: TidyTabsService = {
+        let service = TidyTabsService()
+        service.activation = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak service] _ in
+            MainActor.assumeIsolated { service?.refresh() }
+        }
+        return service
+    }()
+
+    /// Where Apple Intelligence stands on this Mac, as Settings explains it (CraCore decides).
+    typealias Status = AppleIntelligenceStatus
+
+    var modelAvailable: Bool { status == .available }
+
+    /// Re-read where it matters (a download's rename, an Ask request and its answer), even before the
+    /// cached status refreshes.
+    var currentModelAvailable: Bool { Self.currentStatus() == .available }
+
+    typealias Generate = @MainActor (TidyTabs.Request) async throws -> TidyTabsModel.Answer
+
+    private struct Key: Hashable { let store: ObjectIdentifier; let space: UUID }
+
+    private struct Run {
+        let token = UUID()
+        weak var store: SidebarStore?
+        let today: UUID
+        let started: Date
+        /// The poller's own runs announce themselves in the divider (the fork's auto-tidy).
+        var auto = false
+        var task: Task<Void, Never>?
+        var delay: ScheduledWork?
+    }
+
+    /// A failure keeps the request it sent: Arc hides Tidy after any run, even one that grouped nothing.
+    private enum Outcome { case success(TidyTabsModel.Answer), failure(TidyTabs.Request) }
 
     func refresh() {
         let now = Self.currentStatus()
         // Invalidate synchronously even if the unavailable status was already cached.
-        if now != .available { cancelAll(); downloadsUnavailable(); previewsUnavailable(); titlesUnavailable() }
+        if now != .available { cancelAll(); downloadsUnavailable(); previewsUnavailable(); titlesUnavailable(); notifyMeUnavailable() }
         if now != status { status = now }
         else if now != .available {
             // A repeated unavailable refresh must invalidate work even when the UI cache did not change.
