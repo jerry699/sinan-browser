@@ -186,6 +186,19 @@ H3 用小艺系统 AI 先行，把选型风险隔离在 H4。
 - **会话隔离验证结论（H1 核心产出）**：SDK 26 声明核实——WebCookieManager/WebStorage/HTTP 认证凭据全部是 **static 进程级全局 API，无 profile/partition 数据隔离 API**。同进程内 Chrome profile 式隔离做不到，实例级分歧只有 `incognitoMode`（无痕：不落盘、关闭即清；multi-render 的 sharedToken 只是进程复用优化，不是数据分离）。**司南鸿蒙版"会话隔离"= 无痕标签（🕶 键），不是 Mac 版的多 profile**——真 profile 需多进程实例，代价不可接受（赛道内无人这么做）
 - **H1 真机验收（2026-12-09 晚）**：用户 DevEco 自动签名（个人账号+真机，`signingConfigs` 由勾选自动生成写入）装机成功，结论"基本还可以"——多标签保状态/无痕标签/底栏导航可用。途中修复两件：地址栏启发式（首版"无协议一律搜索"把 aliyun.com 送进百度 → 改为域名样补 https:// 直航、含空格/CJK 才搜索，6d0a191）；自动签名登录态要在 Project Structure 对话框内确认（右上角头像登录不传导，勾选框置灰时重启 DevEco）。**H1 收口，进 H2（侧栏式 UI + 命令栏 + 历史，无 AI）**；H2 起步 = 历史存储 + 地址栏聚焦列最近访问（设计目录 B 组 6933986a 雏形）
 
+### 7.6 H2 第二轮（2026-12-11）：会话恢复 + 失败页（构建通过，待真机验收）
+- **会话恢复**（设计目录 E 组 d4efdf26）：标签簿每次变化即落盘（`SessionStore`，preferences `sinan-session`），启动时恢复普通标签的 id / url / 标题与激活项；**无痕标签不落盘**（H1 隔离结论的延伸）。滚动位置不存（H3 再议）。系统回收应用不走 `aboutToDisappear`，所以落盘靠变化点而不是退出钩子。
+- **加载失败页**（E 组 635490de / a7ed4664）：`onErrorReceive` 只认主文档失败（ERR_ABORTED 与子资源不算），错误码翻成人话（断网 / 域名解析 / 超时 / 证书…），原生覆盖层给出原因 + 网址 + 重试。重试按原网址 `loadUrl`——失败态下引擎停在自己的错误页上，`refresh()` 回不到页面；失败态不取标题、不入历史。
+- ArkTS 坑（本轮新增）：接口类型的数组里放类实例，类必须 `implements` 该接口（arkts-no-structural-typing）；`WebResourceRequest` 取网址是 `getRequestUrl()`。SDK 26 另有 `onOverrideErrorPage`（API 20）可返回自定义错误页 HTML，未用——它是否保持原网址、能否 reload 未经真机验证。
+- **待真机验收**：26abb17（断点自适应 + 搜索 sheet + 历史页 + 白屏修复）与本轮都只过了编译——12-11 手机未连接。验收点：重启后标签簿恢复、无痕标签重启后不出现、断网打开网页给出原因并可重试、⟳ 在失败页上能回到网页。
+
+### 7.7 H2 第三轮（2026-12-11 下午）：三个基础缺口（构建通过，待真机验收）
+- **页面开新窗口 → 新标签**：此前没开 `multiWindowAccess` 也没接 `onWindowNew`，所有 `target="_blank"` / `window.open` 的链接点了没反应（门户、网盘、GitHub、网页邮箱大量使用）。SDK 26 的回调名是 `onWindowNew`（不是旧文档里的 `onNewWindow`），**必须回话** `event.handler.setWebController(controller | null)`，否则页面渲染进程会一直等着。新标签不带初始网址（自带会和交接重复加载），继承无痕属性，到 12 个上限或非用户触发时回绝；`allowWindowOpenMethod(false)` 显式写死"仅用户触发的弹窗"（默认值取决于系统属性，各机不一）；页面调 `window.close()` 只关得掉它自己开的标签。
+- **网页元素全屏**：此前视频全屏键无反应。`onFullScreenEnter` 收起标签条/地址栏/底栏（平板的左侧导航条一并收），横向视频锁横屏、竖向视频锁竖屏（多数手机开着旋转锁，不显式要方向只会竖着留黑边），状态栏与导航条隐藏；退出逐项还原，每步单独兜底（分屏/悬浮窗下系统会拒绝，不能让系统栏一直藏着）。
+- **系统返回**：此前页面没有 `onBackPress`，返回手势不会让网页后退。顺序：退元素全屏 → 收 sheet → 网页后退 → 交给系统。
+- ArkTS 坑（本轮新增）：现行沉浸 API 是 `setSpecificSystemBarEnabled('status' | 'navigationIndicator', …)`（API 11+），旧的 `setFullScreen` 已废弃；`FullScreenExitHandler` 是回调事件里带来的，留着给系统返回用。
+- **待真机验收**（与 26abb17、bbdfea8 一起）：点 `target="_blank"` 链接开新标签且页面正常；无痕标签里开的仍是新无痕标签；第 13 个被挡住后原页面不卡死；视频全屏横屏、无黑边、返回手势退全屏且系统栏回来；返回手势让网页后退、收 sheet；重开会话后这些标签按普通标签恢复。
+
 ### 7. 立即行动（H0，用户动作）
 1. 注册华为开发者账号（企业实名——浏览器类目资质 + Intents Kit 双门槛同批解决）
 2. 提交浏览器类目专项资质咨询（第一道 go/no-go）
