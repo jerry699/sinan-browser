@@ -590,7 +590,7 @@ final class LinkSummaryCardView: NSView {
             menu.addItem(item)
         }
         // Arc's Share is a submenu of the share services, not the share sheet.
-        let shareItem = NSMenuItem(title: "Share", action: nil, keyEquivalent: "")
+        let shareItem = NSMenuItem(title: L10n.tr("Share"), action: nil, keyEquivalent: "")
         shareItem.image = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: nil)
         let services = NSMenu()
         for service in Self.shareServices(for: [link]) {

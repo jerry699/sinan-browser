@@ -48,9 +48,14 @@ final class MCPCDP {
             }
             let browser = browser
             // One capture at a time on a page: the tab's thumbnail inside a full-page one left the page small (#1180).
-            let send: (String, @escaping @Sendable (String?, String?) -> Void) -> Void = method == "Page.captureScreenshot"
-                ? { browser.captureScreenshot(params: $0, completion: $1) }
-                : { browser.sendDevToolsMethod(method, params: $0, completion: $1) }
+            // 司南（fork）：上游写成一个带类型标注的三元表达式；本机 CI 同款的 Swift 6.1.2 推不出它（上游用更新的编译器），
+            // 拆成分支赋值，两边闭包各自拿到 `send` 的类型。
+            let send: (String, @escaping @Sendable (String?, String?) -> Void) -> Void
+            if method == "Page.captureScreenshot" {
+                send = { browser.captureScreenshot(params: $0, completion: $1) }
+            } else {
+                send = { browser.sendDevToolsMethod(method, params: $0, completion: $1) }
+            }
             send(String(decoding: data, as: UTF8.self)) { value, error in
                 Task { @MainActor in
                     if let error { reply.finish(.failure(Failure(message: error))); return }

@@ -586,6 +586,10 @@ expand() { local s="$1"; s="${s//\$\{FIXTURES\}/$FIXTURES}"; s="${s//\$\{ORIGIN\
 # AppKit asks "reopen windows?" after a test copy was killed, and that modal blocks every command;
 # Cra restores its own windows from windows.json, so AppKit's restoration is off.
 app_args=(-ApplePersistenceIgnoreState YES)
+# 司南（fork）：场景断言的是英文界面（菜单文字、占位符、提示……），而测试副本读的是这台 Mac 自己的语言偏好——
+# 中文系统上上游场景会成片假失败。界面语言由启动参数定（UserDefaults 的参数域），不动用户的设置；
+# CRA_SCENARIO_LANG=zh-Hans 反过来跑中文界面。
+app_args+=("-interfaceLanguage" "${CRA_SCENARIO_LANG:-en}")
 while read -r _ a; do app_args+=("$(expand "$a")"); done < <(grep '^arg ' "$FILE")
 while read -r _ f; do mkdir -p "$DATA/Extensions" && cp -R "$(expand "$f")" "$DATA/Extensions/"; done < <(grep '^extension ' "$FILE")
 while read -r _ f; do cp -R "$(expand "$f")/." "$DATA/"; done < <(grep '^profile ' "$FILE")

@@ -123,18 +123,18 @@ private struct VideoSpaceStandIn: View {
                 .font(.system(size: 26, weight: .medium))
                 .foregroundStyle(Color(DialogPalette.dark.label))
             VStack(spacing: 4) {
-                Text("Playing in full screen")
+                Text(L10n.tr("Playing in full screen"))
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Color(DialogPalette.dark.title))
-                Text("This video has its own Space. Swipe left or right with three fingers, or press ⌃← or ⌃→, to go between them.")
+                Text(L10n.tr("This video has its own Space. Swipe left or right with three fingers, or press ⌃← or ⌃→, to go between them."))
                     .font(.system(size: 12))
                     .foregroundStyle(DialogTheme.body)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 8) {
-                DialogButton(title: "Exit Full Screen", key: "", enabled: true, style: .secondary, action: exit)
-                DialogButton(title: "Go to Video", key: "", enabled: true, style: .accent, action: goToVideo)
+                DialogButton(title: L10n.tr("Exit Full Screen"), key: "", enabled: true, style: .secondary, action: exit)
+                DialogButton(title: L10n.tr("Go to Video"), key: "", enabled: true, style: .accent, action: goToVideo)
             }
         }
         .padding(.horizontal, 24)

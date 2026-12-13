@@ -1633,7 +1633,7 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
     /// Arc's hover subtitle (HoverSubtitleState.reset, ⌘: resetAndSeparate) stands in for the
     /// line under the title while the pointer is on the icon.
     private var shownSubtitle: String? {
-        overIcon ? (separating ? "Separate From Pinned Tab" : "Back to Pinned URL") : fittingSubtitle
+        overIcon ? (separating ? L10n.tr("Separate From Pinned Tab") : L10n.tr("Back to Pinned URL")) : fittingSubtitle
     }
 
     /// The row's own line under its title, while the row has room for both inside its fill (#1174).
@@ -1673,7 +1673,7 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         dot.wantsLayer = true
         dot.layer?.cornerRadius = d / 2
         dot.layer?.backgroundColor = NSColor.systemRed.cgColor
-        _ = ArcTooltipAnchorView.attach(to: dot, help: "This tab is using your camera or microphone")
+        _ = ArcTooltipAnchorView.attach(to: dot, help: L10n.tr("This tab is using your camera or microphone"))
         addSubview(dot)
         return dot
     }()
@@ -1713,7 +1713,7 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
     /// wide, 8 pt before the title, in the glyph tone); clicking it mutes or unmutes the tab
     /// (31 Oct 2026, issue #28).
     private lazy var soundButton = SidebarGlyphButton(symbol: Self.soundSymbol, size: 20, iconSize: 13, weight: .regular,
-                                                     help: "Mute Tab", colors: colors) { [weak self] in
+                                                     help: L10n.tr("Mute Tab"), colors: colors) { [weak self] in
         guard let self, let m = self.model, let list = self.list else { return }
         list.store.setMuted(m.id, !m.muted)
         list.actions.performAction("muteTab:\(m.id)")
@@ -1778,7 +1778,7 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
     /// Arc's "Share this tab instead", against the close button while a call can switch to the tab (TabSharing).
     private lazy var shareInsteadButton: SidebarGlyphButton = {
         SidebarGlyphButton(symbol: TabSharing.shareInsteadSymbol, size: Self.closeSize, iconSize: 13,
-                           help: TabSharing.shareInsteadHelp, colors: colors) { [weak self] in
+                           help: L10n.tr(TabSharing.shareInsteadHelp), colors: colors) { [weak self] in
             guard let self, let m = self.model, let list = self.list else { return }
             list.actions.shareTabInstead(m.id)
         }
@@ -2049,7 +2049,7 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         guard let m = model, let ui = list?.ui else { return nil }
         return TabTooltip.renameHint(for: m.id, renamed: m.customTitle != false, windowHintItem: ui.renameHintItemID)
     }
-    var subtitle: String? { renameHint?.shows == true ? TabTooltip.renameHintText : nil }
+    var subtitle: String? { renameHint?.shows == true ? L10n.tr(TabTooltip.renameHintText) : nil }
     var optionText: String? { nil }
     var onShow: (() -> Void)? {
         { [weak self] in
@@ -2278,7 +2278,7 @@ final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
             guard let list else { return }
             if removes { list.actions.closeGroup(id, true) } else { list.closeTabGroup(id) }
         }
-        close.setCloseMark(minus: false, help: "Close tab group")
+        close.setCloseMark(minus: false, help: L10n.tr("Close tab group"))
         return close
     }
 
@@ -2288,7 +2288,7 @@ final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
         let close = SidebarGlyphButton(symbol: "minus", size: 24, iconSize: 13, help: "", colors: colors) { [weak list] in
             list?.closeTabsInSight(of: id)
         }
-        close.setCloseMark(minus: true, help: "Close This Folder")
+        close.setCloseMark(minus: true, help: L10n.tr("Close This Folder"))
         return close
     }
 
@@ -3065,7 +3065,7 @@ final class InstantLinksRowView: SidebarRowView {
     func apply(_ m: InstantLinksRowModel) {
         guard m != model else { return }
         model = m
-        titleLabel.stringValue = m.failed ? InstantLinks.errorTitle : InstantLinks.searchingTitle
+        titleLabel.stringValue = L10n.tr(m.failed ? InstantLinks.errorTitle : InstantLinks.searchingTitle)
         setAccessibilityLabel(titleLabel.stringValue)
         refreshColors()
         refreshBackground()
@@ -3172,7 +3172,7 @@ final class NewTabRowView: SidebarRowView {
         // Arc's plus, fitted pixel by pixel at 1x and 2x.
         plus.image = Self.plusImage
         plus.imageScaling = .scaleNone
-        label.stringValue = "New Tab"
+        label.stringValue = L10n.tr("New Tab")
         preview.lineBreakMode = .byTruncatingTail
         preview.isHidden = true
         addSubview(plus)
@@ -3183,7 +3183,7 @@ final class NewTabRowView: SidebarRowView {
         addSubview(organizeIcon)
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel("New Tab")
+        setAccessibilityLabel(L10n.tr("New Tab"))
         refreshColors()
     }
 
@@ -3610,7 +3610,7 @@ final class DividerRowView: SidebarRowView {
             arrowMask.contents = Self.arrowImage
             arrow.mask = arrowMask
             layer?.addSublayer(arrow)
-            label.stringValue = "Clear"
+            label.stringValue = L10n.tr("Clear")
             label.sizeToFit()
             addSubview(label)
             frame.size = fittingSize
@@ -3625,7 +3625,7 @@ final class DividerRowView: SidebarRowView {
         func readKeys() {
             guard let tip else { return }
             let keys = KeyBindingRegistry.shared.action("clearToday")?.primary?.display
-            (tip.text, tip.keys) = ArcTooltipLabel.split("Clear Today tabs" + (keys.map { " (\($0))" } ?? ""))
+            (tip.text, tip.keys) = ArcTooltipLabel.split(L10n.tr("Clear Today tabs") + (keys.map { " (\($0))" } ?? ""))
         }
 
         /// Whole pixels, as FolderGlyphView's `px()`: the label's x is 9.5 pt, which comes to 10 pt at 1x and stays 9.5 pt at 2x.
@@ -3846,7 +3846,7 @@ final class TidyButton: NSView {
         self.action = action
         super.init(frame: .zero)
         wantsLayer = true
-        label.stringValue = "Tidy"
+        label.stringValue = L10n.tr("Tidy")
         label.sizeToFit()
         addSubview(label)
         broomMask.contents = BroomGlyph.image
@@ -3858,7 +3858,7 @@ final class TidyButton: NSView {
         frame.size = fittingSize
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel("Tidy")
+        setAccessibilityLabel(L10n.tr("Tidy"))
         tip = ArcTooltipAnchorView.attach(to: self, help: L10n.tr("Organize Today Tabs"))
         tint()
     }
@@ -4178,14 +4178,14 @@ final class GroupHeaderRowView: SidebarRowView, NSTextFieldDelegate {
             let id = m.id
             // On cards Create Group, as cards draw the folder it makes as a group (TabGroupEdits.createFolderHelp).
             let folder = SidebarGlyphButton(symbol: "folder.badge.plus", size: 26, iconSize: 13, weight: .regular,
-                                            help: TabGroupEdits.createFolderHelp(cards: m.cards), colors: colors) { [weak list] in
+                                            help: L10n.tr(TabGroupEdits.createFolderHelp(cards: m.cards)), colors: colors) { [weak list] in
                 guard let list, let f = list.store.folderFromGroup(id) else { return }
                 list.store.setExpanded(f.id, true)
             }
             let close = SidebarGlyphButton(symbol: "xmark", size: 26, iconSize: 13, help: "", colors: colors) { [weak list] in
                 list?.closeTabGroup(id)
             }
-            close.setCloseMark(minus: false, help: "Close tab group")
+            close.setCloseMark(minus: false, help: L10n.tr("Close tab group"))
             buttons = (header.createFolder ? [folder] : []) + (header.close ? [close] : [])
             buttons.forEach(addSubview)
             needsLayout = true
@@ -4466,7 +4466,7 @@ final class PinPlaceholderRowView: SidebarRowView {
         layer?.addSublayer(border)
         icon.image = SidebarSymbols.image("pin", size: 11, weight: .semibold)
         icon.imageScaling = .scaleNone
-        label.stringValue = "Drop to Pin"
+        label.stringValue = L10n.tr("Drop to Pin")
         addSubview(icon)
         addSubview(label)
     }

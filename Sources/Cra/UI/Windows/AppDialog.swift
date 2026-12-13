@@ -117,14 +117,14 @@ extension AppDialog {
     var inset: CGFloat { older ? 48.5 : 38.5 }
 
     static func easelDeletion() -> AppDialog {
-        AppDialog(title: "Are you sure you want to delete this Easel?",
+        AppDialog(title: L10n.tr("Are you sure you want to delete this Easel?"),
                   message: "Doing so will delete the Easel permanently.",
                   actions: [DialogAction("Delete", role: .destructive), .cancel])
     }
 
     /// Arc's question before a capture on an easel shows the live website (easel.liveWebCardEduDialogSeen), word for word.
     static func easelLive() -> AppDialog {
-        AppDialog(title: "Replace this screenshot with the live website?",
+        AppDialog(title: L10n.tr("Replace this screenshot with the live website?"),
                   message: "See an up-to-date, interactive view of whatever you've captured. This does not work on all sites. You can always flip back to the screenshot from this menu.",
                   actions: [DialogAction("Show Live Website"), .cancel])
     }

@@ -149,7 +149,7 @@ private final class SpaceManagerCard: NSView, NSTextFieldDelegate {
     private let title = NSTextField.sidebarLabel(size: 13, weight: .semibold)
     private let list: SpaceListView
     private lazy var brush: SidebarGlyphButton = SidebarGlyphButton(symbol: "paintbrush.pointed.fill", size: 26, iconSize: 13,
-                                                                    help: "Edit Theme Color", colors: colors) { [weak self] in
+                                                                    help: L10n.tr("Edit Theme Color"), colors: colors) { [weak self] in
         guard let self, let s = self.store.space(self.spaceID) else { return }
         self.actions.editSpaceThemeBeside(s, self, self.brush)
     }
@@ -357,7 +357,7 @@ private final class SpaceCardIconBox: NSView {
         dash.isHidden = true
         dash.actions = ["strokeColor": NSNull(), "hidden": NSNull(), "path": NSNull(), "bounds": NSNull(), "position": NSNull()]
         layer?.addSublayer(dash)
-        _ = ArcTooltipAnchorView.attach(to: self, help: "Edit Space icon")
+        _ = ArcTooltipAnchorView.attach(to: self, help: L10n.tr("Edit Space icon"))
         setAccessibilityLabel("Edit Space icon")
     }
 

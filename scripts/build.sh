@@ -90,7 +90,8 @@ if [ "$CONFIG" = debug ]; then source scripts/slim-app-module.sh; slim_app_modul
 # Debug builds decide what to compile again by each source's bytes, not its date: after a checkout, a branch switch or
 # CI restoring the last run's folder onto a fresh clone, only the files that really changed compile (every source
 # touched: 52 s -> 11 s here). Adding or removing it compiles everything once, as any change of flags does.
-[ "$CONFIG" = debug ] && SWIFT_ARGS+=(-Xswiftc -enable-incremental-file-hashing)
+# 司南（fork）：file hashing is Swift 6.2's flag; an older toolchain (this Mac: 6.1.2) refuses it outright.
+[ "$CONFIG" = debug ] && [ -n "$(scripts/swift-hashing-flag.sh)" ] && SWIFT_ARGS+=(-Xswiftc -enable-incremental-file-hashing)
 
 swift build "${SWIFT_ARGS[@]}"
 # Asked, never guessed: with --arch, SwiftPM's products are in <scratch>/out/Products/<Config>, and an older

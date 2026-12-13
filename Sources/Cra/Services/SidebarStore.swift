@@ -313,6 +313,8 @@ final class SidebarStore {
     /// True while a Tidy apply/undo is moving tabs programmatically: those moves are the
     /// model's own doing, not the user teaching us, so they don't record preferences.
     @ObservationIgnored private var learningSuppressed = false
+    /// P3-R2 行为信号: how many dwell-time accruals wait for the next debounced save (addDwell).
+    @ObservationIgnored private var dwellSaves = 0
     static let preferencesDirectory = AppPaths.supportDir
     /// What ⌘Z puts back: the last tidy, until a tab closes or a group's header is used.
     /// `lessons` holds the tab titles THIS run recorded, so ⌘Z retracts only those — a
@@ -3941,7 +3943,6 @@ extension SidebarStore {
     /// P3-R2 行为信号: the visible tab's URL accrues dwell seconds while the app is active —
     /// "认真看完" vs "点进去秒退", a ranking signal no embedding can fake. In-memory
     /// accumulation, saved on a slow debounce (the 3 s poll would otherwise save constantly).
-    @ObservationIgnored private var dwellSaves = 0
     func addDwell(url: String, seconds: Int) {
         guard url.hasPrefix("http"), let e = history[url] else { return }
         history[url]?.dwellTime = (e.dwellTime ?? 0) + seconds

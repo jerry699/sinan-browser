@@ -2,13 +2,13 @@ import AppKit
 import QuartzCore
 
 /// The home page (Rise): a tall search surface a little above the middle, its field on top and a row of buttons under
-/// it, the suggestions growing it downward, and the sites visited most as small cards in a row under it. The Cra mark's
-/// four segments rise from behind the bar one after another, the cards follow one by one, and a light runs round the
+/// it, the suggestions growing it downward, and the sites visited most as small cards in a row under it. The seal rises
+/// from behind the bar turning in (司南's, in place of upstream's four-segment Cra mark), the cards follow one by one, and a light runs round the
 /// bar once while a faint column of the space's colour climbs the page, the first time the page shows in a tab.
 final class RiseHomeView: HomeDesignView {
     private let powerUp = HomePowerUp()
     private let markClip = HomeMarkClip()
-    private let mark = HomeSegmentsMark()
+    private let mark = HomeSealMark()
     private let shadowA = NSView()
     private let shadowB = NSView()
     private let bar = HomeFlippedView()
@@ -98,14 +98,14 @@ final class RiseHomeView: HomeDesignView {
         addSubview(bar)
         target.onClick = { [weak self] in self?.host?.designSearch() }
         target.setAccessibilityRole(.button)
-        target.setAccessibilityLabel("Search or enter address")
+        target.setAccessibilityLabel(L10n.tr("Search or enter address"))
         bar.addSubview(target)
         glyph.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: 15, weight: .medium))
         glyph.imageScaling = .scaleNone
         bar.addSubview(glyph)
         placeholderLabel.font = .systemFont(ofSize: 17)
-        placeholderLabel.stringValue = "Search or enter address"
+        placeholderLabel.stringValue = L10n.tr("Search or enter address")
         placeholderLabel.lineBreakMode = .byTruncatingTail
         bar.addSubview(placeholderLabel)
         scopePill.wantsLayer = true
@@ -124,17 +124,17 @@ final class RiseHomeView: HomeDesignView {
             bar.addSubview(v)
         }
         chip.kind = .chip
-        chip.title = "Open a tab or file"
+        chip.title = L10n.tr("Open a tab or file")
         chip.symbol = "arrow.up.right"
         chip.onPress = { [weak self] in self?.chipMenu() }
         bar.addSubview(chip)
         mic.kind = .mic
         mic.symbol = "mic"
-        mic.toolTip = "Dictate"
+        mic.toolTip = L10n.tr("Dictate")
         mic.onPress = { [weak self] in self?.dictate() }
         bar.addSubview(mic)
         go.kind = .go
-        go.title = "Go"
+        go.title = L10n.tr("Go")
         go.symbol = "return"
         go.onPress = { [weak self] in self?.goPressed() }
         bar.addSubview(go)
@@ -300,7 +300,7 @@ final class RiseHomeView: HomeDesignView {
         super.searchBegan(search)
         search.setFont(size: 17, weight: .regular)
         // Ending in "…" on a narrow bar rather than cut through a letter.
-        setPlaceholder("Search or enter address")
+        setPlaceholder(L10n.tr("Search or enter address"))
         bar.addSubview(search.field)
         let list = search.list
         list.style = .light(height: 36, pitch: 40, radius: 8, titleSize: 15)
@@ -366,9 +366,9 @@ final class RiseHomeView: HomeDesignView {
     }
 
     private func syncGo() {
-        setPlaceholder(search?.controller.scope == nil ? "Search or enter address" : search?.controller.placeholder ?? "")
+        setPlaceholder(search?.controller.scope == nil ? L10n.tr("Search or enter address") : search?.controller.placeholder ?? "")
         guard let c = search?.controller, c.isOpen else {
-            go.title = "Go"
+            go.title = L10n.tr("Go")
             go.enabled = false
             setGlyph(.symbol("magnifyingglass"))
             for v in [scopePill, scopeHint, scopeKey, infoBadge] as [NSView] { v.isHidden = true }
@@ -380,7 +380,7 @@ final class RiseHomeView: HomeDesignView {
         if let row, case .search = row.kind, let host = row.url.flatMap({ URL(string: $0)?.host }) {
             go.title = FrequentSites.title(host: FrequentSites.hostKey("https://\(host)/") ?? host, frontPageTitle: nil)
         } else {
-            go.title = "Go"
+            go.title = L10n.tr("Go")
         }
         go.enabled = !c.query.trimmingCharacters(in: .whitespaces).isEmpty || c.selectedIndex > 0
         // The glyph before the text, by the ⌘T bar's rule (CommandBarGlyph): the row Return runs says what it does.
@@ -470,7 +470,7 @@ final class RiseHomeView: HomeDesignView {
             menu.addItem(item)
         }
         if !tabs.isEmpty { menu.addItem(.separator()) }
-        let file = NSMenuItem(title: "Open File…", action: #selector(openFile), keyEquivalent: "")
+        let file = NSMenuItem(title: L10n.tr("Open File…"), action: #selector(openFile), keyEquivalent: "")
         file.target = self
         file.image = NSImage(systemSymbolName: "doc", accessibilityDescription: nil)
         menu.addItem(file)
@@ -523,19 +523,19 @@ final class RiseHomeView: HomeDesignView {
         let menu = NSMenu()
         menu.autoenablesItems = false
         for e in HomeExtra.allCases where !(e == .sites && extras.isPrivate) {
-            let item = NSMenuItem(title: e.title, action: #selector(toggleExtra(_:)), keyEquivalent: "")
+            let item = NSMenuItem(title: L10n.tr(e.title), action: #selector(toggleExtra(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = e.rawValue
             item.state = extras.choices.shows(e) ? .on : .off
             menu.addItem(item)
             if e == .sites {
-                let add = NSMenuItem(title: "Add Website…", action: #selector(addWebsite), keyEquivalent: "")
+                let add = NSMenuItem(title: L10n.tr("Add Website…"), action: #selector(addWebsite), keyEquivalent: "")
                 add.target = self
                 add.indentationLevel = 1
                 add.isEnabled = !rowIsFull
                 menu.addItem(add)
                 if extras.removedSites > 0 {
-                    let back = NSMenuItem(title: "Show Removed Sites (\(extras.removedSites))", action: #selector(showRemovedSites), keyEquivalent: "")
+                    let back = NSMenuItem(title: L10n.tr("Show Removed Sites (%d)", extras.removedSites), action: #selector(showRemovedSites), keyEquivalent: "")
                     back.target = self
                     back.indentationLevel = 1
                     menu.addItem(back)
@@ -557,7 +557,7 @@ final class RiseHomeView: HomeDesignView {
         let menu = pageMenu()
         // An incognito or Blank Window's space has a theme of its own that isn't edited.
         if !extras.isPrivate {
-            let theme = NSMenuItem(title: "Edit Theme…", action: #selector(editThemeFromMenu), keyEquivalent: "")
+            let theme = NSMenuItem(title: L10n.tr("Edit Theme…"), action: #selector(editThemeFromMenu), keyEquivalent: "")
             theme.target = self
             theme.image = NSImage(systemSymbolName: "paintbrush.pointed", accessibilityDescription: nil)
             menu.insertItem(theme, at: 0)
@@ -590,7 +590,7 @@ final class RiseHomeView: HomeDesignView {
 
     /// Add Website…: a sheet on the window asking for the address; the site goes first in the row.
     @objc private func addWebsite() {
-        siteSheet(title: "Add a Website", detail: "It shows in the row of sites under the search.", button: "Add", name: "", url: "") { [weak self] url, name in
+        siteSheet(title: L10n.tr("Add a Website"), detail: L10n.tr("It shows in the row of sites under the search."), button: L10n.tr("Add"), name: "", url: "") { [weak self] url, name in
             self?.host?.designExtra(.addWebsite(url: url, name: name))
         }
     }
@@ -605,11 +605,11 @@ final class RiseHomeView: HomeDesignView {
         let form = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 60))
         let nameField = NSTextField(frame: NSRect(x: 64, y: 32, width: 236, height: 22))
         let urlField = NSTextField(frame: NSRect(x: 64, y: 2, width: 236, height: 22))
-        nameField.placeholderString = "Optional"
+        nameField.placeholderString = L10n.tr("Optional")
         nameField.stringValue = name
         urlField.placeholderString = "example.com"
         urlField.stringValue = url
-        for (label, field) in [("Name", nameField), ("URL", urlField)] {
+        for (label, field) in [(L10n.tr("Name"), nameField), ("URL", urlField)] {
             let l = NSTextField(labelWithString: label)
             l.alignment = .right
             l.frame = NSRect(x: 0, y: field.frame.minY + 3, width: 56, height: 17)
@@ -620,7 +620,7 @@ final class RiseHomeView: HomeDesignView {
         urlField.nextKeyView = nameField
         alert.accessoryView = form
         alert.addButton(withTitle: button)
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: L10n.tr("Cancel"))
         alert.window.initialFirstResponder = url.isEmpty ? urlField : nameField
         alert.beginSheetModal(for: window) { response in
             guard response == .alertFirstButtonReturn else { return }
@@ -726,7 +726,8 @@ final class RiseHomeView: HomeDesignView {
         t.onPin = nil
         t.onHide = { [weak self] in self?.host?.designExtra(.removeSite(site)) }
         t.onEdit = { [weak self] in
-            self?.siteSheet(title: "Edit “\(site.title)”", detail: "The card opens this address.", button: "Save", name: site.title,
+            self?.siteSheet(title: L10n.tr("Edit “%@”", site.title), detail: L10n.tr("The card opens this address."), button: L10n.tr("Save"),
+                            name: site.title,
                             url: site.url) { url, name in self?.host?.designExtra(.editSite(site, url: url, name: name)) }
         }
         t.onMove = { [weak self] step in self?.host?.designExtra(.moveSite(site.host, step)) }
@@ -944,7 +945,7 @@ final class RiseCapsule: NSView {
         if bounds.contains(convert(event.locationInWindow, from: nil)) { onPress?() }
     }
     override func accessibilityPerformPress() -> Bool { onPress?(); return true }
-    override func accessibilityLabel() -> String? { kind == .mic ? "Dictate" : title }
+    override func accessibilityLabel() -> String? { kind == .mic ? L10n.tr("Dictate") : title }
 }
 
 /// The mark's clip: its bottom is the bar's top, and it lets every click but the mark's through to the page.
@@ -959,87 +960,62 @@ final class HomeMarkClip: NSView {
     }
 }
 
-/// The Cra mark (brand/cra-segments.svg) as four layers, one per segment, in tones of the space's colour. It rests on
-/// the bar, its foot clipped by the bar's top, and spins in: its segments swing round the circle's centre into place,
-/// one after another (Victor's pick, 10 Dec 2026). A click plays it again.
-final class HomeSegmentsMark: NSView {
-    /// The space's colour, which the segments are drawn in tones of (HomeMark.tones).
-    var tint: NSColor = .systemBlue { didSet { paint() } }
+/// 司南（fork）：主页上的印章，代替上游的 Cra 四段 C（HomeSegmentsMark，按 brand/cra-segments.svg 用空间颜色的色调画）。
+/// 位置、入场（转进来并淡入）、点击重播都照旧；图是随包的印章图标（app-icons/sinan-seal.png），自带颜色，
+/// 不随空间颜色着色。
+final class HomeSealMark: NSView {
+    /// 照上游留着（RiseHomeView 会把空间颜色交过来）：印章自带颜色，不用它。
+    var tint: NSColor = .systemBlue
     /// How wide the mark is drawn.
     var width: CGFloat = HomeMark.width { didSet { if width != oldValue { needsLayout = true } } }
     var onMenu: (() -> NSMenu?)?
     var onClick: (() -> Void)?
 
-    /// Moves, fades and scales the whole mark, about its foot.
-    private let body = CALayer()
-    private var layersBySegment: [CAShapeLayer] = []
+    private let seal = CALayer()
     /// Where the mark shows at rest, for clicks.
     private var restRect = CGRect.zero
+
+    /// The picture carries Apple's grid margin round the tile, as the Dock's icons do (AppIconManager.gridBody):
+    /// only the tile is drawn.
+    private static let tile = CGRect(x: (1 - Double(AppIconManager.gridBody)) / 2, y: (1 - Double(AppIconManager.gridBody)) / 2,
+                                     width: Double(AppIconManager.gridBody), height: Double(AppIconManager.gridBody))
+
+    private static let image: CGImage? = {
+        let image = NSImage(named: "sinan-seal")
+            ?? Bundle.main.url(forResource: "sinan-seal", withExtension: "png", subdirectory: "app-icons").flatMap(NSImage.init(contentsOf:))
+        return image?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+    }()
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.addSublayer(body)
-        for _ in HomeMark.segments {
-            let s = CAShapeLayer()
-            s.fillColor = nil
-            s.lineWidth = 12
-            s.lineCap = .round
-            // The higher a segment, the further back, as the brand file stacks them.
-            body.insertSublayer(s, at: 0)
-            layersBySegment.append(s)
-        }
-        for l in [body] as [CALayer] + layersBySegment { l.actions = ["position": NSNull(), "bounds": NSNull()] }
-        paint()
+        layer?.addSublayer(seal)
+        seal.contents = Self.image
+        seal.contentsGravity = .resize
+        seal.contentsRect = Self.tile
+        seal.actions = ["position": NSNull(), "bounds": NSNull()]
     }
 
     required init?(coder: NSCoder) { fatalError() }
     override var isFlipped: Bool { true }
 
-    private func paint() {
-        let c = tint.usingColorSpace(.sRGB) ?? .systemBlue
-        var h: CGFloat = 0, sat: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        c.getHue(&h, saturation: &sat, brightness: &b, alpha: &a)
-        for (s, t) in zip(layersBySegment, HomeMark.tones(hue: h, saturation: sat, brightness: b)) {
-            s.strokeColor = NSColor(hue: t.hue, saturation: t.saturation, brightness: t.brightness, alpha: 1).cgColor
-        }
-    }
-
     override func layout() {
         super.layout()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        // The mark at 64 pt drawn `width` wide, the foot of its stroke (the circle's bottom, 32 + 18 + 6 on the canvas)
-        // 8 pt above the clip's bottom, the bar's top.
+        // 上游的 C 画在 64 pt 画布的 (8…56) 里（圆心 32、半径 18、线宽 12），印章占同一个正方形：
+        // 底边落在条上方 8 pt 处的脚线不变，上面的问候语、下面的搜索条都不用动。
         let scale = width / 64
-        let side = 64 * scale
-        let ox = (bounds.width - side) / 2 + 4 * scale
+        let ox = (bounds.width - 64 * scale) / 2 + 4 * scale
         let oy: CGFloat = bounds.height - HomeMark.gapToBar - 56 * scale
-        let foot = CGPoint(x: bounds.midX, y: bounds.height)
-        // The segments are sublayers of this flipped view's layer, which AppKit keeps counting y down like the view.
+        let side = 48 * scale
         let down = isFlipped
-        func unit(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x / max(1, bounds.width), y: (down ? p.y : bounds.height - p.y) / max(1, bounds.height)) }
-        body.anchorPoint = unit(foot)
-        body.frame = bounds
-        func pt(_ p: CGPoint) -> CGPoint {
-            let y = oy + p.y * scale
-            return CGPoint(x: ox + p.x * scale, y: down ? y : bounds.height - y)
-        }
-        let centre = CGPoint(x: ox + 32 * scale, y: oy + 32 * scale)
-        for (i, (s, seg)) in zip(layersBySegment, HomeMark.segments).enumerated() {
-            // Each turns about the circle's centre as it spins in.
-            s.anchorPoint = unit(centre)
-            s.frame = bounds
-            let p = CGMutablePath()
-            let c = pt(HomeMark.center(from: seg.from, to: seg.to))
-            let a0 = atan2(pt(seg.from).y - c.y, pt(seg.from).x - c.x)
-            let a1 = atan2(pt(seg.to).y - c.y, pt(seg.to).x - c.x)
-            // The SVG's sweep 0 turns anticlockwise on screen: in a y-down layer that is the angle growing less.
-            p.addArc(center: c, radius: HomeMark.radius * scale, startAngle: a0, endAngle: a1, clockwise: down)
-            s.path = p
-            s.lineWidth = HomeMark.stroke * scale
-        }
-        restRect = CGRect(x: ox + 8 * scale, y: oy + 8 * scale, width: 48 * scale, height: 48 * scale)
+        let top = oy + 8 * scale
+        // 锚点先定（默认就是中心），再给 frame：反过来的话改锚点会把图挪走。
+        seal.anchorPoint = CGPoint(x: 0.5, y: 0.5)
+        seal.frame = CGRect(x: ox + 8 * scale, y: down ? top : bounds.height - top - side, width: side, height: side)
+        seal.contentsScale = window?.backingScaleFactor ?? 2
+        restRect = seal.frame
         CATransaction.commit()
     }
 
@@ -1068,30 +1044,20 @@ final class HomeSegmentsMark: NSView {
         let delay: Double
     }
 
-    private static let identity = NSValue(caTransform3D: CATransform3DIdentity)
-    private func moved(_ dx: CGFloat, _ dy: CGFloat) -> NSValue {
-        NSValue(caTransform3D: CATransform3DMakeTranslation(dx, isFlipped ? dy : -dy, 0))
-    }
-
-    /// The spin as steps, +y down the screen. Everything at rest has no transform and full opacity. The top segment
-    /// starts furthest round, so they fan in and close the C one after another, anticlockwise on screen.
+    /// The spin as steps, +y down the screen. At rest there is no transform and full opacity; the seal starts a
+    /// three-quarter turn round and fades in as it turns, as the C's segments did.
     private func plan() -> [Step] {
         let swing = HomeMotion.Spring(response: 0.6, dampingFraction: 0.78)
         let turn: Double = isFlipped ? 1 : -1
-        return layersBySegment.enumerated().flatMap { i, l in
-            [Step(layer: l, key: "transform.rotation.z", from: turn * (1.4 + Double(i) * 0.45), to: 0, curve: .spring(swing),
-                  delay: 0.05 + Double(i) * 0.03),
-             Step(layer: l, key: "opacity", from: Float(0), to: Float(1), curve: .ease(0.22, .easeOut), delay: 0.05 + Double(i) * 0.03)]
-        }
+        return [Step(layer: seal, key: "transform.rotation.z", from: turn * 1.4, to: 0, curve: .spring(swing), delay: 0.05),
+                Step(layer: seal, key: "opacity", from: Float(0), to: Float(1), curve: .ease(0.22, .easeOut), delay: 0.05)]
     }
 
-    /// Every layer back at rest, with nothing running.
+    /// The layer back at rest, with nothing running.
     private func resetAll() {
-        for l in [body] + layersBySegment {
-            l.removeAllAnimations()
-            l.transform = CATransform3DIdentity
-            l.opacity = 1
-        }
+        seal.removeAllAnimations()
+        seal.transform = CATransform3DIdentity
+        seal.opacity = 1
     }
 
     /// At rest: where the intro ends.
@@ -1175,13 +1141,13 @@ final class RiseSiteTile: HomeSiteControl, HomeIconRefreshing {
         pressTarget = square
         hoverLift = 3
         remove.isBordered = false
-        remove.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: "Hide")?
+        remove.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: L10n.tr("Hide"))?
             .withSymbolConfiguration(.init(pointSize: 15, weight: .regular))
         remove.target = self
         remove.action = #selector(removePressed)
-        remove.toolTip = "Hide"
+        remove.toolTip = L10n.tr("Hide")
         addSubview(remove)
-        pin.image = NSImage(systemSymbolName: "pin.fill", accessibilityDescription: "Pinned")?
+        pin.image = NSImage(systemSymbolName: "pin.fill", accessibilityDescription: L10n.tr("Pinned"))?
             .withSymbolConfiguration(.init(pointSize: 8, weight: .semibold))
         pin.imageScaling = .scaleNone
         addSubview(pin)
@@ -1249,8 +1215,8 @@ extension RiseHomeView {
         themeButton.kind = .mic
         themeButton.raised = true
         themeButton.symbol = "slider.vertical.3"
-        themeButton.toolTip = "Customize New Tab"
-        themeButton.setAccessibilityLabel("Customize New Tab")
+        themeButton.toolTip = L10n.tr("Customize New Tab")
+        themeButton.setAccessibilityLabel(L10n.tr("Customize New Tab"))
         themeButton.onPress = { [weak self] in self?.customizeMenu() }
         themeButton.wantsLayer = true
         addSubview(themeButton, positioned: .below, relativeTo: shadowA)
@@ -1269,15 +1235,15 @@ extension RiseHomeView {
     fileprivate func gatherExtras() {
         extras = host?.designExtras() ?? HomeExtrasData()
         let on = extras.choices
-        greetingLabel.stringValue = extras.greeting
+        greetingLabel.stringValue = L10n.tr(extras.greeting)
         spaceLabel.stringValue = extras.spaceTitle
         greetingLabel.isHidden = !on.greeting
         spaceLabel.isHidden = !on.greeting || extras.spaceTitle.isEmpty
-        whatsNewLine.show(text: HomeWhatsNew.text(version: extras.whatsNewVersion ?? ""), link: HomeWhatsNew.seeLabel)
+        whatsNewLine.show(text: L10n.tr("Cra %@ is here", extras.whatsNewVersion ?? ""), link: L10n.tr(HomeWhatsNew.seeLabel))
         whatsNewLine.isHidden = !(on.whatsNew && extras.whatsNew != nil)
         defaultBar.show(extras.defaultBar)
         defaultBar.isHidden = extras.defaultBar == .none
-        if let t = extras.tip { tipLabel.show(keys: t.keys, text: t.text) }
+        if let t = extras.tip { tipLabel.show(keys: t.keys, text: L10n.tr(t.text)) }
         // The bar takes the foot while it asks; the tip comes back after.
         tipLabel.isHidden = extras.tip == nil || !defaultBar.isHidden
         restyleExtras()

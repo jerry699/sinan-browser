@@ -20,10 +20,10 @@ enum SplitLayoutMenu {
         let presets = SplitLayoutPreset.presets(panes: n)
         let current = SplitLayoutPreset.current(ids: split.children, orientation: split.split?.orientation ?? .horizontal,
                                                 stacks: split.split?.stacks)
-        var items = [NSMenuItem.sectionHeader(title: "Layout")]
+        var items = [NSMenuItem.sectionHeader(title: L10n.tr("Layout"))]
         for preset in presets {
             let target = Target { choose(preset) }
-            let item = NSMenuItem(title: preset.title(panes: n), action: #selector(Target.fire), keyEquivalent: "")
+            let item = NSMenuItem(title: LayoutTitle.text(preset, panes: n), action: #selector(Target.fire), keyEquivalent: "")
             item.target = target
             item.representedObject = target
             item.setVisibleImage(picture(preset, panes: n))
@@ -55,7 +55,7 @@ enum SplitLayoutMenu {
             return true
         }
         image.isTemplate = true
-        image.accessibilityDescription = preset.title(panes: panes)
+        image.accessibilityDescription = LayoutTitle.text(preset, panes: panes)
         return image
     }
 
@@ -78,5 +78,23 @@ enum SplitLayoutMenu {
             }
         }
         return out
+    }
+}
+
+/// 司南（fork）：预设的名字。上游 SplitLayoutPreset.title 在 CraCore 里用英文数词拼（"One Left, Two Stacked"），
+/// 中文界面在这里按数字另拼；英文界面照旧用上游的。
+private enum LayoutTitle {
+    static func text(_ preset: SplitLayoutPreset, panes n: Int) -> String {
+        guard L10n.language != "en" else { return preset.title(panes: n) }
+        let others = max(1, n - 1)
+        switch preset {
+        case .columns: return L10n.tr("Side by Side")
+        case .mainLeft: return L10n.tr("One Left, %d Stacked", others)
+        case .mainRight: return L10n.tr("%d Stacked, One Right", others)
+        case .grid: return L10n.tr("Grid")
+        case .rows: return L10n.tr("Stacked")
+        case .mainTop: return L10n.tr("One on Top, %d Below", others)
+        case .mainBottom: return L10n.tr("%d on Top, One Below", others)
+        }
     }
 }

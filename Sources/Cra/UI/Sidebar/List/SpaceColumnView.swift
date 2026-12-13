@@ -217,10 +217,10 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         chevron.image = SidebarSymbols.image("chevron.down", size: 12.5, weight: .bold)
         chevron.frame = NSRect(x: 0, y: 0, width: 20, height: 20)
         chevronBox.addSubview(chevron)
-        done.stringValue = "Done"
+        done.stringValue = L10n.tr("Done")
         done.isHidden = true
         symbol.imageScaling = .scaleNone
-        moveTo.stringValue = "Move to…"
+        moveTo.stringValue = L10n.tr("Move to…")
         moveTo.isHidden = true
         moveToPill.wantsLayer = true
         moveToPill.layer?.cornerRadius = 8
@@ -668,13 +668,13 @@ enum SpaceMenu {
         case .newFolder:
             MenuItems.add(m, action: "newFolder") {
                 open()
-                ui.renamingID = store.createFolder(named: "New Folder", in: space.pinnedContainerID, index: 0).id
+                ui.renamingID = store.createFolder(named: L10n.tr("New Folder"), in: space.pinnedContainerID, index: 0).id
             }
         case .liveFolders:
             SidebarMenus.addLiveFolderPlugins(to: MenuItems.submenu(m, "Live Folders"), space: id, store: store, window: anchor.window)
         case .export:
             let into = TabGroupEdits.containerName(cards: store.settings.folderCards)
-            let title = SpaceMenuTitle.named(space.title, prefix: "Export “", suffix: "” into \(into)")
+            let title = SpaceMenuTitle.named(space.title, prefix: L10n.tr("Export “"), suffix: L10n.tr("” into %@", into))
             let export = MenuItems.submenu(m, title)
             for s in store.orderedSpaces {
                 MenuItems.add(export, space: s, enabled: s.id != id) {
@@ -702,7 +702,7 @@ extension SpaceMenu {
         let fallback = SearchEngines.shared.defaultEngine(profilePath: profile, legacy: store.settings.searchEngine)
         let choices = ChromiumSearchEngine.spaceChoices(among: SearchEngines.shared.keywords(profilePath: profile))
         let current = space.searchEngine?.lowercased()
-        MenuItems.add(menu, "Default (\(fallback.name))", on: current == nil) { store.setSearchEngine(nil, forSpace: space.id) }
+        MenuItems.add(menu, L10n.tr("Default (%@)", fallback.name), on: current == nil) { store.setSearchEngine(nil, forSpace: space.id) }
         menu.addItem(.separator())
         for e in choices {
             MenuItems.add(menu, e.name, on: current == e.keyword.lowercased()) { store.setSearchEngine(e.keyword, forSpace: space.id) }
@@ -1667,7 +1667,7 @@ final class FavoritesDropStrip: FavoritesDropTarget {
         border.lineWidth = 1
         border.lineDashPattern = [4, 3]
         layer?.addSublayer(border)
-        label.stringValue = "Add to Favorites"
+        label.stringValue = L10n.tr("Add to Favorites")
         label.alignment = .center
         addSubview(label)
         refresh()
@@ -1752,7 +1752,7 @@ final class FavoritesEmptyCard: FavoritesDropTarget {
         badge.imageScaling = .scaleNone
         badge.wantsLayer = true
         badge.shadow = NSShadow()
-        title.stringValue = "Drag to add Favorites"
+        title.stringValue = L10n.tr("Drag to add Favorites")
         title.alignment = .center
         subtitle.font = .systemFont(ofSize: 11)
         subtitle.maximumNumberOfLines = 2

@@ -8,46 +8,46 @@ struct PrivacyPane: View {
     var body: some View {
         @Bindable var store = store
         SettingsCardPane {
-            SettingsHeader("Content blocking")
+            SettingsHeader(L10n.tr("Content blocking"))
             SettingsFeatureCard {
-                SettingsToggleRow("Block ads and trackers",
-                                  detail: "Requests to known ad and tracker domains are cancelled, unless the domain belongs to the site you’re on. To let one site load everything, turn it off in that site’s menu in the address bar.",
+                SettingsToggleRow(L10n.tr("Block ads and trackers"),
+                                  detail: L10n.tr("Requests to known ad and tracker domains are cancelled, unless the domain belongs to the site you’re on. To let one site load everything, turn it off in that site’s menu in the address bar."),
                                   isOn: $store.settings.blocksAdsAndTrackers)
                 if store.settings.blocksAdsAndTrackers {
                     SettingsCardDivider()
-                    SettingsPlainRow("Blocking",
+                    SettingsPlainRow(L10n.tr("Blocking"),
                                        detail: store.settings.adBlockingLevel == .strict
                                            ? "Strict also blocks the ads and trackers EasyList and EasyPrivacy know about. It catches more, and now and then a page needs ads turned off for it."
                                            : "Standard blocks well-known ad and tracker servers and YouTube’s ads, and rarely gets in a page’s way.",
                                        trailing: {
-                        Picker("Blocking", selection: $store.settings.adBlockingLevel) {
-                            Text("Standard").tag(AdBlockingLevel.standard)
-                            Text("Strict").tag(AdBlockingLevel.strict)
+                        Picker(L10n.tr("Blocking"), selection: $store.settings.adBlockingLevel) {
+                            Text(L10n.tr("Standard")).tag(AdBlockingLevel.standard)
+                            Text(L10n.tr("Strict")).tag(AdBlockingLevel.strict)
                         }
                         .pickerStyle(.segmented).labelsHidden().fixedSize()
                     })
                 }
                 SettingsCardDivider()
                 // Arc: Settings ▸ General "Block Cookie Banners", off by default.
-                SettingsToggleRow("Block cookie banners",
-                                  detail: "Cookie banners from the common consent tools are hidden. Pages load again with the change.",
+                SettingsToggleRow(L10n.tr("Block cookie banners"),
+                                  detail: L10n.tr("Cookie banners from the common consent tools are hidden. Pages load again with the change."),
                                   isOn: $store.settings.blockCookieBanners)
                 SettingsCardDivider()
                 // Not in Arc: Cra's Chromium (fingerprinting-protection.patch).
-                SettingsToggleRow("Fingerprinting protection",
-                                  detail: "Sites that tell browsers apart by reading back drawings, 3D graphics or sound get faint noise in what they read, different for each site and each time Cra opens. Sites also see 8 processor cores.",
+                SettingsToggleRow(L10n.tr("Fingerprinting protection"),
+                                  detail: L10n.tr("Sites that tell browsers apart by reading back drawings, 3D graphics or sound get faint noise in what they read, different for each site and each time Cra opens. Sites also see 8 processor cores."),
                                   isOn: $store.settings.fingerprintingProtection)
                 SettingsCardDivider()
-                SettingsPlainRow("Block lists",
-                                   detail: "Pick lists one by one, add a list by its address or write your own filters."
+                SettingsPlainRow(L10n.tr("Block lists"),
+                                   detail: L10n.tr("Pick lists one by one, add a list by its address or write your own filters.")
                                        + (BlockLists.shared.inUse.map { " " + BlockListCount.inUse(rules: $0.rules, lists: $0.lists) } ?? ""),
-                                   trailing: { Button("Advanced…") { showsBlockLists = true } })
+                                   trailing: { Button(L10n.tr("Advanced…")) { showsBlockLists = true } })
             }
 
-            SettingsHeader("Connection security").padding(.top, 20)
+            SettingsHeader(L10n.tr("Connection security")).padding(.top, 20)
             SettingsFeatureCard {
-                SettingsToggleRow("Always use secure connections",
-                                  detail: "Pages load over HTTPS. Before opening a public site that doesn’t support it, Cra warns you first. Addresses on your own network, such as 192.168… or a .local name, load as they are.",
+                SettingsToggleRow(L10n.tr("Always use secure connections"),
+                                  detail: L10n.tr("Pages load over HTTPS. Before opening a public site that doesn’t support it, Cra warns you first. Addresses on your own network, such as 192.168… or a .local name, load as they are."),
                                   isOn: $store.settings.httpsOnly)
                 SettingsCardDivider()
                 SecureDNSRows(error: $dnsError, footnote: dnsFootnote)
@@ -58,18 +58,18 @@ struct PrivacyPane: View {
             // 专项权限，源码构建的司南拿不到，未签名时这一行只会说明“这份不能用”。PasskeyAccessService 留着，自然降级。
 
             // GitHub #1311: Google Translate instead of Apple's on-device translation, Victor's yes (7 Dec 2026).
-            SettingsHeader("Translation").padding(.top, 20)
+            SettingsHeader(L10n.tr("Translation")).padding(.top, 20)
             SettingsFeatureCard {
-                SettingsToggleRow("Translate with Google",
-                                  detail: "Translate pages with Google Translate, which is faster on long pages but sends the page’s text to Google. Off, pages are translated on this Mac by Apple, and Google is used only for a language Apple can’t translate.",
+                SettingsToggleRow(L10n.tr("Translate with Google"),
+                                  detail: L10n.tr("Translate pages with Google Translate, which is faster on long pages but sends the page’s text to Google. Off, pages are translated on this Mac by Apple, and Google is used only for a language Apple can’t translate."),
                                   isOn: $store.settings.translateWithGoogle)
             }
 
-            SettingsHeader("Data").padding(.top, 20)
+            SettingsHeader(L10n.tr("Data")).padding(.top, 20)
             SettingsFeatureCard {
-                SettingsPlainRow("Clear browsing data",
-                                   detail: "Delete history, cookies and cached files for the current space’s profile. History you delete also leaves the command bar.",
-                                   trailing: { Button("Clear…") { actions.openURL(BrowsingDataClear.pageURL) } })
+                SettingsPlainRow(L10n.tr("Clear browsing data"),
+                                   detail: L10n.tr("Delete history, cookies and cached files for the current space’s profile. History you delete also leaves the command bar."),
+                                   trailing: { Button(L10n.tr("Clear…")) { actions.openURL(BrowsingDataClear.pageURL) } })
                 // 司南（fork）不向上游上报：上游的「发送匿名数据 / 分享匿名使用统计 / 崩溃报告」三行不显示
                 // （SharingService.mayReport 仅在 CRA_SHARING_ENDPOINT 指向本地测试服务器时为真，12-05 C#2、12-11 C#2）。
             }
@@ -233,7 +233,7 @@ private struct BlockListRows: View {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
-        panel.message = "Choose a block list: a hosts file, a list of domains or an Adblock Plus list."
+        panel.message = L10n.tr("Choose a block list: a hosts file, a list of domains or an Adblock Plus list.")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         apply(CustomBlocklist.adding(url, to: store.settings.customBlocklists))
     }
@@ -288,7 +288,7 @@ private struct SecureDNSRows: View {
         if showsCustom {
             SettingsCardDivider()
             SettingsCardRow {
-                TextField(L10n.tr("Custom provider"), text: $customText, prompt: Text(L10n.tr("https://dns.example/dns-query{?dns}")))
+                TextField(L10n.tr("Custom provider"), text: $customText, prompt: Text("https://dns.example/dns-query{?dns}"))
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 12))
                     .onSubmit(saveCustom)

@@ -40,6 +40,8 @@ final class TidyTabsService {
     /// The local model is one llama.cpp process serving one request; its two-stage progress
     /// lands on the space that started the current local run (the fork's TidyStage divider).
     @ObservationIgnored private var localStageTarget: (store: SidebarStore, sid: UUID)?
+    /// The fork's Auto-tidy: when each space last tidied itself.
+    @ObservationIgnored private var lastAutoTidy: [UUID: Date] = [:]
 
     init(generate: Generate? = nil, modelAvailable: (@MainActor () -> Bool)? = nil) {
         self.generate = generate ?? Self.ask
@@ -479,8 +481,6 @@ extension TidyTabsService {
         UserDefaults.standard.set(enabled, forKey: "autoTidyEnabled")
         CraLog.note(String(format: "Auto Tidy: %@", enabled ? "on" : "off"))
     }
-
-    private var lastAutoTidy: [UUID: Date] = [:]
 
     /// Polled every few seconds by the app. Fires Tidy when a space's loose Today tabs cross
     /// the threshold (6): the local model is free and private, so running on its own is cheap.

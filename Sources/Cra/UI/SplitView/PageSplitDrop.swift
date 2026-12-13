@@ -227,7 +227,7 @@ final class PageSplitDrop: PageDropTarget {
     /// What the region says: where the page goes, with Links ▸ "Stack panes in a split" on; nothing, as in Arc, off.
     static func label(_ target: SplitDropProposal.Target, store: SidebarStore?, shell: ShellView) -> String? {
         guard store?.settings.splitStacks == true else { return nil }
-        return SplitDropProposal.label(for: target, panes: shell.dropLayout.ids.count, orientation: shell.splitOrientation)
+        return L10n.tr(SplitDropProposal.label(for: target, panes: shell.dropLayout.ids.count, orientation: shell.splitOrientation))
     }
 
     static func describe(_ t: SplitDropProposal.Target) -> String {

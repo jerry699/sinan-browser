@@ -699,7 +699,7 @@ final class NowPlayingCardView: NSView, NowPlayingCard {
         layer?.masksToBounds = true
         addSubview(fill)
         icon.onClick = { perform(.show) }
-        _ = ArcTooltipAnchorView.attach(to: icon, help: "Back to Tab")
+        _ = ArcTooltipAnchorView.attach(to: icon, help: L10n.tr("Back to Tab"))
         // Arc: clicking the title row (titleRowClicked) goes back to the tab.
         titleRow.addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(titleClicked)))
         slider.isHidden = true
@@ -767,7 +767,7 @@ final class NowPlayingCardView: NSView, NowPlayingCard {
         // Arc: three waves, one wave below half volume, none at zero; a muted tab shows the slash.
         if old.map({ $0.muted != m.muted || $0.volume != m.volume }) ?? true {
             let symbol = m.muted ? "speaker.slash.fill" : m.volume <= 0 ? "speaker.fill" : m.volume < 0.5 ? "speaker.wave.1.fill" : "speaker.wave.3.fill"
-            volume.setSymbol(symbol, iconSize: 14, help: "Adjust Tab Volume")
+            volume.setSymbol(symbol, iconSize: 14, help: L10n.tr("Adjust Tab Volume"))
         }
         if !slider.isTracking { slider.value = m.volume }
         let inCall = m.call != nil

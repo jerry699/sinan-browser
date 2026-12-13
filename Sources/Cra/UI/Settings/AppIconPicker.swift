@@ -10,6 +10,12 @@ struct IconPane: View {
     private let icons = AppIconManager.shared
     @State private var error: String?
 
+    /// 随包的印章（app-icons/sinan-seal.png），和会员卡、主页用的是同一张图。
+    private var seal: NSImage? {
+        NSImage(named: "sinan-seal")
+            ?? Bundle.main.url(forResource: "sinan-seal", withExtension: "png", subdirectory: "app-icons").flatMap(NSImage.init(contentsOf:))
+    }
+
     var body: some View {
         let current = icons.selectedID
         let parts = AppIconComposition.parts(of: current)
@@ -20,21 +26,24 @@ struct IconPane: View {
                     preview(current, parts: parts)
                     Rectangle().fill(Color.settingsHairline).frame(width: 1).padding(.vertical, SettingsMetrics.cardRowInset)
                     VStack(alignment: .leading, spacing: 0) {
-                        SettingsHeader("Icon").padding(.top, 10).padding(.leading, 6)
+                        SettingsHeader(L10n.tr("Icon")).padding(.top, 10).padding(.leading, 6)
                         IconTileRow {
                             ForEach(shippedIcons, id: \.self) { id in
-                                IconTile(name: AppIconManager.name(of: id) ?? id, label: "\(AppIconManager.name(of: id) ?? id) icon",
-                                         image: icons.picture(for: id), selected: current == id) { icons.select(id) }
+                                // 司南（fork）：默认图标是随包的印章（AppIcon.icns），不是上游的 Segments 图。
+                                let own = id == AppIconManager.defaultID
+                                let name = own ? L10n.tr("Sinan") : (AppIconManager.name(of: id) ?? id)
+                                IconTile(name: name, label: L10n.tr("%@ icon", name),
+                                         image: own ? (seal ?? icons.picture(for: id)) : icons.picture(for: id), selected: current == id) { icons.select(id) }
                             }
                         }
                     }
                 }
             }
             if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26 {
-                SettingsFootnote("The tiles show the default icon style; the preview follows System Settings ▸ Appearance.")
+                SettingsFootnote(L10n.tr("The tiles show the default icon style; the preview follows System Settings ▸ Appearance."))
             }
 
-            SettingsHeader("Ready-made").padding(.top, 14)
+            SettingsHeader(L10n.tr("Ready-made")).padding(.top, 14)
             SettingsCard {
                 IconTileRow {
                     ForEach(AppIconManager.readyMade) { option in
@@ -44,15 +53,15 @@ struct IconPane: View {
                 }
             }
 
-            SettingsHeader("Your own").padding(.top, 14)
+            SettingsHeader(L10n.tr("Your own")).padding(.top, 14)
             SettingsCard {
-                IconRow(name: "Your own icon", image: icons.customImage, selected: current == AppIconManager.customID) {
+                IconRow(name: L10n.tr("Your own icon"), image: icons.customImage, selected: current == AppIconManager.customID) {
                     if icons.customImage == nil { chooseImage() } else { icons.select(AppIconManager.customID) }
                 } trailing: {
                     if icons.customImage != nil {
-                        Button("Remove") { icons.removeCustom(); error = nil }
+                        Button(L10n.tr("Remove")) { icons.removeCustom(); error = nil }
                     }
-                    Button("Choose Image…") { chooseImage() }
+                    Button(L10n.tr("Choose Image…")) { chooseImage() }
                 }
                 .dropDestination(for: URL.self) { urls, _ in
                     guard let url = urls.first else { return false }
@@ -66,8 +75,12 @@ struct IconPane: View {
     }
 
     private func preview(_ current: String, parts: (mark: String, background: String)?) -> some View {
-        let name = AppIconManager.name(of: current) ?? AppIconManager.name(of: AppIconManager.defaultID) ?? ""
-        let detail: String = if let parts,
+        // 司南（fork）：默认图标是随包的印章，名字、说明和预览都按印章来。
+        let own = current == AppIconManager.defaultID
+        let name = own ? L10n.tr("Sinan") : (AppIconManager.name(of: current) ?? AppIconManager.name(of: AppIconManager.defaultID) ?? "")
+        let detail: String = if own {
+            L10n.tr("Sinan's seal")
+        } else if let parts,
             let mark = AppIconComposition.marks.first(where: { $0.id == parts.mark }),
             let background = AppIconComposition.backgrounds.first(where: { $0.id == parts.background }) {
             "\(mark.name) mark on \(background.name)"
@@ -77,8 +90,8 @@ struct IconPane: View {
             "Ready-made"
         }
         return VStack(spacing: 2) {
-            IconArt(image: icons.dockLook(for: current), canvas: previewCanvas)
-            Text("CURRENT ICON").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.settingsBlue)
+            IconArt(image: own ? (seal ?? icons.dockLook(for: current)) : icons.dockLook(for: current), canvas: previewCanvas)
+            Text(L10n.tr("CURRENT ICON")).font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.settingsBlue)
             Text(name).font(.system(size: 14, weight: .semibold))
             Text(detail).font(.system(size: 11)).foregroundStyle(.secondary)
         }
@@ -277,7 +290,7 @@ private struct IconRow<Trailing: View>: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(name).font(.system(size: 14, weight: .semibold))
                         if selected {
-                            Text("CURRENT ICON").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.settingsBlue)
+                            Text(L10n.tr("CURRENT ICON")).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.settingsBlue)
                         }
                     }
                     .padding(.leading, 8)

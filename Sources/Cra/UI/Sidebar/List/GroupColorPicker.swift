@@ -44,7 +44,7 @@ final class GroupColorPicker: NSView, NSTextFieldDelegate {
         self.pick = pick
         self.resized = resized
         backButton = ClosureButton(symbol: "chevron.left", size: 13, weight: .semibold, tint: .secondaryLabelColor, onPress: back)
-        more = ClosureButton(title: "More Colors…", onPress: {})
+        more = ClosureButton(title: L10n.tr("More Colors…"), onPress: {})
         super.init(frame: NSRect(x: 0, y: 0, width: Self.width, height: Self.baseHeight))
         wantsLayer = true
         let pad = Self.pad, inner = Self.width - 2 * pad

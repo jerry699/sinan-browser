@@ -511,25 +511,25 @@ final class PaneToolbarView: NSView {
                 } : nil
                 return b
             case .copyURL:
-                return glyph("copy", "link", help: "Copy URL (⇧⌘C)", width: 28) { $0.actions.performAction("copyURL") }
+                return glyph("copy", "link", help: L10n.tr("Copy URL (⇧⌘C)"), width: 28) { $0.actions.performAction("copyURL") }
             case .divider:
                 return devDivider
             case .secondDivider:
                 return devSecondDivider
             case .captureWindow:
                 // Arc's Capture Window: Capture in Portrait Mode's popover, hung under the button (#1295).
-                return glyph("captureWindow", "photo", help: "Capture in Portrait Mode", width: 28) { bar in
+                return glyph("captureWindow", "photo", help: L10n.tr("Capture in Portrait Mode"), width: 28) { bar in
                     if let b = bar.buttons["captureWindow"] { PageCommands.nextPortraitAnchor = (b, b.bounds, .minY) }
                     bar.actions.performAction("capturePortrait")
                 }
             case .capture:
-                return glyph("capture", "camera", help: "Capture (⇧⌘2)", width: 28) { $0.actions.performAction("capturePage") }
+                return glyph("capture", "camera", help: L10n.tr("Capture (⇧⌘2)"), width: 28) { $0.actions.performAction("capturePage") }
             case .console:
-                return glyph("console", "terminal", help: "Toggle Console (⌥⌘J)", width: 28) { $0.actions.performAction("jsConsole") }
+                return glyph("console", "terminal", help: L10n.tr("Toggle Console (⌥⌘J)"), width: 28) { $0.actions.performAction("jsConsole") }
             case .network:
-                return glyph("network", "globe", help: "Toggle Network Panel", width: 28) { $0.actions.performAction("networkPanel") }
+                return glyph("network", "globe", help: L10n.tr("Toggle Network Panel"), width: 28) { $0.actions.performAction("networkPanel") }
             case .inspect:
-                return glyph("inspect", "scope", help: "Inspect Element (⌥⌘C)", width: 28) { $0.actions.performAction("inspectElement") }
+                return glyph("inspect", "scope", help: L10n.tr("Inspect Element (⌥⌘C)"), width: 28) { $0.actions.performAction("inspectElement") }
             case .pinnedExtension(let id):
                 let e = m.pinned.first { $0.id == id }
                 let b = button("ext:" + id) { ToolbarGlyphButton() }
@@ -569,27 +569,27 @@ final class PaneToolbarView: NSView {
                 // Arc: `character.bubble`, filled on a translated page, "Translation Options" (#310).
                 let tab = m.tabID
                 return glyph("translate", m.translation?.translated == true ? "character.bubble.fill" : "character.bubble",
-                             help: "Translation Options", width: rightBox, iconSize: 16) { bar in
+                             help: L10n.tr("Translation Options"), width: rightBox, iconSize: 16) { bar in
                     guard let tab else { return }
                     bar.actions.showTranslate(tab, bar.buttonFrameOnScreen("translate"))
                 }
             case .extensions where m.kind == .developer:
                 // Arc's developer bar has its puzzle piece here, for the Extensions popover; the Site Control Center
                 // hangs from the address glyph instead (#944).
-                return glyph("extensions", DeveloperExtensionsList.symbol, help: "Extensions", width: rightBox, iconSize: 16) { bar in
+                return glyph("extensions", DeveloperExtensionsList.symbol, help: L10n.tr("Extensions"), width: rightBox, iconSize: 16) { bar in
                     bar.actions.showDeveloperExtensions(bar.paneTabID, bar.buttonFrameOnScreen("extensions"))
                 }
             case .extensions:
-                return glyph("extensions", "slider.horizontal.2.square", help: "Extensions", width: rightBox, iconSize: 16) {
+                return glyph("extensions", "slider.horizontal.2.square", help: L10n.tr("Extensions"), width: rightBox, iconSize: 16) {
                     if let pane = $0.paneTabID { $0.actions.paneExtensionsMenu(pane) } else { $0.actions.showExtensionsMenu() }
                 }
             case .addSplit:
-                return glyph("split", "square.split.2x1", help: "Add Split View (⌃⇧=)", width: rightBox, iconSize: 16) { $0.actions.performAction("addSplitView") }
+                return glyph("split", "square.split.2x1", help: L10n.tr("Add Split View (⌃⇧=)"), width: rightBox, iconSize: 16) { $0.actions.performAction("addSplitView") }
             case .splitOptions:
-                return glyph("splitOptions", "rectangle.split.2x1", help: "Split View Options", width: rightBox) { $0.showSplitMenu(from: $0.buttons["splitOptions"]) }
+                return glyph("splitOptions", "rectangle.split.2x1", help: L10n.tr("Split View Options"), width: rightBox) { $0.showSplitMenu(from: $0.buttons["splitOptions"]) }
             case .closePane:
                 let id = paneTabID
-                return glyph("close", "xmark", help: "Close this Split Pane (⌃⇧-)", width: rightBox, iconSize: 14, tint: m.closeTint) {
+                return glyph("close", "xmark", help: L10n.tr("Close this Split Pane (⌃⇧-)"), width: rightBox, iconSize: 14, tint: m.closeTint) {
                     if let id { $0.actions.closePane(id) }
                 }
             }

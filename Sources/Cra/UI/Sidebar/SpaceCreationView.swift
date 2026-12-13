@@ -17,19 +17,19 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
     private let fieldBox = NSView()
     private let iconButton = SpaceCreationIconButton()
     private let name = NSTextField()
-    private let profileRow = SpaceCreationRow(symbol: "face.smiling", label: "Profile")
+    private let profileRow = SpaceCreationRow(symbol: "face.smiling", label: L10n.tr("Profile"))
     private let pill = SpaceCreationPill()
     private let info = NSImageView()
-    private let themeRow = SpaceCreationRow(symbol: "paintbrush.fill", label: "Choose a Theme")
+    private let themeRow = SpaceCreationRow(symbol: "paintbrush.fill", label: L10n.tr("Choose a Theme"))
     /// Cra's own row (#306): the command bar's search engine in this space.
-    private let searchRow = SpaceCreationRow(symbol: "magnifyingglass", label: "Search Engine")
+    private let searchRow = SpaceCreationRow(symbol: "magnifyingglass", label: L10n.tr("Search Engine"))
     private let enginePill = SpaceCreationPill()
     private let searchInfo = NSImageView()
     /// What the sheet said under each choice, in Arc's own tip on the row's (i).
     static let profileNote = "Profiles make your Spaces truly separate with their own logins, cookies and site data. Spaces with the same Profile share them."
     static let searchNote = "Searches from the command bar in this space go here. Default follows Settings."
     private let create = SpaceCreationButton()
-    private let cancel = NSButton(title: "Cancel", target: nil, action: nil)
+    private let cancel = NSButton(title: L10n.tr("Cancel"), target: nil, action: nil)
     private let card = NSView()
     private let cardIcon = EmojiLabel.sidebar(size: SpaceCreationAnimation.cardIcon)
     /// A symbol or picture icon on the card, where an emoji goes in `cardIcon`.
@@ -88,7 +88,7 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
         searchRow.addSubview(enginePill)
         searchRow.addSubview(searchInfo)
         searchRow.onClick = { [weak self] in self?.showEngineMenu() }
-        create.title = "Create Space"
+        create.title = L10n.tr("Create Space")
         create.onClick = { [weak self] in self?.actions.commitSpaceCreation() }
         cancel.isBordered = false
         cancel.font = .systemFont(ofSize: SpaceCreationLayout.textFont, weight: .medium)
@@ -135,7 +135,7 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
         create.isOn = draft.canCreate
         pill.title = store.profileName(draft.profile)
         let engines = engineChoices(for: draft)
-        enginePill.title = draft.searchEngine.flatMap { k in engines.choices.first { $0.keyword == k }?.name } ?? "Default (\(engines.defaultName))"
+        enginePill.title = draft.searchEngine.flatMap { k in engines.choices.first { $0.keyword == k }?.name } ?? L10n.tr("Default (%@)", engines.defaultName)
         needsLayout = true
     }
 
@@ -309,7 +309,7 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
         menu.addItem(item(store.profileName(nil), nil))
         for p in store.profiles { menu.addItem(item(p.name, p.id)) }
         menu.addItem(.separator())
-        let new = NSMenuItem(title: "New Profile…", action: #selector(newProfile), keyEquivalent: "")
+        let new = NSMenuItem(title: L10n.tr("New Profile…"), action: #selector(newProfile), keyEquivalent: "")
         new.target = self
         menu.addItem(new)
         menu.popUp(positioning: nil, at: NSPoint(x: pill.frame.minX, y: pill.frame.maxY + 4), in: profileRow)
@@ -343,7 +343,7 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
             i.state = keyword == draft.searchEngine ? .on : .off
             return i
         }
-        menu.addItem(item("Default (\(engines.defaultName))", nil))
+        menu.addItem(item(L10n.tr("Default (%@)", engines.defaultName), nil))
         menu.addItem(.separator())
         for e in engines.choices { menu.addItem(item(e.name, e.keyword)) }
         menu.popUp(positioning: nil, at: NSPoint(x: enginePill.frame.minX, y: enginePill.frame.maxY + 4), in: searchRow)

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """l10n-merge.py <Localizable.strings> <new-keys.txt>...: append keys not present yet (first file wins on duplicates)."""
-import re, subprocess, sys, os
+import re, subprocess, sys, os, time
 
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 target, sources = sys.argv[1], sys.argv[2:]
@@ -23,6 +23,6 @@ for src in sources:
 if added:
     body = open(target, encoding='utf-8').read()
     if not body.endswith('\n'): body += '\n'
-    open(target, 'w', encoding='utf-8').write(body + '\n/* 2026-12-05 上游合并（159.0.8154.74 批次）新增 */\n' + '\n'.join(added) + '\n')
+    open(target, 'w', encoding='utf-8').write(body + '\n/* ' + (os.environ.get('L10N_NOTE') or time.strftime('%Y-%m-%d') + ' 上游合并新增') + ' */\n' + '\n'.join(added) + '\n')
 print('added %d keys, %d already present/duplicate; total now %d' % (len(added), dup, len(cur) + len(added)))
 raise SystemExit(subprocess.run(['plutil', '-lint', target]).returncode)

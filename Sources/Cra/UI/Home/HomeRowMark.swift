@@ -1,35 +1,26 @@
 import AppKit
 
-/// The Cra mark on a New Tab's row (CraCore HomePage.rowShowsMark), where a page's favicon goes: the four segments of
-/// the home page's mark in one colour, each at its share of it (HomePage.rowMarkShades). A template, so the row tints
-/// it with its icon colour; each segment replaces what's under it, so the shades don't add up where they overlap.
+/// 司南（fork）：New Tab 行上图标位置的印章（CraCore HomePage.rowShowsMark），主页脚下默认浏览器条上的小图也是它。
+/// 上游在这里画 Cra 的四段 C——单色模板图，随行的图标色着色（HomePage.rowMarkShades）；印章自带颜色，不是模板图。
 enum HomeRowMark {
     static let image: NSImage = {
-        // The ink spans about 8...49 across and 9...54 down on the 64 pt canvas: a 48 pt square around it.
-        let crop = CGRect(x: 4.5, y: 7.5, width: 48, height: 48)
-        let image = NSImage(size: NSSize(width: 32, height: 32), flipped: true) { rect in
-            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
-            let scale = rect.width / crop.width
-            ctx.scaleBy(x: scale, y: scale)
-            ctx.translateBy(x: -crop.minX, y: -crop.minY)
-            ctx.setLineWidth(HomeMark.stroke)
-            ctx.setLineCap(.round)
-            ctx.setBlendMode(.copy)
-            // The top ones behind, as on the home page.
-            for i in HomeMark.segments.indices.reversed() {
-                let seg = HomeMark.segments[i]
-                let c = HomeMark.center(from: seg.from, to: seg.to)
-                let a0 = atan2(seg.from.y - c.y, seg.from.x - c.x)
-                let a1 = atan2(seg.to.y - c.y, seg.to.x - c.x)
-                ctx.beginPath()
-                ctx.addArc(center: c, radius: HomeMark.radius, startAngle: a0, endAngle: a1, clockwise: true)
-                ctx.setStrokeColor(NSColor.black.withAlphaComponent(HomePage.rowMarkShades[i]).cgColor)
-                ctx.strokePath()
-            }
+        let image = NSImage(size: NSSize(width: 32, height: 32), flipped: false) { rect in
+            guard let seal = Self.seal else { return false }
+            // The picture carries Apple's grid margin round the tile, as the Dock's icons do (AppIconManager.gridBody):
+            // only the tile is drawn.
+            let edge = min(seal.size.width, seal.size.height), side = edge * AppIconManager.gridBody
+            let margin = (edge - side) / 2
+            seal.draw(in: rect, from: NSRect(x: margin, y: margin, width: side, height: side),
+                      operation: .copy, fraction: 1, respectFlipped: true, hints: [.interpolation: NSImageInterpolation.high])
             return true
         }
-        image.isTemplate = true
-        image.accessibilityDescription = "New Tab"
+        image.isTemplate = false
+        image.accessibilityDescription = L10n.tr("New Tab")
         return image
     }()
+
+    /// 随包的印章图标；找不到时退回正在用的应用图标（印章换过的话就是换过的那个）。
+    private static let seal = NSImage(named: "sinan-seal")
+        ?? Bundle.main.url(forResource: "sinan-seal", withExtension: "png", subdirectory: "app-icons").flatMap(NSImage.init(contentsOf:))
+        ?? NSApp.applicationIconImage
 }

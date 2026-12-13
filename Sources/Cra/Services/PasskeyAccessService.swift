@@ -52,12 +52,9 @@ final class PasskeyAccessService {
         return (value as? Bool) == true
     }
 
-    nonisolated static var deviceConfigured: Bool? {
-        if #available(macOS 26.2, *) {
-            return ASAuthorizationWebBrowserPublicKeyCredentialManager.isDeviceConfiguredForPasskeys
-        }
-        return nil
-    }
+    /// 司南（fork）：`isDeviceConfiguredForPasskeys` 是 macOS 26.2 才有的接口，SDK 15.5 里没有声明，`#available`
+    /// 挡不住编译错误。按 26.2 之前的系统一样回答“不知道”（nil）；隐私设置里的 Passkeys 行 fork 本来也不显示。
+    nonisolated static var deviceConfigured: Bool? { nil }
 
     nonisolated static var authorization: PasskeyAccess.Authorization {
         switch ASAuthorizationWebBrowserPublicKeyCredentialManager().authorizationStateForPlatformCredentials {

@@ -235,6 +235,39 @@ final class CraWindow: NSWindow {
     }
     private var appliedTrafficLightsHidden = false
 
+    /// 司南（fork，12-09 终版）：绿钮 = 全屏开关（Arc 式）。窗口化时点绿钮进全屏而不是缩放，全屏时退出；
+    /// 系统的 `zoom:` / `performZoom:` 两条路都汇到这里，标题条双击的“缩放”设置也走它。
+    /// 全屏本身是系统的 Space 全屏（toggleFullScreen），Esc、⌃⌘F、启动恢复全是系统路径。
+    func toggleAppFullscreen() {
+        toggleFullScreen(nil)
+    }
+
+    override func zoom(_ sender: Any?) {
+        toggleAppFullscreen()
+    }
+
+    override func performZoom(_ sender: Any?) {
+        toggleAppFullscreen()
+    }
+
+    /// 绿钮的动作改接全屏开关，窗口建好后调用一次；之后每次布局由 positionTrafficLights 再接一遍。
+    func rewireZoomButtonToFullscreen() {
+        guard let zoom = standardWindowButton(.zoomButton) else { return }
+        zoom.target = self
+        zoom.action = #selector(toggleAppFullscreenViaZoomButton(_:))
+    }
+
+    @objc func toggleAppFullscreenViaZoomButton(_ sender: Any?) {
+        toggleAppFullscreen()
+    }
+
+    /// 司南（fork）：浮动侧栏重摆之后，主窗这组灯按当前语义刷新一遍藏/显和位置——全屏 + 侧栏在外时
+    /// AppKit 会擅自把灯重新亮出来（#1177 一族，透过面板材质就是用户看到的“三个灰点”）。
+    func placeSidebarLights() {
+        updateTrafficLights(animated: false)
+        positionTrafficLights()
+    }
+
     struct DockedLibraryControls: Equatable {
         var offset: CGFloat
         var opacity: CGFloat

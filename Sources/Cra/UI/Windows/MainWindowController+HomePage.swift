@@ -285,10 +285,12 @@ extension MainWindowController {
         let space = focusedSpace
         d.spaceTitle = [space.emoji, space.title].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " ")
         // What's new: after an update, until dismissed.
+        // 司南（fork）：更新后主页上的这一行（"Cra x.y is here" → 发行说明）不取，只有 cra://debug?homePagePreview=whatsNew
+        // 的预览还把它摆出来（场景和调试看样子用）。
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
-        let shownVersion = preview.contains("whatsNew") ? version : HomeWhatsNew.version(updatedTo: SoftwareUpdater.shared.updatedTo, choices: choices)
+        let shownVersion = preview.contains("whatsNew") ? version : nil
         if let updated = shownVersion, !updated.isEmpty {
-            d.whatsNew = .init(caption: "Updated", symbol: "sparkles", title: "Cra \(updated)", detail: "See what's new",
+            d.whatsNew = .init(caption: L10n.tr("Updated"), symbol: "sparkles", title: L10n.tr("Cra %@", updated), detail: L10n.tr("See what's new"),
                                sample: SoftwareUpdater.shared.updatedTo == nil)
             d.whatsNewVersion = updated
         }

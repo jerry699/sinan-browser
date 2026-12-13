@@ -149,7 +149,7 @@ final class CommandBarView: NSView {
         keycap.wantsLayer = true
         keycap.layer?.cornerRadius = 6
         keycap.layer?.cornerCurve = .continuous
-        keycapLabel.stringValue = "Tab"
+        keycapLabel.stringValue = L10n.tr("Tab")
         keycap.addSubview(keycapLabel)
         list.wantsLayer = true
         list.layer?.masksToBounds = true
@@ -1157,7 +1157,7 @@ final class SearchSuggestionsBannerView: NSView {
         icon.image = SidebarSymbols.image("info.circle", size: 13, weight: .regular)
         icon.imageScaling = .scaleNone
         icon.contentTintColor = NSColor(white: 115 / 255, alpha: 1)
-        title.stringValue = "We talk to your search engine to help us suggest results."
+        title.stringValue = L10n.tr("We talk to your search engine to help us suggest results.")
         title.textColor = NSColor(white: 237 / 255, alpha: 1)
         let ink = NSColor(white: 126 / 255, alpha: 1), font = NSFont.systemFont(ofSize: 12)
         let text = NSMutableAttributedString(string: Self.lead, attributes: [.font: font, .foregroundColor: ink])

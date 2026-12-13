@@ -224,7 +224,7 @@ final class NowPlayingIslandCardView: NSView, NowPlayingCard {
         restCover.fallback = m.icon
         cover.image = m.artwork
         cover.fallback = m.icon
-        back.setGlyph(m.icon.map(Self.iconImage) ?? SidebarSymbols.image("globe", size: 14, weight: .medium), help: "Back to Tab")
+        back.setGlyph(m.icon.map(Self.iconImage) ?? SidebarSymbols.image("globe", size: 14, weight: .medium), help: L10n.tr("Back to Tab"))
         restCover.alphaValue = m.playing ? 1 : 0.55
         end.playing = m.playing
         if old?.playing != m.playing {
@@ -232,7 +232,7 @@ final class NowPlayingIslandCardView: NSView, NowPlayingCard {
         }
         if old.map({ $0.muted != m.muted || $0.volume != m.volume }) ?? true {
             let symbol = m.muted ? "speaker.slash.fill" : m.volume <= 0 ? "speaker.fill" : m.volume < 0.5 ? "speaker.wave.1.fill" : "speaker.wave.3.fill"
-            volume.setSymbol(symbol, iconSize: 13, help: "Adjust Tab Volume")
+            volume.setSymbol(symbol, iconSize: 13, help: L10n.tr("Adjust Tab Volume"))
         }
         if !slider.isTracking { slider.value = m.volume }
         pip.isHidden = !m.hasVideo || m.call != nil
@@ -277,8 +277,8 @@ final class NowPlayingIslandCardView: NSView, NowPlayingCard {
         transport = NowPlayingIsland.transport(hasPrevious: m.hasPrevious, hasNext: m.hasNext, canSeek: NowPlayingIsland.canSeek(m.media))
         func show(_ b: SidebarGlyphButton, _ t: NowPlayingIsland.Transport, enabled: Bool) {
             switch t {
-            case .skipBack: b.setSymbol("gobackward.15", iconSize: 18, help: "Back 15 Seconds")
-            case .skipAhead: b.setSymbol("goforward.15", iconSize: 18, help: "Ahead 15 Seconds")
+            case .skipBack: b.setSymbol("gobackward.15", iconSize: 18, help: L10n.tr("Back 15 Seconds"))
+            case .skipAhead: b.setSymbol("goforward.15", iconSize: 18, help: L10n.tr("Ahead 15 Seconds"))
             case .previousTrack: b.setSymbol("backward.end.fill", iconSize: 16, help: enabled ? "Previous Track" : "")
             case .nextTrack: b.setSymbol("forward.end.fill", iconSize: 16, help: enabled ? "Next Track" : "")
             }
@@ -301,7 +301,7 @@ final class NowPlayingIslandCardView: NSView, NowPlayingCard {
             scrubber.isHidden = true
             elapsed.isHidden = false
             remaining.isHidden = true
-            elapsed.stringValue = "Live"
+            elapsed.stringValue = L10n.tr("Live")
         case .times(let e, let r, let fraction):
             scrubber.isHidden = false
             elapsed.isHidden = false
@@ -461,7 +461,7 @@ final class NowPlayingCoverView: NSView {
         iconLayer.contentsGravity = .resizeAspect
         iconLayer.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull()]
         layer?.addSublayer(iconLayer)
-        _ = ArcTooltipAnchorView.attach(to: self, help: "Back to Tab")
+        _ = ArcTooltipAnchorView.attach(to: self, help: L10n.tr("Back to Tab"))
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -505,7 +505,7 @@ final class NowPlayingIslandEndButton: NSView {
         super.init(frame: frame)
         wantsLayer = true
         layer?.cornerRadius = 6
-        tip = ArcTooltipAnchorView.attach(to: self, help: "Play")
+        tip = ArcTooltipAnchorView.attach(to: self, help: L10n.tr("Play"))
         glyph.imageScaling = .scaleNone
         addSubview(bars)
         addSubview(glyph)

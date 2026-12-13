@@ -232,7 +232,7 @@ private struct HexField: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        TextField("Hex", text: $text, prompt: Text("#Hex").foregroundStyle(ink.opacity(0.3)))
+        TextField(L10n.tr("Hex"), text: $text, prompt: Text(L10n.tr("#Hex")).foregroundStyle(ink.opacity(0.3)))
             .textFieldStyle(.plain)
             .font(.system(size: 12, weight: .medium, design: .monospaced))
             .foregroundStyle(ink.opacity(focused ? 0.85 : 0.55))
@@ -241,8 +241,8 @@ private struct HexField: View {
             .frame(width: 66, height: 24)
             .padding(.horizontal, 7)
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ink.opacity(focused ? 0.12 : 0.06)))
-            .help("Type a hex code and press Return. Two or three codes make a gradient.")
-            .accessibilityLabel("Hex color")
+            .help(L10n.tr("Type a hex code and press Return. Two or three codes make a gradient."))
+            .accessibilityLabel(L10n.tr("Hex color"))
             .onAppear { show(pad.key) }
             .onChange(of: pad.key) { _, key in if !focused { show(key) } }
             .onChange(of: focused) { _, now in if !now { show(pad.key) } }
@@ -349,10 +349,10 @@ private struct ColorPad: View {
                     Spacer()
                     HStack(spacing: 16) {
                         // − takes the last colour too: an empty pad is Arc's colourless theme (#300).
-                        padButton("minus", label: "Remove a color", enabled: SpaceColorWheel.canRemove(pad.key.count)) {
+                        padButton("minus", label: L10n.tr("Remove a color"), enabled: SpaceColorWheel.canRemove(pad.key.count)) {
                             pad.key = SpaceColorWheel.removing(from: pad.key, wheel: pad.wheel, held: pad.held)
                         }
-                        padButton("plus", label: "Add a color", enabled: SpaceColorWheel.canAdd(pad.key)) { addColor() }
+                        padButton("plus", label: L10n.tr("Add a color"), enabled: SpaceColorWheel.canAdd(pad.key)) { addColor() }
                     }
                     .padding(.bottom, 20)
                 }

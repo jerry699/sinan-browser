@@ -177,7 +177,7 @@ enum PageCommands {
     /// The toast's Save: Arc's "Save Capture Image" panel, in Downloads.
     static func saveCapture(_ png: Data, over window: NSWindow, host: PageCommandHost) {
         let panel = NSSavePanel()
-        panel.title = "Save Capture Image"
+        panel.title = L10n.tr("Save Capture Image")
         panel.nameFieldStringValue = captureFileName()
         panel.allowedContentTypes = [.png]
         panel.directoryURL = DownloadsFolder.current

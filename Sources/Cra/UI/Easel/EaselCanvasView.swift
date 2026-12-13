@@ -1019,7 +1019,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
     func editAltText(_ id: UUID) {
         guard let window, let i = document.items.firstIndex(where: { $0.id == id }) else { return }
         let alert = NSAlert()
-        alert.messageText = "Alt Text"
+        alert.messageText = L10n.tr("Alt Text")
         alert.informativeText = "Describe this image for people who can't see it."
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
         field.stringValue = document.items[i].altText ?? ""

@@ -237,7 +237,7 @@ final class SidebarView: NSView {
                         ui.recentDownload = recent
                     }
                 }
-                if ok { toast("Download name reverted!") }
+                if ok { toast(L10n.tr("Download name reverted!")) }
             }
         }
         tabs.addSubview(v)
@@ -873,19 +873,19 @@ final class SidebarTopBarView: NSView {
             : button("toggle", symbol: store.settings.sidebarSide.toggleSymbol, help: help, size: 32, height: 32, iconSize: 15.5, active: active) { [weak self] in self?.actions.toggleSidebar() }
         var shown = narrow ? [] : [toggle]
         if narrow {
-            shown.append(button("nback", symbol: "arrow.left", help: "Go Back (⌘[)", size: 28, height: 28, iconSize: navIconSize(narrow: true), weight: narrowNavWeight, active: active, enabled: canGoBack, history: .back) { [weak self] in self?.actions.goBack() })
-            shown.append(button("nforward", symbol: "arrow.right", help: "Go Forward (⌘])", size: 28, height: 28, iconSize: navIconSize(narrow: true), weight: narrowNavWeight, active: active, enabled: canGoForward, history: .forward) { [weak self] in self?.actions.goForward() })
+            shown.append(button("nback", symbol: "arrow.left", help: L10n.tr("Go Back (⌘[)"), size: 28, height: 28, iconSize: navIconSize(narrow: true), weight: narrowNavWeight, active: active, enabled: canGoBack, history: .back) { [weak self] in self?.actions.goBack() })
+            shown.append(button("nforward", symbol: "arrow.right", help: L10n.tr("Go Forward (⌘])"), size: 28, height: 28, iconSize: navIconSize(narrow: true), weight: narrowNavWeight, active: active, enabled: canGoForward, history: .forward) { [weak self] in self?.actions.goForward() })
             // The ••• shrink with the arrows they sit beside, and stay heavier than them (#1400).
-            shown.append(button("more", symbol: morePanel == nil ? "ellipsis" : "xmark", help: "More options", size: 28, height: 28,
+            shown.append(button("more", symbol: morePanel == nil ? "ellipsis" : "xmark", help: L10n.tr("More options"), size: 28, height: 28,
                                 iconSize: navIconSize(narrow: true), weight: narrowMoreWeight, active: active) { [weak self] in self?.toggleMorePanel() })
         } else if compact {
-            shown.append(button("back", symbol: "arrow.left", help: "Go Back (⌘[)", size: 32, height: 32, iconSize: navIconSize(narrow: false), weight: navWeight, active: active, enabled: canGoBack, history: .back) { [weak self] in self?.actions.goBack() })
-            shown.append(button("forward", symbol: "arrow.right", help: "Go Forward (⌘])", size: 32, height: 32, iconSize: navIconSize(narrow: false), weight: navWeight, active: active, enabled: canGoForward, history: .forward) { [weak self] in self?.actions.goForward() })
-            shown.append(button("reload", symbol: reloadSymbol, help: "Refresh (⌘R)", size: 32, height: 32, iconSize: navIconSize(narrow: false), weight: navWeight, active: active, animated: true) { [weak self] in self?.actions.reload() })
+            shown.append(button("back", symbol: "arrow.left", help: L10n.tr("Go Back (⌘[)"), size: 32, height: 32, iconSize: navIconSize(narrow: false), weight: navWeight, active: active, enabled: canGoBack, history: .back) { [weak self] in self?.actions.goBack() })
+            shown.append(button("forward", symbol: "arrow.right", help: L10n.tr("Go Forward (⌘])"), size: 32, height: 32, iconSize: navIconSize(narrow: false), weight: navWeight, active: active, enabled: canGoForward, history: .forward) { [weak self] in self?.actions.goForward() })
+            shown.append(button("reload", symbol: reloadSymbol, help: L10n.tr("Refresh (⌘R)"), size: 32, height: 32, iconSize: navIconSize(narrow: false), weight: navWeight, active: active, animated: true) { [weak self] in self?.actions.reload() })
         } else if devNav {
-            shown.append(button("dback", symbol: "arrow.left", help: "Go Back (⌘[)", size: 34, height: 28, iconSize: navIconSize(narrow: false), weight: navWeight, active: nil, enabled: ui.canGoBack, history: .back) { [weak self] in self?.actions.goBack() })
-            shown.append(button("dforward", symbol: "arrow.right", help: "Go Forward (⌘])", size: 34, height: 28, iconSize: navIconSize(narrow: false), weight: navWeight, active: nil, enabled: ui.canGoForward, history: .forward) { [weak self] in self?.actions.goForward() })
-            shown.append(button("dreload", symbol: reloadSymbol, help: "Refresh (⌘R)", size: 24, height: 24, iconSize: navIconSize(narrow: false), weight: navWeight, active: nil, animated: true) { [weak self] in self?.actions.reload() })
+            shown.append(button("dback", symbol: "arrow.left", help: L10n.tr("Go Back (⌘[)"), size: 34, height: 28, iconSize: navIconSize(narrow: false), weight: navWeight, active: nil, enabled: ui.canGoBack, history: .back) { [weak self] in self?.actions.goBack() })
+            shown.append(button("dforward", symbol: "arrow.right", help: L10n.tr("Go Forward (⌘])"), size: 34, height: 28, iconSize: navIconSize(narrow: false), weight: navWeight, active: nil, enabled: ui.canGoForward, history: .forward) { [weak self] in self?.actions.goForward() })
+            shown.append(button("dreload", symbol: reloadSymbol, help: L10n.tr("Refresh (⌘R)"), size: 24, height: 24, iconSize: navIconSize(narrow: false), weight: navWeight, active: nil, animated: true) { [weak self] in self?.actions.reload() })
         }
         for (k, b) in buttons where !shown.contains(where: { $0 === b }) {
             b.removeFromSuperview()
@@ -1024,7 +1024,7 @@ final class SidebarTopBarView: NSView {
         let keys = { (id: String) in KeyBindingRegistry.shared.action(id)?.primary?.caps ?? [] }
         let tab = store.selectedTab(window: ui.windowID)?.tab
         let developer = tab.map { store.settings.isDeveloperMode(url: $0.url) } ?? false
-        let rows = SidebarMoreMenu.rows(developerMode: developer).map { row in
+        let rows: [SidebarMorePanel.Item] = SidebarMoreMenu.rows(developerMode: developer).map { row in
             let symbol = switch row.action {
             case "hardReload": SidebarSymbols.ignoreCacheReload
             case "clearCookies": "arrow.triangle.2.circlepath"
@@ -1228,7 +1228,7 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
         MenuItems.add(m, action: "copyURL", title: "Copy URL") { actions.performAction("copyURL") }
         if let link = URL(string: url) {
             let share = NSSharingServicePicker(items: [link]).standardShareMenuItem
-            share.title = "Share"
+            share.title = L10n.tr("Share")
             m.addItem(share)
         }
         MenuItems.add(m, action: "capturePage", title: "Capture…") { actions.performAction("capturePage") }
@@ -1434,7 +1434,7 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
                 }
                 accessories.append(b)
             case .copyURL:
-                let copy = SidebarGlyphButton(symbol: "link", size: 28, height: 28, iconSize: 14, weight: accessoryWeight, help: "Copy URL (⇧⌘C)", colors: colors) {}
+                let copy = SidebarGlyphButton(symbol: "link", size: 28, height: 28, iconSize: 14, weight: accessoryWeight, help: L10n.tr("Copy URL (⇧⌘C)"), colors: colors) {}
                 // Arc confirms a click here in place as well as with the toast; ⇧⌘C only toasts (#361).
                 copy.action = { [weak copy] in
                     actions.performAction("copyURL")
@@ -1449,7 +1449,7 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
                 r.active = m.active
                 accessories.append(r)
             case .extensions:
-                let e = SidebarGlyphButton(symbol: "slider.horizontal.2.square", size: 28, height: 28, iconSize: 15, weight: accessoryWeight, help: "Extensions", colors: colors) { actions.showExtensionsMenu() }
+                let e = SidebarGlyphButton(symbol: "slider.horizontal.2.square", size: 28, height: 28, iconSize: 15, weight: accessoryWeight, help: L10n.tr("Extensions"), colors: colors) { actions.showExtensionsMenu() }
                 e.active = m.active
                 accessories.append(e)
             default:

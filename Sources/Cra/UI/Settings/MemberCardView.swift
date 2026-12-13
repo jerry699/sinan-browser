@@ -81,16 +81,16 @@ private struct MemberCardColumn: View {
             TiltingMemberCard(card: card)
             HStack(spacing: 34) {
                 if let image = Self.render(card) {
-                    ShareLink(item: Image(nsImage: image), message: Text(ShareCra.text),
-                              preview: SharePreview("My Cra card", image: Image(nsImage: image))) {
+                    ShareLink(item: Image(nsImage: image), message: Text(SinanShare.text),
+                              preview: SharePreview(L10n.tr("My Cra card"), image: Image(nsImage: image))) {
                         Image(systemName: "square.and.arrow.up")
                     }
-                    .help("Share your card")
+                    .help(L10n.tr("Share your card"))
                 }
                 Button { save(card) } label: { Image(systemName: "square.and.arrow.down") }
-                    .help("Save your card as a picture")
+                    .help(L10n.tr("Save your card as a picture"))
                 Button { copy(card) } label: { Image(systemName: copied ? "checkmark" : "doc.on.doc") }
-                    .help("Copy your card")
+                    .help(L10n.tr("Copy your card"))
             }
             .buttonStyle(.plain)
             .font(.system(size: 16))
@@ -487,7 +487,7 @@ struct ShareCraSheet: View {
             Text(L10n.tr("Thanks for sharing Cra!")).font(.system(size: 15)).foregroundStyle(.white.opacity(0.85))
                 .padding(.top, 14)
             ticket.padding(.top, 26)
-            ShareLink(item: URL(string: ShareCra.link)!, message: Text(ShareCra.message)) {
+            ShareLink(item: URL(string: SinanShare.link)!, message: Text(SinanShare.message)) {
                 Label(L10n.tr("Share…"), systemImage: "square.and.arrow.up").font(.system(size: 13, weight: .medium))
             }
             .buttonStyle(.plain)
@@ -503,9 +503,9 @@ struct ShareCraSheet: View {
     private var ticket: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 16) {
-                Text(ShareCra.message)
+                Text(SinanShare.message)
                     .onGeometryChange(for: CGSize.self) { $0.size } action: { Self.shown["message"] = $0 }
-                Text(ShareCra.link).textSelection(.enabled)
+                Text(SinanShare.link).textSelection(.enabled)
                     .onGeometryChange(for: CGSize.self) { $0.size } action: { Self.shown["link"] = $0 }
             }
             .font(Self.font)
@@ -517,7 +517,7 @@ struct ShareCraSheet: View {
             .padding(.horizontal, 16).padding(.top, 28).padding(.bottom, 24)
             Button {
                 NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(ShareCra.link, forType: .string)
+                NSPasteboard.general.setString(SinanShare.link, forType: .string)
                 copied = true
                 Task { try? await Task.sleep(for: .seconds(2)); copied = false }
             } label: {
@@ -548,7 +548,7 @@ extension ShareCraSheet {
     /// `cra://debug?shareTicket=<label>`: how many lines the ticket shows of the message and of the link, and cut=1
     /// when one needs more lines than that at its width, so it ends in "…".
     static func readout(_ label: String) -> String {
-        let lines = [("message", ShareCra.message), ("link", ShareCra.link)].map { name, text in
+        let lines = [("message", SinanShare.message), ("link", SinanShare.link)].map { name, text in
             guard let size = shown[name] else { return "\(name) not shown" }
             // SwiftUI measures the same text a point wider than it was laid out: one line of it, and all of it.
             let measure = NSHostingController(rootView: Text(text).font(Self.font))
@@ -584,4 +584,13 @@ private struct TicketEdges: Shape {
         p.closeSubpath()
         return p
     }
+}
+
+/// 司南（fork）：会员卡「分享」发出去的文字和链接。上游的 ShareCra 指向它自己的“从 Arc 迁移”指南；
+/// 这里指向司南的发布页（SoftwareUpdater.downloadURL），文字在显示时翻译。
+private enum SinanShare {
+    static var message: String { L10n.tr("Here’s a link to download 司南, the browser I was telling you about!") }
+    static var link: String { SoftwareUpdater.downloadURL }
+    /// What the system share menu and the member card's Share… send.
+    static var text: String { "\(message)\n\n\(link)" }
 }

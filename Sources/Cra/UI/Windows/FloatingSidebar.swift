@@ -449,7 +449,7 @@ final class FloatingSidebarController {
 
     /// The shell saw the pointer leave the sidebar over the window itself, where no page window takes
     /// the pointer (an empty window, GitHub #483).
-    func edgeLeft() { requestAutomaticHide(why: "edgeLeft (shell mouseExited/onEdgeHover false)") }
+    func edgeLeft() { requestAutomaticHide() }
 
     /// Docking a floating sidebar in place, on the window's own slide as its clock
     /// (ShellView.animateSidebar's `alongside` and `completion`): the panel grows from where the sidebar
@@ -630,6 +630,9 @@ final class FloatingSidebarController {
     /// 司南（fork，2026-12-10）：30Hz 心跳直通——红绿灯语义以侧栏实时状态为准，宿主在
     /// 每次 tick 强制同步（哪条链路漏发 trafficLightsHidden 都会在 33ms 内归位）。
     var onPollTick: (() -> Void)?
+    /// 面板最后一次摆放时所依据的窗口帧：双屏上 AppKit 无通知调帧（全屏帧↔窗口帧摆动）时，
+    /// 轮询发现不一致就重摆（司南 fork，2026-12-08 窄条修复）。
+    private var placedFor: NSRect?
 
     /// A Chromium page, DevTools or floating panel can take keys or receive pointer events
     /// on the browser window's behalf.
@@ -1362,33 +1365,6 @@ final class FloatingSidebarController {
     /// The last backdrop cra.log heard of (#1144).
     private var loggedBackdrop = ""
 
-    /// The window went into full screen or came out with the sidebar staged or out. Staging set the panel's buttons,
-    /// its full-screen role and its place for the window as it was then. A new window from one in full screen opens
-    /// empty with its sidebar held out (#483) and, since 0.1.68, goes into full screen a moment later (#1289), so its
-    /// buttons showed on the toggle in full screen, and on macOS 27 the sidebar stayed where the window had been, in the
-    /// middle of the screen (GitHub #1318).
-    /// 司南（fork，2026-12-10，移植上游 c31bfed1）：替换 fork 自创的 fullscreenChanged()——它摘插面板的
-    /// styleMask 位、在 willEnter（styleMask 尚未翻到 .fullScreen）把替身灯显示出来，都是对着错误机制的
-    /// 盲改（#1205 的真因是 AppKit 把按钮收回面板标题栏，见 FloatingTrafficLights.adopt）；上游原样为准。
-    func windowFullScreenChanged() {
-        guard let p = panel, p.parent === window else { return }
-        let full = windowFullScreen()
-        let role = Self.collection(p.collectionBehavior, role: TrafficLightLayout.floatingPanelRole(windowFullScreen: full))
-        if p.collectionBehavior != role { p.collectionBehavior = role }
-        if let lights = trafficLights, lights.isHidden != full {
-            lights.isHidden = full
-            CraLog.note("floating sidebar: buttons \(full ? "hidden for full screen" : "back for the window")")
-        }
-        p.setFrame(panelFrame, display: true)
-        shadowPanel?.setFrame(shadowPanelFrame, display: true)
-        clipToWindow()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        slider.frame = slideFrame(shown: isShown)
-        CATransaction.commit()
-        placeShadow()
-    }
-
     /// `why`, for cra.log: what brought it out (#679 asks what brought it back after a swipe out of the
     /// Library on a reporter's Mac, where no test made it come back).
     /// `then`: once it is out (at once when it already is), e.g. to hang a popover from it (#995); not when it can't come out.
@@ -1666,6 +1642,7 @@ final class FloatingSidebarController {
 
     func reposition() {
         guard isShown, let p = panel else { return }
+        placedFor = window.frame
         p.setFrame(panelFrame, display: true)
         shadowPanel?.setFrame(shadowPanelFrame, display: true)
         clipToWindow()
@@ -1849,26 +1826,6 @@ final class FloatingTrafficLights: NSView {
         }
     }
 
-    /// AppKit lays the panel's title bar out again whenever something asks it to, not only when the sidebar comes out:
-    /// a screen recording starting does (CleanShot X, macOS's screencapture -v), and the buttons then showed at the title
-    /// bar's place, up and left of this row, until the sidebar came out again (GitHub #1306). A button leaving this row
-    /// comes back once AppKit is done, on the next turn. Not while this row goes itself: NSView takes its buttons out as
-    /// it is freed, and a weak reference to it then stops Cra.
-    override func willRemoveSubview(_ subview: NSView) {
-        super.willRemoveSubview(subview)
-        guard !freeing, !adoptQueued, window != nil, places.contains(where: { $0.button === subview }) else { return }
-        adoptQueued = true
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            self.adoptQueued = false
-            self.adopt()
-        }
-    }
-
-    private var adoptQueued = false
-    private var freeing = false
-
-    deinit { freeing = true }
 
     required init?(coder: NSCoder) { fatalError() }
 

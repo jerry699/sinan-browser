@@ -550,7 +550,7 @@ extension MainWindowController {
         case .copy?:
             guard let png else { return }
             PageCommands.copyCapture(png)
-            if let peek { peek.showToast("Screenshot Copied to Clipboard") } else { showToast("Screenshot Copied to Clipboard") }
+            if let peek { peek.showToast("Screenshot Copied to Clipboard") } else { showToast(L10n.tr("Screenshot Copied to Clipboard")) }
         case .save?:
             if let png { saveCapture(png, over: peek?.window) }
         case .message?:

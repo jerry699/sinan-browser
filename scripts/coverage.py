@@ -202,9 +202,11 @@ def core_coverage(failures, build_jobs="4"):
     # object; with hashes only the files whose bytes changed compile again (all touched: 86 s -> 37 s here). Only
     # here, not in test.sh: a plain `swift test` with other flags would build everything again after this one.
     slim = slim_swift_exec()
+    # 司南（fork）：file hashing is Swift 6.2's flag; an older toolchain (this Mac: 6.1.2) refuses it outright.
+    hashing = run(["scripts/swift-hashing-flag.sh"]).split()
     suite("CraCore", ["swift", "test", "-j", build_jobs, "--disable-index-store",
-                      "--package-path", pkg, "--enable-code-coverage",
-                      "-Xswiftc", "-enable-incremental-file-hashing"], failures,
+                      "--package-path", pkg, "--enable-code-coverage"]
+          + [a for f in hashing for a in ("-Xswiftc", f)], failures,
           env=dict(os.environ, SWIFT_EXEC=slim) if slim else None)
     if "CraCore" in failures:
         return {}

@@ -9,8 +9,8 @@ struct CommandLineRow: View {
     @State private var report: MCPCommandLineSetup.Report?
 
     var body: some View {
-        SettingsPlainRow("The cra command",
-                         detail: "For agents that run commands but not MCP servers: cra tab_open url=… opens a tab. Cra puts cra in ~/.local/bin and a skill where Claude Code, Codex and Cursor find it.") {
+        SettingsPlainRow(L10n.tr("The cra command"),
+                         detail: L10n.tr("For agents that run commands but not MCP servers: cra tab_open url=… opens a tab. Cra puts cra in ~/.local/bin and a skill where Claude Code, Codex and Cursor find it.")) {
             Button(word) { install() }
                 .disabled(state == .current)
         } below: {

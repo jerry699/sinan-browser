@@ -335,14 +335,14 @@ struct AskOnPageView: View {
             if state.canAsk {
                 let ready = AskOnPagePolicy.showsAskButton(query: overlay.findQuery, canAsk: state.canAsk)
                 Button { if ready { controller?.ask(overlay.findQuery) } } label: {
-                    Text("Ask").font(.callout.weight(.semibold)).foregroundStyle(.white)
+                    Text(L10n.tr("Ask")).font(.callout.weight(.semibold)).foregroundStyle(.white)
                         .fixedSize()
                         .padding(.vertical, 5).padding(.horizontal, 12)
                         .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(state.tone.button)))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("askOnPageAsk")
-                .accessibilityLabel("Submit")
+                .accessibilityLabel(L10n.tr("Submit"))
             }
     }
 
@@ -436,10 +436,10 @@ private struct AskOnPageMessageView: View {
             if let line = AskOnPagePrompt.fractionLine(message.fractionRead) {
                 Text(line).font(.subheadline.bold()).foregroundStyle(.primary.opacity(0.5))
             } else if message.isPartialPage {
-                Text("This page was long, so I read part of it.").font(.subheadline.bold()).foregroundStyle(.primary.opacity(0.5))
+                Text(L10n.tr("This page was long, so I read part of it.")).font(.subheadline.bold()).foregroundStyle(.primary.opacity(0.5))
             }
             if message.olderMessagesHidden {
-                Text("[Older messages hidden]").font(.subheadline).foregroundStyle(.secondary)
+                Text(L10n.tr("[Older messages hidden]")).font(.subheadline).foregroundStyle(.secondary)
             }
             if let answer = message.answer {
                 ForEach(Array(answer.quotes.enumerated()), id: \.offset) { index, quote in
@@ -460,7 +460,7 @@ private struct AskOnPageMessageView: View {
                     }
                 }
             } else if state.service.isLoading {
-                Text("Loading Content").font(.body).redacted(reason: .placeholder)
+                Text(L10n.tr("Loading Content")).font(.body).redacted(reason: .placeholder)
                     .opacity(reduceMotion ? 1 : (pulse ? 0.4 : 1))
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: pulse)
                     .onAppear { pulse = !reduceMotion }
@@ -518,7 +518,7 @@ private struct AskOnPageQuote: View {
                         Button(action: find) {
                             HStack(spacing: 4) {
                                 if status == .loading { ProgressView().controlSize(.mini) }
-                                Text("Find on Page")
+                                Text(L10n.tr("Find on Page"))
                                 Image(systemName: "arrow.forward").offset(x: hovered && !reduceMotion ? 4 : 0)
                             }
                             .font(.system(size: 11, weight: .bold))

@@ -405,7 +405,9 @@ enum PerfTests {
         let folder = root.appendingPathComponent("log")
         setenv("CRA_DATA_DIR", folder.path, 1)
         // Never the real data folder: a test that ran before in this process may have fixed it already.
-        guard AppPaths.supportDir.path.hasPrefix(DataFolderPath.resolved(root).path) else {
+        // 司南（fork）：两边都解符号链接再比——TMPDIR 在 /var/folders 下，而它是指向 /private/var 的链接，
+        // 只解 root 一侧会让每个 /var 下的测试文件夹都判成“不是测试的”。
+        guard DataFolderPath.resolved(AppPaths.supportDir).path.hasPrefix(DataFolderPath.resolved(root).path) else {
             expect(false, "AppPaths is the test's folder, not \(AppPaths.supportDir.path)"); return
         }
         CraLog.note("early: before the log opens")

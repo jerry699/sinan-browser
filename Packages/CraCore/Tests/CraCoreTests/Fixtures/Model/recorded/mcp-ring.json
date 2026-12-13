@@ -11,6 +11,7 @@
   ],
   "allowsHistory" : true,
   "allowsScripts" : false,
+  "allowsUploads" : false,
   "approvesAgents" : false,
   "lingerSeconds" : 10,
   "pageGlow" : false,

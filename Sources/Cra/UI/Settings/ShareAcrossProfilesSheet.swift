@@ -43,8 +43,8 @@ struct ShareAcrossProfilesSheet: View {
                 }
                 .disabled(others.isEmpty)
                 Spacer()
-                Button("Cancel", role: .cancel) { done(nil) }.keyboardShortcut(.cancelAction)
-                Button("Share") { done(ordered.map(\.folder).filter { $0 == home || picked.contains($0) }) }
+                Button(L10n.tr("Cancel"), role: .cancel) { done(nil) }.keyboardShortcut(.cancelAction)
+                Button(L10n.tr("Share")) { done(ordered.map(\.folder).filter { $0 == home || picked.contains($0) }) }
                     .keyboardShortcut(.defaultAction)
                     .disabled(picked.isEmpty)
             }

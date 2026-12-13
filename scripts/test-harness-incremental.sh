@@ -38,10 +38,16 @@ cracore
 compiled One || fail "the changed file wasn't compiled again: $(grep remark "$T/cracore.log")"
 skipped Two || fail "a file that didn't change was compiled again: $(grep remark "$T/cracore.log")"
 # A checkout, a rebase or CI's restored cache gives files new dates: the bytes decide.
-touch -t 203001010000 "$C/One.swift"
-echo 'public func two() -> Int { 20 }' > "$C/Two.swift"
-cracore
-compiled Two && skipped One || fail "a file with only a new date was compiled again: $(grep remark "$T/cracore.log")"
+# 司南（fork）：by bytes is Swift 6.2's -enable-incremental-file-hashing; an older toolchain (this Mac: 6.1.2) decides
+# by date, so this part is skipped there (scripts/swift-hashing-flag.sh asks the compiler itself).
+if [ -n "$(scripts/swift-hashing-flag.sh)" ]; then
+  touch -t 203001010000 "$C/One.swift"
+  echo 'public func two() -> Int { 20 }' > "$C/Two.swift"
+  cracore
+  compiled Two && skipped One || fail "a file with only a new date was compiled again: $(grep remark "$T/cracore.log")"
+else
+  echo "harness incremental: this toolchain decides by date (no -enable-incremental-file-hashing), so the bytes part is skipped" >&2
+fi
 built() { ls "$R/build/harness-cracore" | grep -v -e '^inc-' -e '^live-'; }
 before="$(built)"
 inc="$(ls -d "$R"/build/harness-cracore/inc-*)"
@@ -115,4 +121,8 @@ mkdir -p "$T/i6"; echo 'func a() -> Int { "no" }' > "$T/i6/a.swift"; echo 'func 
 echo 'print(a() + b())' > "$T/i6/main.swift"
 ! "$SHIM" swiftc "$T/i6/main.swift" "$T/i6/a.swift" "$T/i6/b.swift" -o "$T/i6/p" > /dev/null 2>&1 && [ ! -e "$T/i6/p" ] ||
   fail "a failing incremental compile passed or left a binary"
-echo "harness incremental: CraCore's library and the misses build incrementally: only a changed file compiles, by its bytes; a held folder is waited for, and past the wait built beside whole"
+if [ -n "$(scripts/swift-hashing-flag.sh)" ]; then
+  echo "harness incremental: CraCore's library and the misses build incrementally: only a changed file compiles, by its bytes; a held folder is waited for, and past the wait built beside whole"
+else
+  echo "harness incremental: CraCore's library and the misses build incrementally: only a changed file compiles (by its date on this toolchain); a held folder is waited for, and past the wait built beside whole"
+fi

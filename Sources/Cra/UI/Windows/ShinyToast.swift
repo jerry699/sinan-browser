@@ -26,6 +26,11 @@ final class ShinyToast {
 
         /// Arc's Share glyph on "Copied Current URL" (Arc 1.171, browser windows and Little Arc):
         /// the macOS share menu for the address, from the button.
+        /// The same action under another title (its translated one on screen).
+        func withTitle(_ title: String) -> Action {
+            Action(title: title, symbol: symbol, run: run, anchored: anchored, answers: answers)
+        }
+
         static func share(_ url: String) -> Action {
             Action(title: L10n.tr("Share"), symbol: "square.and.arrow.up", run: {}, anchored: { view, rect in
                 guard let u = URL(string: url) else { return }
@@ -272,6 +277,14 @@ final class ShinyToast {
     /// Lays out what show(…) was given at the top right of `page` in `window`, cut to the window when the toast is
     /// wider (ToastPlacement), its text then ending in "…".
     private func layOut(page: NSRect, in window: NSWindow, colors: Colors) {
+        // 司南（fork）：屏幕上的文案过一遍译文；`text`、`keyCap` 和按钮标题本身不变——
+        // cra://debug?toastShown 读到的、以及 WindowFullscreenEscape 比较的 keyCap.after，仍是原文。
+        // 英文界面下 tr 原样返回。
+        let text = L10n.toast(self.text)
+        let keyCap = self.keyCap.map { (keys: $0.keys, after: L10n.toast($0.after)) }
+        let action = self.action.map { $0.withTitle(L10n.toast($0.title)) }
+        let second = self.second.map { $0.withTitle(L10n.toast($0.title)) }
+        let accessory = self.accessory.map { $0.withTitle(L10n.toast($0.title)) }
         let closeRoom = persistent ? Self.closeGap + Self.closeSize : 0
         let glyph = action?.symbol
         let measure = { (t: String, f: NSFont) in ceil((t as NSString).size(withAttributes: [.font: f]).width) }
@@ -285,7 +298,7 @@ final class ShinyToast {
         let textWidth = capWidth.map { capLead + $0 + Self.capGap + afterWidth } ?? lead
         let buttonWidth = glyph != nil ? Self.glyphButton.width
             : action.map { ceil(($0.title as NSString).size(withAttributes: [.font: Self.buttonFont]).width) + 2 * Self.buttonPadding }
-        let secondWidth = self.second.map { ceil(($0.title as NSString).size(withAttributes: [.font: Self.buttonFont]).width) + 2 * Self.buttonPadding }
+        let secondWidth = second.map { ceil(($0.title as NSString).size(withAttributes: [.font: Self.buttonFont]).width) + 2 * Self.buttonPadding }
         let secondRoom = secondWidth.map { $0 + Self.buttonSpacing } ?? 0
         let height = glyph != nil ? Self.glyphHeight : Self.height
         wantedWidth = glyph != nil ? Self.glyphPadding + textWidth + Self.glyphGap + Self.glyphButton.width + Self.glyphPadding
@@ -371,7 +384,7 @@ final class ShinyToast {
             buttonLabel.frame = CGRect(x: 0, y: (Self.buttonHeight - buttonLine) / 2, width: buttonWidth, height: buttonLine)
         }
         secondButton.isHidden = secondWidth == nil
-        if let secondWidth, let second = self.second {
+        if let secondWidth, let second {
             let inset = (Self.height - Self.buttonHeight) / 2
             secondButton.frame = CGRect(x: width - inset - closeRoom - secondWidth, y: inset, width: secondWidth, height: Self.buttonHeight)
             secondButton.backgroundColor = colors.text.withAlphaComponent(0.1).cgColor

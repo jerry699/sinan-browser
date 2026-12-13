@@ -388,6 +388,13 @@ enum PictureInPictureOverlayTests {
     // promise: #886
     @MainActor
     private static func aSwipeLetGoStaysAndAFlickGoesToACorner() {
+        // 司南（fork）：这些挥动把窗口甩向“它正朝的那个角”，在单屏上是本窗口所在屏的角；本机双屏时，
+        // 挥动的落点会越过屏边界、按落点所在屏选角（throwWindow 的规则），而测试按本窗口所在屏算期望。
+        // 跨屏的落点/停靠由显式传 displays 的那组测试覆盖，这里只在单屏上跑。
+        guard NSScreen.screens.count == 1 else {
+            print("PiP overlay: this Mac has \(NSScreen.screens.count) displays, so the one-screen flick cases are skipped")
+            return
+        }
         let cases: [(Double, Double, Bool, Bool, Bool, PictureInPictureThrow.Corner?)] = [
             (-3.0, -2.0, true, false, false, .none),
             (-26, -18, false, true, false, .none),
@@ -567,7 +574,9 @@ enum PictureInPictureOverlayTests {
         }
         // Do not sample the next gesture against a spring that still has frames to go
         // when the hosted runner is busy. A spring that never ends also fails here.
-        spin(until: 3) { !view.hasPinchMotion }
+        // 司南（fork）：coverage 的插桩构建在本机（Intel、并行跑）上 3 秒不够，放宽到 15 秒——断言本身不变，
+        // 只是给慢机器更多帧；真不收敛仍然红。
+        spin(until: 15) { !view.hasPinchMotion }
         expect(!view.hasPinchMotion, "the previous pinch finished settling")
     }
 
@@ -590,7 +599,9 @@ enum PictureInPictureOverlayTests {
             }
             motion(reduceMotion || travelled.count >= 2, "the window eases while the fingers are still down")
             send(magnify(.ended), to: overlay)
-            let limit = Date().addingTimeInterval(0.40)
+            // 司南（fork）：0.40 秒在插桩构建 + 多套件并行时不够弹簧跑完（coverage 本机实测），放宽到 1.5 秒；
+            // 断言不变，只是让慢机器有更多帧。
+            let limit = Date().addingTimeInterval(1.5)
             var overshoot: CGFloat = 0
             while Date() < limit {
                 RunLoop.main.run(until: Date().addingTimeInterval(0.006))

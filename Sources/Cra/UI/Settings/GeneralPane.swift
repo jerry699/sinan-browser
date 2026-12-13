@@ -109,9 +109,9 @@ struct GeneralPane: View {
             }
             if let error { SettingsFootnote(error).foregroundStyle(.red) }
 
-            SettingsHeader("Web engine").padding(.top, 20)
+            SettingsHeader(L10n.tr("Web engine")).padding(.top, 20)
             SettingsFeatureCard {
-                SettingsPlainRow("Engine", detail: webEngine == .chromium
+                SettingsPlainRow(L10n.tr("Engine"), detail: webEngine == .chromium
                                      ? "Pages open in Chromium. Streaming sites like Netflix and Spotify open in WebKit to play protected video."
                                      : "Pages open in WebKit, Safari’s engine. Extensions don’t run there.",
                                  trailing: {

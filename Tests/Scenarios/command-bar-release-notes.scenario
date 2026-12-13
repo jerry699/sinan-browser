@@ -40,4 +40,5 @@ expect-log Cra command bar rows changelog: open=1 mode=newTab selected=0 other:R
 cra://debug?key=%0D,36,0
 wait 1.5
 cra://debug?split=opened
-expect-log split opened: panes=none selected=https://crabrowser\.app/release-notes
+# 司南（fork）：发行说明是 fork 自己的发布页（SoftwareUpdater.releaseNotesURL），不是上游的 crabrowser.app。
+expect-log split opened: panes=none selected=https://github\.com/jerry699/sinan-browser/releases

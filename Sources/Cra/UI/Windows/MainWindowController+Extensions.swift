@@ -54,7 +54,7 @@ extension MainWindowController {
             ?? (shell.sidebarHost as? SidebarView)?.siteControlsButtonFrameOnScreen
         let midX = button.map(\.midX) ?? ((toolbarBottomOnScreen()?.cardMaxX ?? window.frame.maxX) - 40)
         let rect = content.convert(window.convertFromScreen(NSRect(x: midX - 16, y: y + 4, width: 32, height: 28)), from: nil)
-        func told(_ interval: PageWatchInterval) { showToast("Cra will check this page " + interval.title.lowercased()) }
+        func told(_ interval: PageWatchInterval) { showToast(L10n.tr("Cra will check this page %@", L10n.tr(interval.title.lowercased()))) }
         var model = NotifyMeModel(host: URL(string: tab.url)?.host(percentEncoded: false) ?? "", pageTitle: item.displayTitle,
                                   watch: existing, notificationsOff: PageWatchNotifier.shared.permission == .denied)
         model.confirm = { lookFor, interval in
@@ -92,7 +92,7 @@ extension MainWindowController {
         let menu = NSMenu()
         menu.autoenablesItems = false
         let popups = browsers.blockedPopups(id)
-        let heading = NSMenuItem(title: BlockedPopups.heading(count: popups.count), action: nil, keyEquivalent: "")
+        let heading = NSMenuItem(title: L10n.tr("%d Pop-ups Blocked on This Page", popups.count), action: nil, keyEquivalent: "")
         heading.isEnabled = false
         menu.addItem(heading)
         for p in popups {
@@ -102,12 +102,15 @@ extension MainWindowController {
         }
         if popups.count > 1 {
             menu.addItem(.separator())
-            menu.addItem(BlockMenuItem(title: BlockedPopups.openAllTitle(count: popups.count)) { [weak self] in self?.browsers.openBlockedPopups(id) })
+            menu.addItem(BlockMenuItem(title: L10n.tr("Open All %d Pop-ups", popups.count)) { [weak self] in self?.browsers.openBlockedPopups(id) })
         }
         let pageURL = browsers.runtime(for: id)?.browser.currentURL ?? ""
-        if let title = BlockedPopups.allowTitle(pageURL: pageURL) {
+        if let made = BlockedPopups.allowTitle(pageURL: pageURL) {
             menu.addItem(.separator())
             let allowed = browsers.popupsAllowed(id)
+            // 司南（fork）：CraCore 拼好的 "Always Allow Pop-ups from example.com" 带着域名，按格式串翻译。
+            let prefix = "Always Allow Pop-ups from "
+            let title = made.hasPrefix(prefix) ? L10n.tr("Always Allow Pop-ups from %@", String(made.dropFirst(prefix.count))) : L10n.tr(made)
             let allow = BlockMenuItem(title: title) { [weak self] in self?.browsers.setPopupsAllowed(id, !allowed) }
             allow.state = allowed ? .on : .off
             menu.addItem(allow)
@@ -787,7 +790,7 @@ extension MainWindowController {
     /// with an id, that boost (a Site Control Center row's chevron).
     func openBoostEditor(_ id: UUID? = nil) {
         guard let window, let url = selectedTabID.flatMap({ store.item($0)?.tab?.url }),
-              let boost = id.flatMap(BoostStore.shared.boost) ?? BoostStore.shared.boostForSite(of: url) else { showToast("Boosts Work on Websites"); return }
+              let boost = id.flatMap(BoostStore.shared.boost) ?? BoostStore.shared.boostForSite(of: url) else { showToast(L10n.tr("Boosts Work on Websites")); return }
         BoostEditorController.shared.open(boost, over: window, page: .init(
             zap: { [weak self] on in self?.setZapping(on) },
             dim: { [weak self] on in self?.zapBrowser?.executeJavaScript(BoostZap.dimExpression(on)) },

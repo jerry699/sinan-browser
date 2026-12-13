@@ -86,11 +86,11 @@ final class HomeDefaultBar: NSView {
         secondary.onPress = { [weak self] in self?.onSecondary?() }
         primary.onPress = { [weak self] in self?.onPrimary?() }
         close.isBordered = false
-        close.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: "Close")?
+        close.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: L10n.tr("Close"))?
             .withSymbolConfiguration(.init(pointSize: 11, weight: .medium))
         close.target = self
         close.action = #selector(closePressed)
-        close.setAccessibilityLabel("Close")
+        close.setAccessibilityLabel(L10n.tr("Close"))
         addSubview(close)
         restyle()
     }
@@ -102,11 +102,16 @@ final class HomeDefaultBar: NSView {
         switch bar {
         case .none:
             break
+        // 司南（fork）：这几句是 CraCore 的常量（HomeDefaultBrowser），在显示的地方翻译。
         case .ask:
-            show(icon: HomeRowMark.image, text: HomeDefaultBrowser.askText, secondary: HomeDefaultBrowser.tryLabel, primary: HomeDefaultBrowser.setLabel)
+            show(icon: HomeRowMark.image, text: L10n.tr(HomeDefaultBrowser.askText), secondary: L10n.tr(HomeDefaultBrowser.tryLabel),
+                 primary: L10n.tr(HomeDefaultBrowser.setLabel))
         case .trialEnded(let previous):
-            show(icon: HomeRowMark.image, text: HomeDefaultBrowser.endedText(previous: previous),
-                 secondary: HomeDefaultBrowser.switchBackLabel(previous: previous), primary: HomeDefaultBrowser.keepLabel)
+            // "Switch Back" 或 "Switch Back to Safari"：后者带着浏览器名，按格式串翻译。
+            let back = HomeDefaultBrowser.switchBackLabel(previous: previous)
+            let backTitle = back.hasPrefix("Switch Back to ") ? L10n.tr("Switch Back to %@", String(back.dropFirst("Switch Back to ".count))) : L10n.tr(back)
+            show(icon: HomeRowMark.image, text: L10n.tr(HomeDefaultBrowser.endedText(previous: previous)), secondary: backTitle,
+                 primary: L10n.tr(HomeDefaultBrowser.keepLabel))
         }
     }
 
@@ -180,10 +185,10 @@ final class HomeNoteLine: NSView {
         link.action = #selector(openPressed)
         addSubview(link)
         close.isBordered = false
-        close.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: "Close")?.withSymbolConfiguration(.init(pointSize: 10, weight: .medium))
+        close.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: L10n.tr("Close"))?.withSymbolConfiguration(.init(pointSize: 10, weight: .medium))
         close.target = self
         close.action = #selector(closePressed)
-        close.setAccessibilityLabel("Close")
+        close.setAccessibilityLabel(L10n.tr("Close"))
         addSubview(close)
         restyle()
     }

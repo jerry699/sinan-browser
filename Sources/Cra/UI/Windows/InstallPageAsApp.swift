@@ -43,7 +43,7 @@ extension PageCommands {
     /// The sheet: the app's icon, its name to edit, Install and Cancel. `done` gets the cleaned name, or nil.
     private static func ask(name: String, icon: NSImage?, over window: NSWindow, done: @escaping (String?) -> Void) {
         let alert = NSAlert()
-        alert.messageText = "Install Page as App"
+        alert.messageText = L10n.tr("Install Page as App")
         alert.informativeText = "It opens in a window of its own, with its own icon in the Dock and in Applications ▸ Cra Apps."
         if let icon { alert.icon = icon }
         let field = NSTextField(string: name)

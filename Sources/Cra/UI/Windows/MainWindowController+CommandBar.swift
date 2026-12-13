@@ -12,11 +12,6 @@ extension MainWindowController {
 
     /// `fromSidebarAddress`: a click on the sidebar's address, which opens Arc's panel hanging from it
     /// (#663); ⌘L and the rest keep the centred bar.
-    /// The page's selection at the moment the command bar opened (the bar takes focus and
-    /// Chromium drops the page's selection), kept briefly for Translate Selection: the user
-    /// selects, opens the bar, types 翻译 — the Enter reads this snapshot.
-    private var commandBarSelection: (text: String, x: Double, y: Double, w: Double, h: Double, pageURL: String, at: Date)?
-
     private func captureSelectionForCommandBar() {
         guard !isIncognito, let tabID = browsers.visibleTabID,
               let item = store.item(tabID), let pageURL = item.tab?.url, !pageURL.isEmpty else { return }
@@ -452,7 +447,7 @@ extension MainWindowController {
             }
         }
         guard store.paneTabIDs(for: current).count < store.splitPaneLimit else {
-            showToast("Cannot Add New Pane")
+            showToast(L10n.tr("Cannot Add New Pane"))
             return true
         }
         if case .switchToTab(let id)? = s?.kind {

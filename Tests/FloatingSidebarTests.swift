@@ -896,6 +896,10 @@ enum FloatingSidebarTests {
         var activeLook = false
         @objc(_hasActiveAppearanceIgnoringKeyFocus)
         func hasActiveAppearanceIgnoringKeyFocus() -> Bool { activeLook }
+        /// 司南（fork）：macOS 14/15 的按钮按这个选择器问窗口（26 才问上面那个），桩要两边都答，
+        /// 否则这条 #1321 的断言只在 26 上成立。
+        @objc(_hasActiveAppearanceForStandardWindowButton:)
+        func hasActiveAppearanceForStandardWindowButton(_ type: UInt) -> Bool { activeLook }
     }
 
     /// What a window's traffic lights ask it before drawing in colour: macOS 26's glass buttons ask

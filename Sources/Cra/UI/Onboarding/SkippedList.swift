@@ -20,7 +20,7 @@ struct SkippedList: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "doc.on.doc").font(.system(size: 11, weight: .semibold))
-                        Text("Copy").font(.system(size: 13, weight: .medium))
+                        Text(L10n.tr("Copy")).font(.system(size: 13, weight: .medium))
                     }
                     .foregroundStyle(copyHover ? c.title : c.body)
                     .contentShape(Rectangle())

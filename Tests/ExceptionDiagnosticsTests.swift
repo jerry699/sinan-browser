@@ -16,10 +16,18 @@ enum ExceptionDiagnosticsTests {
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)
 
-        installTakesOverAppKitsCrashOnException()
+        // 司南（fork）：macOS 15 及更早的 AppKit 没有 +[NSApplication _crashOnException:]（26/27 才有），
+        // 这两项检查只在有它的系统上跑；记录的格式与长度不依赖它，照跑。App 启动时也按同一事实降级
+        // （craInstallExceptionDiagnostics 返回 NO，日志写“exceptions go unnamed”）。
+        let appKitTakesOver = class_getClassMethod(NSApplication.self, NSSelectorFromString("_crashOnException:")) != nil
+        if appKitTakesOver {
+            installTakesOverAppKitsCrashOnException()
+        } else {
+            print("Exception diagnostics: this macOS has no +[NSApplication _crashOnException:], the AppKit checks are skipped")
+        }
         recordedTextNamesTheException()
         longReasonsAreCut()
-        aViewThatThrowsInLayoutIsNamedInTheReport()
+        if appKitTakesOver { aViewThatThrowsInLayoutIsNamedInTheReport() }
 
         print("Exception diagnostics: \(checks) checks passed")
     }

@@ -113,18 +113,18 @@ struct UnlockStep: View {
         let many = model.credentialProfiles.count > 1
         ZStack(alignment: .topLeading) {
             BackLink(c: c) { model.go(.source) }
-            StepHeader(title: "Unlock your data for import",
+            StepHeader(title: L10n.tr("Unlock your data for import"),
                        subtitle: model.unlockReadsSidebar
-                           ? "Dia encrypts your spaces, tabs and passwords, so macOS will ask for your computer password."
-                           : many ? "Some data is encrypted, so macOS will ask for your computer password once for each selected profile."
-                                  : "Some data is encrypted, so macOS will ask for your computer password to bring it securely into Cra.", c: c)
+                           ? L10n.tr("Dia encrypts your spaces, tabs and passwords, so macOS will ask for your computer password.")
+                           : many ? L10n.tr("Some data is encrypted, so macOS will ask for your computer password once for each selected profile.")
+                                  : L10n.tr("Some data is encrypted, so macOS will ask for your computer password to bring it securely into Cra."), c: c)
             if many {
                 ImportList {
                     VStack(alignment: .leading, spacing: 8) {
                         ForEach(model.credentialProfiles) { p in
                             SelectableRow(c: c, checked: model.selectedProfiles.contains(p.id), toggle: { model.toggleProfile(p.id) }) {
                                 RowSymbol(name: "person.crop.circle", c: c)
-                                RowTitle(title: p.name, caption: "Passwords and sign-ins", c: c)
+                                RowTitle(title: p.name, caption: L10n.tr("Passwords and sign-ins"), c: c)
                             }
                         }
                     }
@@ -132,8 +132,8 @@ struct UnlockStep: View {
             } else {
                 HStack(spacing: 12) {
                     RowSymbol(name: "key.fill", c: c)
-                    RowTitle(title: "Passwords and sign-ins",
-                             caption: "So you don't have to enter all your passwords again", c: c)
+                    RowTitle(title: L10n.tr("Passwords and sign-ins"),
+                             caption: L10n.tr("So you don't have to enter all your passwords again"), c: c)
                     Spacer()
                 }
                 .padding(.horizontal, 16).frame(width: ImportMetrics.columnWidth, height: 52)
@@ -318,8 +318,8 @@ struct PinnedTabsStep: View {
     private let cols = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
     var body: some View {
         ZStack(alignment: .topLeading) {
-            StepHeader(title: "Keep your favorites handy",
-                       subtitle: "Pin the apps you use most so they're always a click away in Cra.", c: c)
+            StepHeader(title: L10n.tr("Keep your favorites handy"),
+                       subtitle: L10n.tr("Pin the apps you use most so they're always a click away in Cra."), c: c)
             ImportList(bottom: 8) {
                 LazyVGrid(columns: cols, spacing: 10) {
                     ForEach(model.pinCandidates) { p in
@@ -329,7 +329,7 @@ struct PinnedTabsStep: View {
                     }
                 }
             }
-            PrimaryButton(title: model.selectedPins.isEmpty ? "Skip" : "Pin \(model.selectedPins.count)", c: c, enabled: true) {
+            PrimaryButton(title: model.selectedPins.isEmpty ? L10n.tr("Skip") : L10n.tr("Pin %d", model.selectedPins.count), c: c, enabled: true) {
                 model.continueFromPinnedTabs()
             }
             .offset(x: -1, y: ImportMetrics.buttonTop)

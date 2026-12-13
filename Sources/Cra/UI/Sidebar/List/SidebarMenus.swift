@@ -125,7 +125,7 @@ enum SidebarMenus {
                     let urls = store.tabs(under: id).compactMap { $0.tab?.url }
                     add(menu, "Copy All Links", enabled: !urls.isEmpty) {
                         copy(CleanURL.links(urls))
-                        actions.showToast("Copied item links")
+                        actions.showToast(L10n.tr("Copied item links"))
                     }
                 case .shareGroup: shareFolderItem(menu, item, list: list)
                 case .moveTo: moveToItems(menu, [id], list: list)
@@ -181,18 +181,18 @@ enum SidebarMenus {
         }
         muteItem(menu, id, tab, ui: ui, store: store, actions: actions)
         // Not in Arc's tab menu (View ▸ Cast there): Cra's, on Victor's call after an X DM (22 Nov 2026).
-        if web != nil { add(menu, action: "cast", "Cast…") { actions.performAction("castTab:\(id.uuidString)") } }
+        if web != nil { add(menu, action: "cast", L10n.tr("Cast…")) { actions.performAction("castTab:\(id.uuidString)") } }
         // Cra's own (Max ▸ Notify Me): for this row's page, which is not always the open one.
         if PageWatchCommand.offered(url: tab.url, incognito: store.isIncognito(item: id)) {
             add(menu, action: PageWatchCommand.id, "Notify Me When This Page Changes…") { actions.performAction("notifyMe:\(id.uuidString)") }
         }
-        if open, web?.host != nil { add(menu, "Customize Page…") { actions.performAction("newBoost") } }
+        if open, web?.host != nil { add(menu, L10n.tr("Customize Page…")) { actions.performAction("newBoost") } }
         menu.addItem(.separator())
         // Arc: "Add Split View" on the open tab, "Open in Split View" on any other.
         if open {
             add(menu, action: "addSplitView", "Add Split View") { actions.performAction("addSplitView") }
         } else if store.selectedTabID(window: ui.windowID) != nil, store.spaceID(ofItem: id) == store.focusedSpaceID(window: ui.windowID) {
-            add(menu, "Open in Split View") { actions.performAction("openInSplit:\(id.uuidString)") }
+            add(menu, L10n.tr("Open in Split View")) { actions.performAction("openInSplit:\(id.uuidString)") }
         }
         add(menu, action: "duplicateTab", "Duplicate") { store.duplicateTab(id, window: ui.windowID) }
         if store.settings.folderCards { groupItems(menu, id, list: list) }
@@ -281,7 +281,7 @@ enum SidebarMenus {
     /// taken instead. On cards every folder is a group, which upstream's Move to Group ▸ (groupItems) lists.
     private static func moveToItems(_ menu: NSMenu, _ ids: [UUID], list: SpaceListView) {
         let store = list.store, ui = list.ui, actions = list.actions
-        let sub = submenu(menu, "Move to")
+        let sub = submenu(menu, L10n.tr("Move to"))
         let own = ids.first.flatMap { store.spaceID(ofItem: $0) }
         for s in store.orderedSpaces {
             MenuItems.add(sub, space: s, on: s.id == own) {
@@ -307,7 +307,7 @@ enum SidebarMenus {
             }
             sub.addItem(.separator())
         }
-        add(sub, "New Space…") { actions.newSpaceWith(ids) }
+        add(sub, L10n.tr("New Space…")) { actions.newSpaceWith(ids) }
     }
 
     /// The menu on a tab that is one of several picked with ⌘/⇧-click (#356): Arc's rows for every
@@ -371,7 +371,7 @@ enum SidebarMenus {
                         }
                     }
                     sub.addItem(.separator())
-                    add(sub, "New Space…") { actions.newSpaceWith(ids) }
+                    add(sub, L10n.tr("New Space…")) { actions.newSpaceWith(ids) }
                 case "newFolder" where picks.cards:
                     // On cards Dia's group in the first pick's place, in Today unless every pick is pinned, its name ready
                     // to type, as New Group with Tab makes one.
@@ -438,7 +438,7 @@ enum SidebarMenus {
     private static func colorRow(_ menu: NSMenu, _ item: SidebarItem, list: SpaceListView) {
         let store = list.store, id = item.id
         guard store.settings.folderCards else { return }
-        let row = NSMenuItem(title: "Color", action: nil, keyEquivalent: "")
+        let row = NSMenuItem(title: L10n.tr("Color"), action: nil, keyEquivalent: "")
         row.view = GroupColorSwatches(current: GroupColor.drawn(id, cards: true, item: { store.item($0) }), own: item.groupColor,
                                       pick: { store.setGroupColor(GroupColor.clicked($0, own: store.item(id)?.groupColor), for: id) },
                                       custom: { [weak list] in list?.showGroupColorPicker(id) })
@@ -453,12 +453,13 @@ enum SidebarMenus {
         let store = list.store, cards = store.settings.folderCards
         let link = FolderShareLink.url(for: FolderShareLink.folder(item) { store.children(of: $0) })
         let toast = list.actions.showToast
-        let kind = TabGroupEdits.containerName(cards: cards)
+        // 司南（fork）：容器名先过译文，确认框和提示里才是中文的「文件夹 / 分组」。
+        let kind = L10n.tr(TabGroupEdits.containerName(cards: cards))
         add(menu, TabGroupEdits.shareRow(cards: cards), enabled: link != nil) {
             guard let link else { return }
             confirmShare(over: list.window, kind: kind) {
                 copy(link)
-                toast("Copied \(kind) URL")
+                toast(L10n.tr("Copied %@ URL", kind))
             }
         }
     }
@@ -470,10 +471,10 @@ enum SidebarMenus {
         let id = item.id
         let menu = menu()
         colorRow(menu, item, list: list)
-        add(menu, "Change Icon…") { list.showFolderIconPicker(id) }
+        add(menu, L10n.tr("Change Icon…")) { list.showFolderIconPicker(id) }
         add(menu, "Rename…") { ui.renamingID = id }
-        add(menu, "New Folder Inside") {
-            let f = store.createFolder(named: "New Folder", in: id, index: 0)
+        add(menu, L10n.tr("New Folder Inside")) {
+            let f = store.createFolder(named: L10n.tr("New Folder"), in: id, index: 0)
             store.setExpanded(id, true)
             ui.renamingID = f.id
         }
@@ -497,11 +498,11 @@ enum SidebarMenus {
         let menu = menu()
         colorRow(menu, item, list: list)
         let entry = LiveFolderPluginStore.shared.entry(for: live)
-        let requests = submenu(menu, entry?.presentation.menuTitle ?? item.title ?? "Live Folder", image: entry?.icon)
-        note(requests, manager.refreshing.contains(id) ? "Updating…" : LiveFolderText.lastUpdate(live))
+        let requests = submenu(menu, entry?.presentation.menuTitle ?? item.title ?? L10n.tr("Live Folder"), image: entry?.icon)
+        note(requests, manager.refreshing.contains(id) ? L10n.tr("Updating…") : LiveFolderText.lastUpdate(live))
         if let detail = live.plugin?.detailLabel { note(requests, detail) }
         if let intervals = entry?.presentation.refreshIntervals, !intervals.isEmpty {
-            let sub = submenu(requests, "Fetch Interval")
+            let sub = submenu(requests, L10n.tr("Fetch Interval"))
             let defaultInterval = entry?.presentation.defaultRefreshInterval ?? LiveFolderManager.refreshInterval
             let current = live.effectiveRefreshInterval(default: defaultInterval)
             for seconds in intervals {
@@ -511,7 +512,7 @@ enum SidebarMenus {
                 }
             }
         }
-        add(requests, "Refresh") { manager.refresh(id) }
+        add(requests, L10n.tr("Refresh")) { manager.refresh(id) }
         if !(entry?.presentation.filters ?? []).isEmpty {
             requests.addItem(.separator())
             for filter in entry?.presentation.filters ?? [] {
@@ -576,7 +577,7 @@ enum SidebarMenus {
             for action in plugin.heldBackActions { add(requests, action.title) { actions.openURL(action.url) } }
         }
         menu.addItem(.separator())
-        let spaces = submenu(menu, "Move to")
+        let spaces = submenu(menu, L10n.tr("Move to"))
         for space in store.orderedSpaces {
             let current = store.isInSpace(id, space.id)
             MenuItems.add(spaces, space: space, on: current) {
@@ -693,7 +694,7 @@ enum SidebarMenus {
             guard let link else { return }
             confirmShare(over: window, kind: "Split View") {
                 copy(link)
-                actions.showToast("Copied Folder URL")
+                actions.showToast(L10n.tr("Copied Folder URL"))
             }
         }
         menu.addItem(.separator())
@@ -728,7 +729,7 @@ enum SidebarMenus {
         }
         menu.addItem(.separator())
         add(menu, "Duplicate") { store.duplicateSplit(id, window: ui.windowID) }
-        let spaces = submenu(menu, "Move to")
+        let spaces = submenu(menu, L10n.tr("Move to"))
         for s in store.orderedSpaces {
             let current = store.isInSpace(id, s.id)
             MenuItems.add(spaces, space: s, on: current) {
@@ -736,7 +737,7 @@ enum SidebarMenus {
             }
         }
         spaces.addItem(.separator())
-        add(spaces, "New Space…") { actions.newSpaceWith([id]) }
+        add(spaces, L10n.tr("New Space…")) { actions.newSpaceWith([id]) }
         menu.addItem(.separator())
         let archive = add(menu, "Archive Item") { for c in children { store.archiveTab(c, reason: .manual) } }
         if store.isPinned(id) {

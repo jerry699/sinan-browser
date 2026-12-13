@@ -72,7 +72,7 @@ struct ZapShelfView: View {
             // Centred between the shelf's left inset and Done.
             HStack(spacing: 0) {
                 Spacer(minLength: 0)
-                (Text(L10n.tr("Click elements on the page to ")) + Text("Zap").fontWeight(.bold).foregroundColor(colors.cream) + Text(L10n.tr(" them")))
+                (Text(L10n.tr("Click elements on the page to ")) + Text(L10n.tr("Zap")).fontWeight(.bold).foregroundColor(colors.cream) + Text(L10n.tr(" them")))
                     .font(.system(size: 13, weight: .medium)).foregroundStyle(colors.text)
                 Spacer(minLength: 0)
             }

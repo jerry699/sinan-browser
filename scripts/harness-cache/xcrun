@@ -40,6 +40,24 @@ SYSTEM = ("/Applications/", "/Library/Developer/", "/System/", "/usr/", "/opt/ho
 MAX_FOLDER_BYTES = 64 << 20
 
 
+# 司南（fork）：file hashing is Swift 6.2's flag; an older toolchain (this Mac: 6.1.2) refuses it outright, so it is
+# added only when scripts/swift-hashing-flag.sh says the compiler takes it. A checkout that copied this shim without
+# that script (the incremental test's) gets date-based builds, as before.
+def _hashing_flag():
+    # CRA_HASHING_PROBE: this shim is the `xcrun` that script itself compiles with (scripts/test-harness-cache.sh puts
+    # it on PATH); asking back would recurse. The probe's own compile takes date-based builds, which is what it tests.
+    if os.environ.get("CRA_HASHING_PROBE"):
+        return []
+    probe = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "swift-hashing-flag.sh")
+    try:
+        return subprocess.run([probe], capture_output=True, text=True, timeout=60).stdout.split()
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+
+
+HASHING = _hashing_flag()
+
+
 def passthrough():
     os.execv(XCRUN, [XCRUN] + sys.argv[1:])
 
@@ -309,8 +327,8 @@ def incremental(args, out):
         with open(os.path.join(folder, "map.json"), "w") as f:
             json.dump(outputs, f, indent=1)
         built = os.path.join(folder, "out", os.path.basename(out))
-        code = subprocess.run([XCRUN, "swiftc"] + final + ["-incremental", "-enable-incremental-file-hashing",
-                                                             "-output-file-map", os.path.join(folder, "map.json")]).returncode
+        code = subprocess.run([XCRUN, "swiftc"] + final + ["-incremental"] + HASHING
+                              + ["-output-file-map", os.path.join(folder, "map.json")]).returncode
         if code == 0:
             clone(built, out)
         os.utime(folder)  # scripts/suites.py drops a folder no run has used for 14 days

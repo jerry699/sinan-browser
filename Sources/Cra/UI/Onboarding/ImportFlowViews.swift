@@ -133,8 +133,8 @@ private struct SourceStep: View {
     let c: ImportColors
     var body: some View {
         ZStack(alignment: .topLeading) {
-            StepHeader(title: "Import now to get connected",
-                       subtitle: "Import once and stay in your flow. Your spaces, tabs, folders and extensions come with you.", c: c)
+            StepHeader(title: L10n.tr("Import now to get connected"),
+                       subtitle: L10n.tr("Import once and stay in your flow. Your spaces, tabs, folders and extensions come with you."), c: c)
             let cols = [GridItem(.fixed(ImportMetrics.card.width), spacing: ImportMetrics.gap),
                         GridItem(.fixed(ImportMetrics.card.width))]
             // Three rows of cards fit; more browsers scroll under a soft edge.
@@ -157,7 +157,7 @@ private struct SourceStep: View {
                     .offset(y: ImportMetrics.buttonTop - 28)
             }
             // A browser macOS keeps from Cra turns Continue into the way to Full Disk Access.
-            let title = model.needsFullDiskAccess ? "Open Full Disk Access" : "Continue"
+            let title = model.needsFullDiskAccess ? "Open Full Disk Access" : L10n.tr("Continue")
             let enabled = model.needsFullDiskAccess || model.canContinueFromSource
             let action = { model.needsFullDiskAccess ? model.openFullDiskAccessSettings() : model.continueFromSource() }
             if model.firstRun {
@@ -184,9 +184,9 @@ private struct SpacesStep: View {
         let name = model.source?.rawValue ?? "Arc"
         ZStack(alignment: .topLeading) {
             BackLink(c: c) { model.go(.source) }
-            StepHeader(title: "Select spaces to import",
-                       subtitle: model.source?.kind == .bookmarksFile ? "Your bookmarks come over as one space, with their folders."
-                           : "We'll import your \(name) spaces, tabs, and folders to Cra.", c: c)
+            StepHeader(title: L10n.tr("Select spaces to import"),
+                       subtitle: model.source?.kind == .bookmarksFile ? L10n.tr("Your bookmarks come over as one space, with their folders.")
+                           : L10n.tr("We'll import your %@ spaces, tabs, and folders to Cra.", name), c: c)
             ImportList {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array((plan?.spaces ?? []).enumerated()), id: \.offset) { i, sp in
@@ -227,7 +227,7 @@ private struct SpacesStep: View {
                     }
                 }
             }
-            PrimaryButton(title: "Continue", c: c, enabled: model.hasAnythingSelected) { model.continueFromSpaces() }
+            PrimaryButton(title: L10n.tr("Continue"), c: c, enabled: model.hasAnythingSelected) { model.continueFromSpaces() }
                 .offset(x: -1, y: ImportMetrics.buttonTop)
         }
     }
@@ -239,8 +239,8 @@ private struct ExtensionsStep: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             BackLink(c: c) { model.go(.spaces) }
-            StepHeader(title: "Import your extensions",
-                       subtitle: "Pick your essentials. You can always add more extensions later as you settle in with Cra.", c: c)
+            StepHeader(title: L10n.tr("Import your extensions"),
+                       subtitle: L10n.tr("Pick your essentials. You can always add more extensions later as you settle in with Cra."), c: c)
             ImportList {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(model.extensions) { e in
@@ -258,9 +258,9 @@ private struct ExtensionsStep: View {
                 }
             }
             HStack(spacing: 6) {
-                SecondaryButton(title: "Skip", c: c) { model.startImport(withExtensions: false) }
+                SecondaryButton(title: L10n.tr("Skip"), c: c) { model.startImport(withExtensions: false) }
                     .frame(width: 146)
-                PrimaryButton(title: model.selectedExtensions.isEmpty ? "Continue" : "Import \(model.selectedExtensions.count) Extension\(model.selectedExtensions.count == 1 ? "" : "s")",
+                PrimaryButton(title: model.selectedExtensions.isEmpty ? L10n.tr("Continue") : "Import \(model.selectedExtensions.count) Extension\(model.selectedExtensions.count == 1 ? "" : "s")",
                               c: c, enabled: true, width: 290) { model.startImport(withExtensions: true) }
             }
             .frame(width: ImportMetrics.columnWidth + 2)

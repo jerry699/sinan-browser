@@ -185,7 +185,7 @@ class BannerCard: NSView {
         layer?.addSublayer(backdrop)
         close.image = SidebarSymbols.image("xmark", size: 10, weight: .medium)
         close.imageScaling = .scaleNone
-        _ = ArcTooltipAnchorView.attach(to: close, help: "Dismiss")
+        _ = ArcTooltipAnchorView.attach(to: close, help: L10n.tr("Dismiss"))
         addSubview(close)
     }
 

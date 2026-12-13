@@ -3,7 +3,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cra-pip-overlay.XXXXXX")"
-trap 'rm -rf "$TEST_DIR"' EXIT
+# 司南（fork）：pinch 的弹簧由 CADisplayLink 驱动，显示器睡着时它不走，套件会一直等到超时（12-13 本机实测）。
+# 跑的时候把显示器唤醒并保持；-u 只模拟用户活动，不碰锁屏。系统不睡时它什么也不做。
+caffeinate -u -t 1800 &
+CAFFEINATE=$!
+disown "$CAFFEINATE" 2>/dev/null || true
+trap 'kill $CAFFEINATE 2>/dev/null; rm -rf "$TEST_DIR"' EXIT
 source scripts/harness-cracore.sh
 xcrun swiftc -swift-version 5 -emit-module -emit-library -module-name CraCEF \
   Tests/PictureInPictureSupport/CraCEF.swift -o "$TEST_DIR/libCraCEF.dylib" -Xlinker -install_name -Xlinker @rpath/libCraCEF.dylib \
