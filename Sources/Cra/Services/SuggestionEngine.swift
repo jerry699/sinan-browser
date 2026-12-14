@@ -125,6 +125,12 @@ final class SuggestionEngine {
                 }
             } else {
                 typedCompletionText = inlineCompletion(q, candidates: items)?.text
+                // 司南补（12-14，用户报“mi.com 回车切进了 Gmail 标签页”）：快车道此前只有在补全命中时才放
+                // typed 行，一个完整的域名（mi.com）没有任何补全，列表里就没有“打开这个地址”，于是被
+                // 标题模糊擦边的“切换到标签页”占了第一行，回车切了过去。没有补全时它必须是第一行。
+                if typedCompletionText == nil {
+                    items.insert(typed, at: 0)
+                }
             }
             return SuggestionResult(items: items, inlineCompletion: typedCompletionText, query: query)
         }
@@ -656,7 +662,10 @@ final class SuggestionEngine {
             var score = Self.score(query, key)
             let loose = score < Self.looseBelow && !(tab.title?.lowercased().hasPrefix(q) ?? false)
             if let custom = tab.title?.lowercased(), custom.hasPrefix(q) { score += 40 }
-            if score < 30 { continue }
+            // 司南补（12-14）：地址形态的输入按地址匹配——主机或标题的前缀、包含才算，散字母的模糊擦边
+            // 不算（“mi.com” 曾以子序列擦上没加载出来的 “gmail.com” 标签页，抢了第一行）。前缀与包含
+            // 的分数 ≥ 65（hasPrefix 95+、contains 65-70），fuzzy 只有 25-50。
+            if score < 30 || (Self.looksLikeURL(q) && score < 65) { continue }
             score += recencyBoost(t.timeLastActiveAt)
             score += Double(CommandBarRanking.recentSwitches(store.ranking.recentlySwitchedToTabs[tab.id], now: now)) * 3
             // Its space, pin and subtitle come in `finished`, for the rows shown (#617).

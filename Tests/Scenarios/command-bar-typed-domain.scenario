@@ -1,0 +1,16 @@
+# probe v2: a Gmail favorite + history, typing mi.com — what do the rows offer, what does Return open?
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "searchSuggestions": false}
+seed history.json [{"url":"https://mail.google.com/","title":"Gmail","lastVisit":"2026-12-10T00:00:00Z","visitCount":9},{"url":"https://mail.google.com/mail/u/0","title":"Gmail inbox","lastVisit":"2026-12-11T00:00:00Z","visitCount":4},{"url":"https://www.google.com/","title":"Google","lastVisit":"2026-12-10T00:00:00Z","visitCount":5}]
+seed sidebar.json {"version":1,"spaceOrder":["A0000000-0000-0000-0000-000000000001"],"spaces":[{"id":"A0000000-0000-0000-0000-000000000001","title":"Home","emoji":"🏠","theme":{"colors":["#FAF9F9","#FAF9F9"],"intensity":1,"noise":0,"appearance":"light","accent":"#FAF9F9","solid":true,"key":["#FAF9F9"]},"favoritesContainerID":"C0000000-0000-0000-0000-000000000011","pinnedContainerID":"C0000000-0000-0000-0000-000000000012","todayContainerID":"C0000000-0000-0000-0000-000000000013","createdAt":"2026-12-05T08:00:00Z"}],"items":[{"id":"C0000000-0000-0000-0000-000000000011","children":[],"isUnread":false,"createdAt":"2026-12-05T08:00:00Z","data":{"container":{"_0":{"favorites":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000012","children":[],"isUnread":false,"createdAt":"2026-12-05T08:00:00Z","data":{"container":{"_0":{"pinned":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000013","children":[],"isUnread":false,"createdAt":"2026-12-05T08:00:00Z","data":{"container":{"_0":{"today":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"F0000000-0000-0000-0000-000000000001","parentID":"C0000000-0000-0000-0000-000000000011","children":[],"isUnread":false,"createdAt":"2026-12-05T08:00:00Z","data":{"tab":{"_0":{"url":"https://mail.google.com/","savedTitle":"Gmail","timeLastActiveAt":"2026-12-10T08:00:00Z"}}}},{"id":"F0000000-0000-0000-0000-000000000002","parentID":"C0000000-0000-0000-0000-000000000013","children":[],"isUnread":false,"createdAt":"2026-12-13T08:00:00Z","data":{"tab":{"_0":{"url":"https://mail.google.com/mail/u/0","savedTitle":"gmail.com","timeLastActiveAt":"2026-12-13T19:00:00Z"}}}}]}
+cra://open?url=${PAGE}?n=start
+expect-log loaded 127\.0\.0\.1
+wait 2
+cra://commandbar?query=mi.com
+wait 2
+# 第一行必须是“打开这个地址”；没加载出来、标题只剩主机名的 Gmail 标签页（“gmail.com”）不许以散字母
+# 擦边挤进列表——那曾让它占住第一行，回车切了过去（用户报，12-14）。
+cra://debug?commandBarRows=mi
+expect-log command bar rows mi: open=1 mode=newTab selected=0 other:https://mi\.com completion=-$
+cra://debug?commandBarReturn=mi
+wait 3
+expect-log opens a page for mi\.com
