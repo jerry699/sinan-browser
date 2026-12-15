@@ -18,8 +18,8 @@ FIRST_ENGINE_BUILD = "202611161309"  # Cra 0.1.44; CraCore's AppcastRelease.firs
 HEADER = """<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
-    <title>Cra</title>
-    <link>https://crabrowser.app/release-notes</link>
+    <title>司南浏览器 · Sinan Browser</title>
+    <link>https://github.com/jerry699/sinan-browser/releases</link>
 """
 FOOTER = """  </channel>
 </rss>

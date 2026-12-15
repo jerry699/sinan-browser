@@ -269,7 +269,11 @@ MCP_STAMP=()
 [ "${CRA_RELEASE:-}" = 1 ] || MCP_STAMP=(--stamp "$ROOT/build/.mcp-bridge-launch-passed")
 # A binary for the other CPU launches under Rosetta, which took 4-5 min on CI for this one launch. What it checks is how
 # Package.swift links (the same for both CPUs), so a debug build for the other CPU leaves it to the host's build.
-if [ "${CRA_RELEASE:-}" = 1 ] || [ "$ARCH" = "$(uname -m)" ]; then
+# 司南（fork）：Intel 主机没有跑 arm64 二进制的 Rosetta——交叉的 release 构建也跳过该启动
+# 检查（它查的是 Package.swift 的弱链接，两个 CPU 相同，宿主 CPU 的构建会查）。
+if [ "$ARCH" != "$(uname -m)" ] && [ "$(uname -m)" = x86_64 ]; then
+  echo "check-mcp-bridge-launch: not launched for a $ARCH build on $(uname -m) (no Rosetta for arm64 on Intel); the $(uname -m) build checks it"
+elif [ "${CRA_RELEASE:-}" = 1 ] || [ "$ARCH" = "$(uname -m)" ]; then
   scripts/check-mcp-bridge-launch.sh ${MCP_STAMP[@]+"${MCP_STAMP[@]}"} "$APP/Contents/MacOS/$EXE" & CHECK_PIDS+=($!)
 else
   echo "check-mcp-bridge-launch: not launched for a $ARCH debug build on $(uname -m) (Rosetta); the $(uname -m) build checks it"
