@@ -652,7 +652,9 @@ enum PictureInPictureOverlayTests {
                     var positionMovedAfterWidthSettled = false
                     var previous = target.frame
                     pinchUsingLogicalDeltas([delta], at: middle(of: overlay), in: overlay)
-                    let deadline = Date().addingTimeInterval(0.42)
+                    // 司南（fork）：0.42 秒在插桩 + 并行时不够弹簧跑完（coverage 本机实测），放宽到 1.5 秒；
+                    // 各断言不变，只是给慢机器更多帧。
+                    let deadline = Date().addingTimeInterval(1.5)
                     while Date() < deadline {
                         RunLoop.main.run(until: Date().addingTimeInterval(0.005))
                         let f = target.frame
@@ -702,7 +704,9 @@ enum PictureInPictureOverlayTests {
         target.setFrameOrigin(NSPoint(x: v.maxX - margin - target.frame.width,
                                        y: v.maxY - margin - target.frame.height))
         pinchUsingLogicalDeltas([-0.34], at: middle(of: overlay), in: overlay)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.12))
+        // 司南（fork）：等“开始回弹”本身出现，而不是等一个固定时长——插桩 + 并行下首帧会晚到
+        // （coverage 本机实测 0.12 秒时窗还没动）。回弹必须发生这一点不变，只是等它发生。
+        spin(until: 5) { v.maxX - target.frame.maxX > margin + 6 }
         let duringReturn = target.frame
         expect(v.maxX - duringReturn.maxX > margin + 6, "the return is in progress")
         pinchUsingLogicalDeltas([0.14], at: middle(of: overlay), in: overlay)
