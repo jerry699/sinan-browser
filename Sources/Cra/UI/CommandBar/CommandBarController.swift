@@ -461,6 +461,17 @@ extension CommandBarController {
     /// The row Return runs and the text it takes, nil when it runs nothing.
     private var target: (Suggestion?, String)? {
         if quiet { return nil }
+        // 空字段不提交任何行（12-15）：面板丢过钥匙后 query 可能已清，而 result 还留着旧行——
+        // 回车曾把它们当第一行提交成空搜索。
+        guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        // 司南改（12-15，机制级；用户两报：输 mi.com 回车进了 Gmail 标签页、输路由器 IP
+        // 192.168.31.1 被记忆里的 .190 接走）：地址形态的输入，回车就是输入的地址。
+        // 补全、历史、标签页行只是列在下面的可选项，按 ↓ 明确选中才生效；第 0 行不再被
+        // 自动提交，内联补全也不再接管回车。规则只管地址（scope 与搜索路径照旧）。
+        if scope == nil, !arrowed, SuggestionEngine.looksLikeURL(query) {
+            let typedRow = result.items.first { $0.id == "typed" }
+            return (typedRow, query)
+        }
         let selected = result.items.indices.contains(selectedIndex) ? result.items[selectedIndex] : nil
         // No tab or action matched: Return has nowhere to go, and neither scope searches the web.
         if scope == .tabs || scope == .actions, selected == nil { return nil }

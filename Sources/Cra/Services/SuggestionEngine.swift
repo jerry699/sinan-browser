@@ -115,22 +115,16 @@ final class SuggestionEngine {
             items.append(contentsOf: commandSuggestions(q, currentTabID: currentTabID, spaceShown: spaceShown))
             items = dedupe(items)
             // typedCompletion 返回 (text, candidateID)；inlineCompletion 只要 text。
-            let typedCompletionText: String?
-            if !incognito, let tc = typedCompletion(q, items: &items) {
-                typedCompletionText = tc.text
-                if let idx = items.firstIndex(where: { $0.id == tc.candidateID }) {
-                    let cand = items.remove(at: idx)
-                    items.insert(cand, at: 0)
-                    items.insert(typed, at: 1)
-                }
-            } else {
-                typedCompletionText = inlineCompletion(q, candidates: items)?.text
-                // 司南补（12-14，用户报“mi.com 回车切进了 Gmail 标签页”）：快车道此前只有在补全命中时才放
-                // typed 行，一个完整的域名（mi.com）没有任何补全，列表里就没有“打开这个地址”，于是被
-                // 标题模糊擦边的“切换到标签页”占了第一行，回车切了过去。没有补全时它必须是第一行。
-                if typedCompletionText == nil {
-                    items.insert(typed, at: 0)
-                }
+            // 司南改（12-15，机制级）：地址形态的输入，typed 行永远第一，回车去输入的地址
+            // （规则在 CommandBarController.target）。typedCompletion 只留下它的行（记忆里更长的
+            // 地址作为可选项列在下面），不再给内联补全、不再把候选排到 typed 之前。
+            let address = Self.looksLikeURL(q)
+            if !incognito {
+                _ = typedCompletion(q, items: &items)
+            }
+            let typedCompletionText: String? = address ? nil : inlineCompletion(q, candidates: items)?.text
+            if typedCompletionText == nil {
+                items.insert(typed, at: 0)
             }
             return SuggestionResult(items: items, inlineCompletion: typedCompletionText, query: query)
         }
@@ -1056,6 +1050,9 @@ final class SuggestionEngine {
     /// page, as Arc's does). nil when nothing on a matching site was typed.
     private func typedCompletion(_ q: String, items: inout [Suggestion]) -> (text: String, candidateID: String)? {
         guard !Self.looksLikeURL(q) || !q.contains("/") else { return nil }
+        // 司南补（12-15，用户报“输路由器 IP 192.168.31.1 被记忆里的 .190 接走”）：已经是一个完整主机名
+        // 的输入不续写——isCompleteHost 的规则见 TypedURL。
+        guard !TypedURL.isCompleteHost(q) else { return nil }
         let index = searchIndex
         guard !index.typedPages.isEmpty, let lead = TypedCompletion.lead(for: q, pages: index.typedPages) else { return nil }
         let page = CommandBarDedupe.comparableURL(lead.url)
@@ -1072,6 +1069,8 @@ final class SuggestionEngine {
 
     private func inlineCompletion(_ q: String, candidates: [Suggestion]) -> (text: String, candidateID: String)? {
         guard !q.isEmpty, !q.contains(" "), !Self.looksLikeURL(q) || !q.contains("/") else { return nil }
+        // 司南补（12-15）：同 typedCompletion，完整主机名不续写（“mi.com” 曾被内联成 “mi.com.cn”）。
+        guard !TypedURL.isCompleteHost(q) else { return nil }
         let firstCharacter = q.count == 1
         func completion(_ c: Suggestion) -> String? {
             // A single letter recalls a known site (a tab, an archived tab, a visited page), never a preset the user
