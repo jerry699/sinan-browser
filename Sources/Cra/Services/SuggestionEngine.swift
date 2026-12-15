@@ -1050,9 +1050,6 @@ final class SuggestionEngine {
     /// page, as Arc's does). nil when nothing on a matching site was typed.
     private func typedCompletion(_ q: String, items: inout [Suggestion]) -> (text: String, candidateID: String)? {
         guard !Self.looksLikeURL(q) || !q.contains("/") else { return nil }
-        // 司南补（12-15，用户报“输路由器 IP 192.168.31.1 被记忆里的 .190 接走”）：已经是一个完整主机名
-        // 的输入不续写——isCompleteHost 的规则见 TypedURL。
-        guard !TypedURL.isCompleteHost(q) else { return nil }
         let index = searchIndex
         guard !index.typedPages.isEmpty, let lead = TypedCompletion.lead(for: q, pages: index.typedPages) else { return nil }
         let page = CommandBarDedupe.comparableURL(lead.url)
@@ -1069,8 +1066,6 @@ final class SuggestionEngine {
 
     private func inlineCompletion(_ q: String, candidates: [Suggestion]) -> (text: String, candidateID: String)? {
         guard !q.isEmpty, !q.contains(" "), !Self.looksLikeURL(q) || !q.contains("/") else { return nil }
-        // 司南补（12-15）：同 typedCompletion，完整主机名不续写（“mi.com” 曾被内联成 “mi.com.cn”）。
-        guard !TypedURL.isCompleteHost(q) else { return nil }
         let firstCharacter = q.count == 1
         func completion(_ c: Suggestion) -> String? {
             // A single letter recalls a known site (a tab, an archived tab, a visited page), never a preset the user

@@ -20,6 +20,7 @@ expect-log opens a page for mi\.com
 cra://commandbar?query=192.168.31.1
 wait 2
 cra://debug?commandBarRows=ip
+# 完整地址不出补全、也不被历史行盖过：唯一一行就是输入的 .1，回车归属 typed。
 expect-log command bar rows ip: open=1 mode=newTab selected=0 other:http://192\.168\.31\.1 completion=-$
 cra://debug?commandBarTarget=ip
 expect-log command bar target ip: typed 192\.168\.31\.1 preview=-
