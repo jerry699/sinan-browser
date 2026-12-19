@@ -1,5 +1,5 @@
 import AppKit
-import CraCEF
+import CraEngine
 import SwiftUI
 
 /// Arc's Profiles tab (Arc 1.172.2, GitHub #372): a line on what a profile is, the list of profiles on the left
@@ -112,31 +112,31 @@ struct ProfilesPane: View {
             set: { store.settings.setAutoArchive($0, profileID: profileID, otherProfiles: store.profiles.map(\.id)) })
         VStack(alignment: .leading, spacing: 0) {
             SettingsCard {
-                SettingsCardRow { Text(L10n.tr("Search engine")).font(.system(size: 13)) } trailing: { SearchEnginePicker(store: store, profileID: profileID) }
+                SettingsCardRow { Text("Search engine").font(.system(size: 13)) } trailing: { SearchEnginePicker(store: store, profileID: profileID) }
                 SettingsCardDivider()
-                SettingsCardRow { Text(L10n.tr("Manage search")).font(.system(size: 13)) } trailing: {
-                    Button(L10n.tr("Search Settings…")) { actions.openProfilePage(SearchEngines.settingsPage, profileID) }
+                SettingsCardRow { Text("Manage search").font(.system(size: 13)) } trailing: {
+                    Button("Search Settings…") { actions.openProfilePage(SearchEngines.settingsPage, profileID) }
                 }
                 SettingsCardDivider()
-                SettingsCardRow { Text(L10n.tr("Include search engine suggestions")).font(.system(size: 13)) } trailing: {
-                    Toggle(L10n.tr("Include search engine suggestions"), isOn: $store.settings.searchSuggestions)
-                        .toggleStyle(.arcSwitch).labelsHidden()
+                SettingsCardRow { Text("Include search engine suggestions").font(.system(size: 13)) } trailing: {
+                    Toggle("Include search engine suggestions", isOn: $store.settings.searchSuggestions)
+                        .settingsSwitch().labelsHidden()
                 }
             }
             SettingsCard {
-                SettingsCardRow { Text(L10n.tr("Archive tabs after")).font(.system(size: 13)) } trailing: {
-                    Picker(L10n.tr("Archive tabs after"), selection: archive) {
-                        ForEach(AutoArchiveThreshold.allCases) { Text(L10n.tr($0.label)).tag(AutoArchiveChoice.after($0)) }
+                SettingsCardRow { Text("Archive tabs after").font(.system(size: 13)) } trailing: {
+                    Picker("Archive tabs after", selection: archive) {
+                        ForEach(AutoArchiveThreshold.allCases) { Text($0.label).tag(AutoArchiveChoice.after($0)) }
                         Divider()
-                        Text(L10n.tr("Never")).tag(AutoArchiveChoice.never)
+                        Text("Never").tag(AutoArchiveChoice.never)
                     }
                     .labelsHidden().fixedSize()
                 }
                 SettingsCardDivider()
                 // Arc's "New documents": the app the command bar's "New …" command opens (#375).
-                SettingsCardRow { Text(L10n.tr("New documents")).font(.system(size: 13)).fixedSize() } trailing: { documentPicker(profileID) }
+                SettingsCardRow { Text("New documents").font(.system(size: 13)).fixedSize() } trailing: { documentPicker(profileID) }
                 SettingsCardDivider()
-                SettingsCardRow { Text(L10n.tr("Download location")).font(.system(size: 13)).fixedSize() } trailing: { downloadPicker(profileID) }
+                SettingsCardRow { Text("Download location").font(.system(size: 13)).fixedSize() } trailing: { downloadPicker(profileID) }
                 SettingsCardDivider()
                 // Not in Arc's card: the website languages are Chromium's, per profile (#209).
                 languageRow(profileID: profileID)
@@ -179,9 +179,9 @@ struct ProfilesPane: View {
                 Image(systemName: page.symbol).font(.system(size: 12)).foregroundStyle(.white)
                     .frame(width: 24, height: 24)
                     .background(RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(page.color))
-                Text(L10n.tr(page.title)).font(.system(size: 13))
+                Text(page.title).font(.system(size: 13))
                 Spacer(minLength: 8)
-                Image(systemName: "arrow.right").font(.system(size: 11)).foregroundStyle(Color.settingsBlue)
+                Image(systemName: "arrow.right").font(.system(size: 11)).foregroundStyle(Color.settingsAccent)
             }
             .padding(.horizontal, SettingsMetrics.cardRowInset)
             .frame(height: 34)
@@ -269,14 +269,14 @@ struct ProfilesPane: View {
             set: { SpellCheckSetting.set($0, profilePath: path); spellCheckChanges += 1 })
         return SettingsCardRow {
             VStack(alignment: .leading, spacing: 2) {
-                Text(L10n.tr("Check spelling while typing")).font(.system(size: 13))
-                Text(L10n.tr("Underlines misspelled words in text fields, in the website languages above."))
+                Text("Check spelling while typing").font(.system(size: 13))
+                Text("Underlines misspelled words in text fields, in the website languages above.")
                     .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         } trailing: {
-            Toggle(L10n.tr("Check spelling while typing"), isOn: on).toggleStyle(.arcSwitch).labelsHidden()
+            Toggle("Check spelling while typing", isOn: on).settingsSwitch().labelsHidden()
                 .disabled(!hasSpace)
-                .help(hasSpace ? "" : L10n.tr("Set this Profile on a Space first."))
+                .help(hasSpace ? "" : "Set this Profile on a Space first.")
         }
     }
 
@@ -284,7 +284,7 @@ struct ProfilesPane: View {
     /// page has loaded in since launch).
     private func languages(profileID: UUID?) -> [String] {
         let path = store.profilePath(profile: profileID)
-        if let json = CraCEFRuntime.preference(BrowserLanguages.pref, forProfile: path) {
+        if let json = CraEngineRuntime.preference(BrowserLanguages.pref, forProfile: path) {
             return BrowserLanguages.codes(json)
         }
         let folder = path.map { URL(fileURLWithPath: $0) } ?? AppPaths.chromiumCache.appendingPathComponent("Default")

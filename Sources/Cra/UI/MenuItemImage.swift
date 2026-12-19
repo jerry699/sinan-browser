@@ -1,15 +1,23 @@
 import AppKit
 
 extension NSMenuItem {
-    /// Space identifiers and layout previews are part of the choice itself, even with decorative menu icons hidden.
-    /// 司南（fork）：`NSMenuItem.preferredImageVisibility` 是 macOS 27 的接口，本机和 fork 的 CI 用的 SDK
-    /// （CLT 16.4 / macOS 15.5）里没有它的声明，写在 `#available` 里也引用不到。这里退回 macOS 27 之前的行为：
-    /// 图片设了就显示。macOS 27 起由系统按它对未声明应用的默认方式处理。
+    nonisolated(unsafe) private static var visibleImageKey: UInt8 = 0
+
+    /// Space identifiers, layout previews and extension icons are part of the choice itself, even with decorative
+    /// menu icons hidden (macOS 27).
     func setVisibleImage(_ image: NSImage?) {
         self.image = image
+        objc_setAssociatedObject(self, &Self.visibleImageKey, image == nil ? nil : true, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        if #available(macOS 27, *) {
+            preferredImageVisibility = image == nil ? .automatic : .visible
+        }
     }
 
+    /// Whether the row asked for its picture to show where macOS 27 hides menu icons. Older macOS shows every
+    /// picture, so there it reads the request itself, and a test there still sees a row that forgot to ask.
     var requestsVisibleImage: Bool {
-        image != nil
+        guard image != nil else { return false }
+        if #available(macOS 27, *) { return preferredImageVisibility == .visible }
+        return objc_getAssociatedObject(self, &Self.visibleImageKey) != nil
     }
 }

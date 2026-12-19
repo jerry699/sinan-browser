@@ -19,5 +19,6 @@
   "profiles" : [
     "default"
   ],
+  "showsWork" : false,
   "sidebarMark" : "none"
 }

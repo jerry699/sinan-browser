@@ -79,12 +79,76 @@ def eventually(predicate, timeout=15):
 class Fixture(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?")[0]
+        if path == "/api/headers-echo":
+            req_headers = {k.lower(): v for k, v in self.headers.items()}
+            payload = json.dumps({"headers": req_headers}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("X-Origin-Resp", "original")
+            self.send_header("X-Custom-Secret", "hdr_test_secret")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
         if path == "/api/binary":
             self.send_response(200)
             self.send_header("Content-Type", "application/octet-stream")
             self.send_header("X-Custom-Secret", "bin_hdr_secret")
             self.end_headers()
             self.wfile.write(b"\x89PNG\r\n\x1a\n\x00\x01\x02\xff")
+            return
+        if path == "/api/net-ok":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(b'{"ok":true}')
+            return
+        if path == "/api/net-redir-ok":
+            self.send_response(302)
+            self.send_header("Location", "/api/net-ok?from=redir&token=redir_ok_sec")
+            self.end_headers()
+            return
+        if path == "/api/net-redir-only":
+            self.send_response(302)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if path == "/api/net-404":
+            self.send_response(404)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(b'{"error":"not_found"}')
+            return
+        if path == "/api/net-redir-404":
+            self.send_response(302)
+            self.send_header("Location", "/api/net-404?from=redir&token=redir_404_sec")
+            self.end_headers()
+            return
+        if path == "/api/net-fail":
+            self.close_connection = True
+            return
+        if path == "/changes-reload":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(
+                b'<!doctype html><meta charset="utf-8"><title>Changes reload</title>'
+                b'<button id="noop">Stay</button>'
+                b'<button id="reload" onclick="location.reload()">Reload</button>'
+            )
+            return
+        if path == "/changes-truncated":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            buttons = "".join(f"<button>B{i}</button>" for i in range(1, 651))
+            self.wfile.write(
+                (f'<!doctype html><meta charset="utf-8"><title>Changes truncated</title>'
+                 f'<div id="list"><button id="prepend">Prepend</button>{buttons}</div>'
+                 f'<script>document.getElementById("prepend").addEventListener("click",()=>{{'
+                 f'const b=document.createElement("button");b.textContent="Inserted";'
+                 f'document.getElementById("list").prepend(b);}});</script>').encode("utf-8")
+            )
             return
         if path == "/mock.html":
             self.send_response(200)
@@ -244,6 +308,51 @@ class Fixture(http.server.BaseHTTPRequestHandler):
                 b'</script>'
             )
             return
+        if path in ("/snapshot-bytes", "/snapshot-elements"):
+            count, label = (300, "Long button label " * 27) if path == "/snapshot-bytes" else (601, "B")
+            buttons = "".join(f"<button>{i} {label}</button>" for i in range(count))
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(f"<!doctype html>{buttons}".encode())
+            return
+        if path == "/snapshot-subtree-frame":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(
+                b'<!doctype html><meta charset="utf-8">'
+                b'<section aria-label="Frame Panel"><button>Frame Panel Action</button><p>Frame panel text</p></section>'
+                b'<section aria-label="Frame Outside"><button>Frame Outside Action</button></section>'
+            )
+            return
+        if path == "/snapshot-subtree":
+            noise = "".join(f"<button>Noise {i}</button>" for i in range(620))
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write((
+                '<!doctype html><meta charset="utf-8"><title>Subtree</title>'
+                '<section aria-label="Region A">'
+                '<div><button id="a-btn" onclick="window.aClicked=(window.aClicked||0)+1">Shared Label</button></div>'
+                '<p>Alpha text</p>'
+                '<label>Secret Field <input id="secret-in" type="text" value="subtree-secret-marker"></label>'
+                '<div id="secret-ce" role="textbox" aria-label="Secret Editor" contenteditable="true">ce-secret-marker</div>'
+                '</section>'
+                '<section aria-label="Region B"><button id="b-btn" onclick="window.bClicked=(window.bClicked||0)+1">Shared Label</button><p>Beta text</p></section>'
+                '<section id="ephemeral" aria-label="Ephemeral Region"><button>Gone Soon</button></section>'
+                '<section id="hideable" aria-label="Hideable Region"><button>Hide Soon</button></section>'
+                '<section id="shadow-region" aria-label="Shadow Host Region"></section>'
+                '<section aria-label="Frame Wrapper"><iframe title="Subtree Frame" src="/snapshot-subtree-frame"></iframe></section>'
+                + noise +
+                '<section aria-label="Tail Target"><button>Tail Action</button><p>Tail text</p></section>'
+                '<script>'
+                'const host = document.getElementById("shadow-region");'
+                'const sr = host.attachShadow({mode: "open"});'
+                'sr.innerHTML = `<section aria-label="Shadow Inner"><button>Shadow Inner Button</button></section><button>Shadow Sibling Button</button>`;'
+                '</script>'
+            ).encode())
+            return
         name = path.lstrip("/") or "agent.html"
         page = fixtures / name
         if not page.is_file():
@@ -290,6 +399,12 @@ class Fixture(http.server.BaseHTTPRequestHandler):
                 "ok": True,
                 "token": "resp_large_tok_secret",
             }).encode())
+            return
+        if path == "/api/net-500":
+            self.send_response(500)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(b'{"error":"server_error"}')
             return
         if path == "/api/mock-submit":
             self.send_response(200)
@@ -439,16 +554,17 @@ try:
     check("dismissing the re-prompted agent closes its connection", eventually(lambda: auto.proc.poll() is not None))
 
     advertised = client.call("tools/list")["result"]["tools"]
-    check("36 tools advertised (history off)", len(advertised) == 36 and any(t["name"] == "page_mock" for t in advertised), [tool["name"] for tool in advertised])
+    check("38 tools advertised (history off)", len(advertised) == 38 and any(t["name"] == "page_mock" for t in advertised) and any(t["name"] == "tab_handoff" for t in advertised) and any(t["name"] == "browser_headers" for t in advertised), [tool["name"] for tool in advertised])
     command("cra://debug?mcpScripts=off")
-    eventually(lambda: len(client.call("tools/list")["result"]["tools"]) == 34)
+    eventually(lambda: len(client.call("tools/list")["result"]["tools"]) == 35)
     off_names = [t["name"] for t in client.call("tools/list")["result"]["tools"]]
-    check("page_evaluate and page_mock are off unless the user turns scripts on",
-          "page_evaluate" not in off_names and "page_mock" not in off_names
+    check("script-gated tools are off unless the user turns scripts on",
+          "page_evaluate" not in off_names and "page_mock" not in off_names and "browser_headers" not in off_names
           and "page_evaluate is off" in failure(client.tool("page_evaluate", tabId="x", expression="1"))
-          and "page_mock is off" in failure(client.tool("page_mock", tabId="x", action="list")))
+          and "page_mock is off" in failure(client.tool("page_mock", tabId="x", action="list"))
+          and "browser_headers is off" in failure(client.tool("browser_headers", action="list")))
     command("cra://debug?mcpScripts=on")
-    eventually(lambda: len(client.call("tools/list")["result"]["tools"]) == 36)
+    eventually(lambda: len(client.call("tools/list")["result"]["tools"]) == 38)
     def js(tab, expression):
         return value(client.tool("page_evaluate", tabId=tab, expression=expression))["result"].get("value")
     def events(tab):
@@ -532,6 +648,64 @@ try:
     check("snapshot reaches open shadow roots", any(e["name"] == "Shadow button" for e in elements))
     check("snapshot includes same-site iframe content", snapshot["frames"] >= 1 and any(e["name"] == "Frame button" and e.get("frame") == 1 for e in elements))
     check("snapshot marks the cross-site iframe", any(e.get("crossSite") for e in elements))
+    check("untruncated snapshot omits truncatedBy and hint", snapshot["truncated"] is False and "truncatedBy" not in snapshot and "hint" not in snapshot, snapshot)
+    for limit in ("bytes", "elements"):
+        large = value(client.tool("tab_open", url=url + "/snapshot-" + limit, windowless=True))["tabId"]
+        value(client.tool("page_wait", tabId=large, selector="button"))
+        snap = value(client.tool("page_snapshot", tabId=large, interactive=True))
+        count = len(snap["elements"])
+        check(f"snapshot reports the {limit} cutoff", snap["truncated"] and snap.get("truncatedBy") == limit, snap.get("hint"))
+        if limit == "bytes":
+            check("long names hit the byte limit before the element cap",
+                  0 < count < 300 and f"120,000-byte limit after {count} elements" in snap["hint"], snap["hint"])
+        else:
+            check("short names still reach the element cap", count == 600 and "600 elements" in snap["hint"], snap["hint"])
+        expected_total = 300 if limit == "bytes" else 601
+        check(f"truncated {limit} snapshot returns nextOffset", snap.get("nextOffset") == count and f"offset={count}" in snap.get("hint", ""), snap)
+        collected = list(snap["elements"])
+        cursor = snap["nextOffset"]
+        while cursor is not None:
+            page = value(client.tool("page_snapshot", tabId=large, interactive=True, offset=cursor))
+            collected.extend(page["elements"])
+            next_cursor = page.get("nextOffset")
+            if next_cursor is not None:
+                check(f"{limit} pagination strictly advances", next_cursor > cursor, page)
+            else:
+                check(f"final {limit} page is untruncated without hint", page["truncated"] is False and "truncatedBy" not in page and "hint" not in page, page)
+            cursor = next_cursor
+        names = [e["name"] for e in collected]
+        check(f"{limit} pagination covers all {expected_total} items without duplicates or gaps",
+              len(names) == expected_total and len(set(names)) == expected_total and names[0].startswith("0 ") and names[-1].startswith(f"{expected_total - 1} "),
+              (len(names), names[0] if names else None, names[-1] if names else None))
+        again_first = value(client.tool("page_snapshot", tabId=large, interactive=True, offset=0))["elements"][0]["ref"]
+        check(f"{limit} pagination keeps stable refs", again_first == snap["elements"][0]["ref"])
+        past = value(client.tool("page_snapshot", tabId=large, interactive=True, offset=expected_total))
+        check(f"{limit} past-end offset returns empty with staleness hint",
+              past["elements"] == [] and past["truncated"] is False and "nextOffset" not in past and "offset=0" in past.get("hint", ""), past)
+        if limit == "elements":
+            filtered_all = value(client.tool("page_snapshot", tabId=large, interactive=True, query="50"))["elements"]
+            filtered_tail = value(client.tool("page_snapshot", tabId=large, interactive=True, query="50", offset=5))["elements"]
+            check("snapshot offset applies after query filter", [e["ref"] for e in filtered_tail] == [e["ref"] for e in filtered_all[5:]], (len(filtered_all), len(filtered_tail)))
+            capped = value(client.tool("page_snapshot", tabId=large, interactive=True, query="50", maxElements=5))
+            check("small maxElements applies after filtering and points to the first omitted match",
+                  capped["elements"] == filtered_all[:5] and capped["truncatedBy"] == "elements" and
+                  capped["nextOffset"] == 5 and "5 elements" in capped["hint"] and "offset=5" in capped["hint"], capped)
+            resumed = value(client.tool("page_snapshot", tabId=large, interactive=True, query="50", maxElements=5, offset=capped["nextOffset"]))
+            check("small maxElements preserves refs on continuation", resumed["elements"] == filtered_tail[:5], resumed)
+            exact = value(client.tool("page_snapshot", tabId=large, interactive=True, query="50", maxElements=len(filtered_all)))
+            check("exact maxElements boundary omits truncation metadata",
+                  len(exact["elements"]) == len(filtered_all) and exact["truncated"] is False and "nextOffset" not in exact and "truncatedBy" not in exact and "hint" not in exact, exact)
+            js(large, "document.querySelectorAll('button').forEach((b, i) => { if (i >= 10) b.remove(); })")
+            shrunk = value(client.tool("page_snapshot", tabId=large, interactive=True, offset=600))
+            check("dynamic shrink reports empty page with staleness hint",
+                  shrunk["elements"] == [] and shrunk["truncated"] is False and "nextOffset" not in shrunk and "page changes" in shrunk.get("hint", ""), shrunk)
+        value(client.tool("tab_close", tabId=large))
+    check("invalid snapshot offset is rejected", all("error" in client.tool("page_snapshot", tabId=tab, offset=bad) for bad in (-1, 1.5, "1")))
+    check("invalid snapshot maxElements is rejected", all("error" in client.tool("page_snapshot", tabId=tab, maxElements=bad) for bad in (0, -1, 601, 1.5, True, "10")))
+    iframe_idx = next(i for i, e in enumerate(elements) if e["role"] == "Iframe" and not e.get("crossSite"))
+    after_iframe = value(client.tool("page_snapshot", tabId=tab, offset=iframe_idx + 1))["elements"]
+    check("offset past iframe row still emits same-site iframe descendants with stable ref",
+          any(e["name"] == "Frame button" and e.get("frame") == 1 and e.get("ref") == ref("Frame button") for e in after_iframe))
 
     value(client.tool("page_click", tabId=tab, ref=ref("Shadow button")))
     check("shadow DOM click by ref", "shadow click trusted=true" in events(tab))
@@ -563,6 +737,91 @@ try:
     check("interactive snapshot keeps controls only", compact and all(e["role"] not in ("StaticText", "paragraph") for e in compact) and any(e["name"] == "Bottom button" for e in compact))
     found = value(client.tool("page_snapshot", tabId=tab, query="frame input"))["elements"]
     check("snapshot query finds by name, frames included", [e["name"] for e in found] == ["Frame input"])
+    check("invalid rootRef arguments are rejected", all("error" in client.tool("page_snapshot", tabId=tab, rootRef=bad) for bad in ("", "x" * 101, 42, True)))
+    cross_ref = next(e["ref"] for e in elements if e.get("crossSite") and e.get("ref"))
+    cross_sub = value(client.tool("page_snapshot", tabId=tab, rootRef=cross_ref))
+    check("rootRef on cross-site iframe keeps notice without leaking siblings",
+          cross_sub["rootRef"] == cross_ref and cross_sub["frames"] == 0 and len(cross_sub["elements"]) == 1 and cross_sub["elements"][0].get("crossSite"))
+    sub_tab = value(client.tool("tab_open", url=url + "/snapshot-subtree", windowless=True))["tabId"]
+    value(client.tool("page_wait", tabId=sub_tab, selector="#shadow-region"))
+    sub_top = value(client.tool("page_snapshot", tabId=sub_tab))["elements"]
+    sub_ref = lambda n: next(e["ref"] for e in sub_top if e.get("name") == n and e.get("ref"))
+    region_a_ref = sub_ref("Region A")
+    region_b_ref = sub_ref("Region B")
+    shared_all = value(client.tool("page_snapshot", tabId=sub_tab, interactive=True, query="Shared Label"))["elements"]
+    check("query finds both Shared Label buttons before scoping", len(shared_all) == 2, shared_all)
+    scoped_a = value(client.tool("page_snapshot", tabId=sub_tab, rootRef=region_a_ref))
+    scoped_a_names = [e["name"] for e in scoped_a["elements"]]
+    check("rootRef restricts to region and descendants without leaking siblings",
+          scoped_a["rootRef"] == region_a_ref and "Alpha text" in scoped_a_names and "Shared Label" in scoped_a_names
+          and "Beta text" not in scoped_a_names and "Noise 0" not in scoped_a_names and "Region B" not in scoped_a_names, scoped_a_names)
+    scoped_a_offset = value(client.tool("page_snapshot", tabId=sub_tab, rootRef=region_a_ref, offset=1))
+    check("rootRef combines with offset over scoped matches",
+          scoped_a_offset["rootRef"] == region_a_ref and scoped_a_offset["truncated"] is False
+          and scoped_a_offset["elements"] == scoped_a["elements"][1:], scoped_a_offset)
+    scoped_a_past = value(client.tool("page_snapshot", tabId=sub_tab, rootRef=region_a_ref, offset=len(scoped_a["elements"])))
+    check("rootRef with past-end offset returns empty with staleness hint",
+          scoped_a_past["rootRef"] == region_a_ref and scoped_a_past["elements"] == [] and scoped_a_past["truncated"] is False
+          and "nextOffset" not in scoped_a_past and "offset=0" in scoped_a_past.get("hint", ""), scoped_a_past)
+    inside_btn_ref = next(e["ref"] for e in scoped_a["elements"] if e["role"] == "button" and e["name"] == "Shared Label")
+    outside_btn_ref = next(e["ref"] for e in shared_all if e["ref"] != inside_btn_ref)
+    check("rootRef preserves sensitive editable content protection on container",
+          "subtree-secret-marker" not in json.dumps(scoped_a) and "ce-secret-marker" not in json.dumps(scoped_a))
+    ce_ref = next(e["ref"] for e in scoped_a["elements"] if e["role"] == "textbox" and e["name"] == "Secret Editor")
+    scoped_ce = value(client.tool("page_snapshot", tabId=sub_tab, rootRef=ce_ref))
+    check("rootRef on editable element omits value and accessibility children",
+          len(scoped_ce["elements"]) == 1 and scoped_ce["elements"][0]["ref"] == ce_ref and "ce-secret-marker" not in json.dumps(scoped_ce), scoped_ce)
+    scoped_q = value(client.tool("page_snapshot", tabId=sub_tab, rootRef=region_a_ref, interactive=True, query="shared label"))
+    check("rootRef scopes before interactive and query filtering",
+          len(scoped_q["elements"]) == 1 and scoped_q["elements"][0]["role"] == "button" and scoped_q["elements"][0]["ref"] == inside_btn_ref and scoped_q["elements"][0]["ref"] != outside_btn_ref, scoped_q)
+    scoped_empty = value(client.tool("page_snapshot", tabId=sub_tab, rootRef=region_a_ref, query="beta text"))
+    check("rootRef with non-matching query returns empty without falling back",
+          scoped_empty["elements"] == [] and scoped_empty["truncated"] is False, scoped_empty)
+    value(client.tool("page_click", tabId=sub_tab, ref=outside_btn_ref))
+    check("scoped snapshot leaves other live refs valid", js(sub_tab, "window.bClicked") == 1)
+    scoped_b = value(client.tool("page_snapshot", tabId=sub_tab, rootRef=region_b_ref))
+    check("sibling rootRef remains valid after scoped snapshot", any(e["name"] == "Beta text" for e in scoped_b["elements"]))
+    tail_ref = value(client.tool("page_snapshot", tabId=sub_tab, query="Tail Target"))["elements"][0]["ref"]
+    tail_sub = value(client.tool("page_snapshot", tabId=sub_tab, rootRef=tail_ref))
+    check("rootRef scopes before 600-element budget so tail region is untruncated",
+          tail_sub["truncated"] is False and any(e["name"] == "Tail Action" for e in tail_sub["elements"]) and all(not e["name"].startswith("Noise ") for e in tail_sub["elements"]), tail_sub)
+    shadow_host_ref = sub_ref("Shadow Host Region")
+    shadow_host_sub = value(client.tool("page_snapshot", tabId=sub_tab, rootRef=shadow_host_ref))
+    shadow_host_names = [e["name"] for e in shadow_host_sub["elements"]]
+    check("rootRef on shadow host includes open shadow descendants without outside leakage",
+          "Shadow Inner Button" in shadow_host_names and "Shadow Sibling Button" in shadow_host_names and "Alpha text" not in shadow_host_names, shadow_host_names)
+    shadow_inner_ref = next(e["ref"] for e in shadow_host_sub["elements"] if e["name"] == "Shadow Inner")
+    shadow_inner_sub = value(client.tool("page_snapshot", tabId=sub_tab, rootRef=shadow_inner_ref))
+    shadow_inner_names = [e["name"] for e in shadow_inner_sub["elements"]]
+    check("rootRef inside open shadow root excludes shadow siblings",
+          "Shadow Inner Button" in shadow_inner_names and "Shadow Sibling Button" not in shadow_inner_names, shadow_inner_names)
+    frame_wrap_ref = sub_ref("Frame Wrapper")
+    frame_wrap_sub = value(client.tool("page_snapshot", tabId=sub_tab, rootRef=frame_wrap_ref))
+    check("rootRef on ancestor includes same-site iframe descendants and frame count",
+          frame_wrap_sub["frames"] == 1 and any(e["name"] == "Frame Panel Action" and e.get("frame") == 1 for e in frame_wrap_sub["elements"])
+          and all(e["name"] != "Alpha text" for e in frame_wrap_sub["elements"]), frame_wrap_sub)
+    iframe_el_ref = next(e["ref"] for e in frame_wrap_sub["elements"] if e["role"] == "Iframe")
+    iframe_sub = value(client.tool("page_snapshot", tabId=sub_tab, rootRef=iframe_el_ref))
+    check("rootRef on same-site iframe includes its inner elements",
+          iframe_sub["frames"] == 1 and any(e["name"] == "Frame Panel Action" and e.get("frame") == 1 for e in iframe_sub["elements"]))
+    frame_panel_ref = next(e["ref"] for e in iframe_sub["elements"] if e["name"] == "Frame Panel")
+    frame_panel_sub = value(client.tool("page_snapshot", tabId=sub_tab, rootRef=frame_panel_ref))
+    frame_panel_names = [e["name"] for e in frame_panel_sub["elements"]]
+    check("rootRef inside same-site iframe preserves frame depth and excludes iframe siblings",
+          frame_panel_sub["frames"] == 0 and "Frame Panel Action" in frame_panel_names and "Frame Outside Action" not in frame_panel_names
+          and all(e.get("frame") == 1 for e in frame_panel_sub["elements"]), frame_panel_sub)
+    check("unknown rootRef fails strictly without fallback", "rootRef" in failure(client.tool("page_snapshot", tabId=sub_tab, rootRef="e-nonexistent-999")))
+    check("wrong-tab rootRef fails strictly without fallback", "rootRef" in failure(client.tool("page_snapshot", tabId=tab, rootRef=region_a_ref)))
+    ephemeral_ref = sub_ref("Ephemeral Region")
+    js(sub_tab, "document.getElementById('ephemeral').remove()")
+    check("removed rootRef fails strictly without fallback", "rootRef" in failure(client.tool("page_snapshot", tabId=sub_tab, rootRef=ephemeral_ref)))
+    hideable_ref = sub_ref("Hideable Region")
+    js(sub_tab, "document.getElementById('hideable').style.display = 'none'")
+    check("hidden/ignored rootRef fails strictly without fallback", "rootRef" in failure(client.tool("page_snapshot", tabId=sub_tab, rootRef=hideable_ref)))
+    value(client.tool("page_navigate", tabId=sub_tab, url=url + "/index.html"))
+    value(client.tool("page_wait", tabId=sub_tab, url=url + "/index.html"))
+    check("cross-page rootRef fails strictly after navigation", "rootRef" in failure(client.tool("page_snapshot", tabId=sub_tab, rootRef=region_a_ref)))
+    value(client.tool("tab_close", tabId=sub_tab))
     check("tab_open in an unknown space names the spaces", "Spaces:" in failure(client.tool("tab_open", url=url + "/index.html", space="No such space")))
     named = value(client.tool("tab_open", url=url + "/index.html", space=listed[tab]["space"].upper()))["tabId"]
     check("tab_open in a named space", next(t for t in value(client.tool("tabs_list")) if t["id"] == named)["space"] == listed[tab]["space"])
@@ -615,7 +874,10 @@ try:
     check("a hidden element is refused in plain words", "isn't shown on the page" in failure(client.tool("page_fill", tabId=tab, selector="#panel input", text="x")))
 
     # Dialogs: the page waits for them; the agent sees them and answers.
-    opened = value(client.tool("page_click", tabId=tab, selector="#alert"))
+    alert = client.tool("page_click", tabId=tab, selector="#alert")
+    opened = value(alert)
+    check("dialog outcome excludes the dialog text", alert["result"]["structuredContent"]["input"] ==
+          {"status": "dialog_opened", "dispatchAttempted": True})
     check("an alert is reported by the click that opened it", opened["status"] == "dialog_opened" and opened["dialog"]["message"] == "Hi from alert")
     blocked = client.tool("page_read", tabId=tab)
     check("other tools say a dialog waits, without hanging", "page_dialog" in failure(blocked) and blocked["seconds"] < 1)
@@ -651,10 +913,38 @@ try:
           and "nested-root" in detail_entry["text"] and "{tag:" in detail_entry["text"] and "[1, 2, 3]" in detail_entry["text"]
           and detail_entry.get("hasMore") is True and boom_entry.get("hasMore") is True,
           {"detail": detail_entry, "boom": boom_entry})
-    check("page_console refuses id combined with level or clear",
-          "id doesn't go with level or clear" in failure(client.tool("page_console", tabId=console_tab, id=detail_entry["id"], level="error"))
-          and "id doesn't go with level or clear" in failure(client.tool("page_console", tabId=console_tab, id=detail_entry["id"], clear=True)))
-    # Detail expansion uses Runtime.getProperties without running page JS, so it works with page_evaluate off.
+    check("page_console refuses invalid sinceId and mutually exclusive combinations",
+          "id doesn't go with level, clear or sinceId" in failure(client.tool("page_console", tabId=console_tab, id=detail_entry["id"], level="error"))
+          and "id doesn't go with level, clear or sinceId" in failure(client.tool("page_console", tabId=console_tab, id=detail_entry["id"], clear=True))
+          and "id doesn't go with level, clear or sinceId" in failure(client.tool("page_console", tabId=console_tab, id=detail_entry["id"], sinceId=0))
+          and "sinceId doesn't go with clear=true" in failure(client.tool("page_console", tabId=console_tab, sinceId=0, clear=True))
+          and "sinceId must be at least 0" in failure(client.tool("page_console", tabId=console_tab, sinceId=-1))
+          and "sinceId must be at most 1000000000" in failure(client.tool("page_console", tabId=console_tab, sinceId=1_000_000_001))
+          and "sinceId must be a whole number" in failure(client.tool("page_console", tabId=console_tab, sinceId=1.5))
+          and "sinceId must be a whole number" in failure(client.tool("page_console", tabId=console_tab, sinceId=True))
+          and "sinceId must be a whole number" in failure(client.tool("page_console", tabId=console_tab, sinceId="1")))
+    since_baseline = value(client.tool("page_console", tabId=console_tab, sinceId=0, clear=False))
+    batch1_max = max(e["id"] for e in since_baseline["entries"])
+    caught_up = value(client.tool("page_console", tabId=console_tab, sinceId=batch1_max))
+    future_since = value(client.tool("page_console", tabId=console_tab, sinceId=batch1_max + 500))
+    check("page_console sinceId returns empty results when caught up or past latest id",
+          detail_entry["id"] <= batch1_max
+          and caught_up == {"entries": [], "count": 0, "contentTrust": "untrusted"}
+          and future_since == {"entries": [], "count": 0, "contentTrust": "untrusted"},
+          {"caught_up": caught_up, "future": future_since})
+    js(console_tab, "console.log('since-batch-log'); console.warn('since-batch-warn'); console.error('since-batch-err'); true")
+    batch2 = eventually(lambda: (lambda r: r if len(r["entries"]) == 3 else None)(value(client.tool("page_console", tabId=console_tab, sinceId=batch1_max))))
+    batch2_warn = value(client.tool("page_console", tabId=console_tab, sinceId=batch1_max, level="warning"))
+    batch2_err = value(client.tool("page_console", tabId=console_tab, sinceId=batch1_max, level="error"))
+    check("page_console sinceId returns only newer batch entries and combines with level",
+          batch2["count"] == 3 and all(e["id"] > batch1_max for e in batch2["entries"])
+          and [e["text"] for e in batch2["entries"]] == ["since-batch-log", "since-batch-warn", "since-batch-err"]
+          and set(batch2.keys()) == {"entries", "count", "contentTrust"}
+          and batch2_warn["count"] == 2 and [e["text"] for e in batch2_warn["entries"]] == ["since-batch-warn", "since-batch-err"]
+          and batch2_err["count"] == 1 and [e["text"] for e in batch2_err["entries"]] == ["since-batch-err"],
+          {"batch2": batch2, "warn": batch2_warn, "err": batch2_err})
+    # Detail expansion uses Runtime.getProperties without running page JS, so it works with page_evaluate off,
+    # and still expands older entries (id <= batch1_max) after incremental sinceId reads.
     command("cra://debug?mcpScripts=off")
     eventually(lambda: not any(t["name"] == "page_evaluate" for t in client.call("tools/list")["result"]["tools"]))
     detail = value(client.tool("page_console", tabId=console_tab, id=detail_entry["id"]))
@@ -705,6 +995,28 @@ try:
           cleared["count"] >= 2 and empty_console["count"] == 0 and empty_console["entries"] == []
           and "no longer in the buffer" in cleared_missing,
           {"cleared_count": cleared["count"], "empty": empty_console, "missing": cleared_missing})
+    js(console_tab, "console.log('since-evict-base'); true")
+    evict_base = eventually(lambda: (lambda e: e[-1] if e and e[-1]["text"] == "since-evict-base" else None)(value(client.tool("page_console", tabId=console_tab))["entries"]))["id"]
+    js(console_tab, "for (let i = 1; i <= 120; i++) console.log('since-trunc-' + i); true")
+    trunc_res = eventually(lambda: (lambda r: r if r["count"] == 120 else None)(value(client.tool("page_console", tabId=console_tab, sinceId=evict_base))))
+    check("page_console sinceId preserves 100-entry truncation and count",
+          len(trunc_res["entries"]) == 100 and trunc_res.get("truncated") == "Showing the last 100."
+          and "dropped" not in trunc_res
+          and trunc_res["entries"][0]["text"] == "since-trunc-21"
+          and trunc_res["entries"][-1]["text"] == "since-trunc-120",
+          {"count": trunc_res["count"], "len": len(trunc_res["entries"]), "truncated": trunc_res.get("truncated"), "first": trunc_res["entries"][0]["text"], "last": trunc_res["entries"][-1]["text"]})
+    js(console_tab, "for (let i = 121; i <= 370; i++) console.log('since-trunc-' + i); true")
+    evict_res = eventually(lambda: (lambda r: r if r.get("dropped", 0) >= 71 and r["entries"] and r["entries"][-1]["text"] == "since-trunc-370" else None)(value(client.tool("page_console", tabId=console_tab, sinceId=evict_base))))
+    evict_last_id = evict_res["entries"][-1]["id"]
+    evict_tail = value(client.tool("page_console", tabId=console_tab, sinceId=evict_last_id - 5))
+    check("page_console sinceId preserves dropped count across ring-buffer eviction",
+          evict_res["count"] == 300 and len(evict_res["entries"]) == 100
+          and evict_res.get("truncated") == "Showing the last 100." and evict_res.get("dropped") == 71
+          and evict_res["entries"][0]["text"] == "since-trunc-271" and evict_res["entries"][-1]["text"] == "since-trunc-370"
+          and evict_tail["count"] == 5 and len(evict_tail["entries"]) == 5
+          and "truncated" not in evict_tail and evict_tail.get("dropped") == 71
+          and evict_tail["entries"][0]["text"] == "since-trunc-366",
+          {"evict_count": evict_res["count"], "dropped": evict_res.get("dropped"), "tail": evict_tail})
     value(client.tool("tab_close", tabId=console_tab))
 
     # CSS styles & cascade inspection: works with page_evaluate off, reads cross-origin stylesheets,
@@ -832,7 +1144,10 @@ try:
     check("input is instant unless humanized", fast["seconds"] < 1.5 and paced["seconds"] > fast["seconds"] + 1, [fast["seconds"], paced["seconds"]])
 
     # Each action says what it changed: the panel's new fields with refs, and the form post.
-    opened = value(client.tool("page_click", tabId=tab, selector="#open-panel"))
+    panel = client.tool("page_click", tabId=tab, selector="#open-panel")
+    opened = value(panel)
+    check("the outcome survives adding changes", panel["result"]["structuredContent"]["input"] ==
+          {"status": "completed", "dispatchAttempted": True})
     added = opened["changes"].get("added", [])
     check("a click reports the elements it revealed, with refs", any(line.startswith('textbox "Panel title"') and " e-" in line for line in added), opened["changes"])
     posted = value(client.tool("page_click", tabId=tab, selector="#post"))
@@ -840,6 +1155,31 @@ try:
     check("a click reports its form post, token hidden", any(n["method"] == "POST" and "token=…" in n["url"] and "hunter2" not in n["url"] and n.get("status") == "200" for n in network), posted["changes"])
     quiet = value(client.tool("page_click", tabId=tab, selector="#dbl", changes=False))
     check("changes=false skips the report", "changes" not in quiet)
+    reload_tab = value(client.tool("tab_open", url=url + "/changes-reload", windowless=True))["tabId"]
+    value(client.tool("page_wait", tabId=reload_tab, selector="#noop"))
+    value(client.tool("page_click", tabId=reload_tab, selector="#noop"))
+    unchanged = value(client.tool("page_click", tabId=reload_tab, selector="#noop"))
+    check("a genuine no-op click keeps the unchanged message",
+          unchanged.get("changes") == "Nothing on the page changed that an agent can act on.", unchanged)
+    reloaded = value(client.tool("page_click", tabId=reload_tab, selector="#reload"))
+    reload_changes = reloaded.get("changes", {})
+    check("same-URL reload reports a new document without diffUnavailable",
+          isinstance(reload_changes, dict) and reload_changes.get("document") == "new"
+          and "url" not in reload_changes and "diffUnavailable" not in reload_changes
+          and "truncated" not in reload_changes
+          and any('button "Reload"' in line for line in reload_changes.get("added", [])),
+          reloaded)
+    value(client.tool("tab_close", tabId=reload_tab))
+    trunc_tab = value(client.tool("tab_open", url=url + "/changes-truncated", windowless=True))["tabId"]
+    value(client.tool("page_wait", tabId=trunc_tab, selector="#prepend"))
+    trunc_click = value(client.tool("page_click", tabId=trunc_tab, selector="#prepend"))
+    trunc_changes = trunc_click.get("changes")
+    check("truncated interactive snapshots mark diffUnavailable without false adds or removals",
+          isinstance(trunc_changes, dict) and trunc_changes.get("diffUnavailable") is True
+          and trunc_changes.get("truncated") is True
+          and "added" not in trunc_changes and "removed" not in trunc_changes,
+          trunc_click)
+    value(client.tool("tab_close", tabId=trunc_tab))
 
     # A field the page replaces when it's clicked (Wikipedia's search box) is followed.
     swapped = value(client.tool("page_type", tabId=tab, selector="#swap", text="cra"))
@@ -847,14 +1187,20 @@ try:
     elements = value(client.tool("page_snapshot", tabId=tab))["elements"]
     old_ref = next(e["ref"] for e in elements if e["name"] == "Redraw me")
     value(client.tool("page_click", tabId=tab, selector="#redraw"))
-    stale = failure(client.tool("page_click", tabId=tab, ref=old_ref))
+    redraw = client.tool("page_click", tabId=tab, ref=old_ref)
+    stale = failure(redraw)
+    check("a redrawn ref is refused before input", redraw["result"]["structuredContent"]["input"]["status"] == "not_dispatched"
+          and redraw["result"]["structuredContent"]["input"]["dispatchAttempted"] is False)
     check("a stale ref names its redrawn element", "redrew it" in stale and "e-" in stale.split("redrew it")[1], stale)
     stale_styles = failure(client.tool("page_styles", tabId=tab, ref=old_ref))
     check("page_styles refuses a detached stale ref and names its redrawn element",
           "Stale" in stale_styles and "redrew it" in stale_styles, stale_styles)
 
     # Date, time, colour and range take their value directly.
-    value(client.tool("page_fill", tabId=tab, selector="#date", text="2026-11-09"))
+    date = client.tool("page_fill", tabId=tab, selector="#date", text="2026-11-09")
+    value(date)
+    check("the outcome omits the field value", date["result"]["structuredContent"]["input"] ==
+          {"status": "completed", "dispatchAttempted": True})
     value(client.tool("page_fill", tabId=tab, selector="#time", text="2:30 PM"))
     value(client.tool("page_fill", tabId=tab, selector="#color", text="#3B82F6"))
     value(client.tool("page_fill", tabId=tab, selector="#range", text="40"))
@@ -874,6 +1220,10 @@ try:
         {"tool": "page_click", "arguments": {"selector": "#missing"}},
         {"tool": "page_read", "arguments": {}}])
     texts = [c["text"] for c in batch["result"]["content"] if c["type"] == "text"]
+    rows = batch["result"]["structuredContent"]["steps"]
+    check("page_batch indexes the failure and the skipped step",
+          [(r["step"], r["tool"], r["status"], r["contentStart"], r["contentCount"]) for r in rows] ==
+          [(1, "page_fill", "succeeded", 0, 1), (2, "page_click", "failed", 1, 1), (3, "page_read", "not_run", 2, 1)], rows)
     check("page_batch runs steps in order and stops at a failure", batch["result"]["isError"] and texts[0].startswith("1. page_fill: ")
           and texts[1].startswith("2. page_click failed") and texts[2] == "3. page_read: not run" and js(tab, "document.getElementById('kb').value") == "batched", texts)
 
@@ -882,8 +1232,17 @@ try:
         {"tool": "page_read", "arguments": {"tabId": tab}},
         {"tool": "page_fill", "arguments": {"tabId": "00000000-0000-0000-0000-000000000000", "selector": "#kb", "text": "wrong page"}}])
     texts = [c["text"] for c in elsewhere["result"]["content"] if c["type"] == "text"]
+    check("a cross-tab refusal belongs to the step that named it",
+          [r["status"] for r in elsewhere["result"]["structuredContent"]["steps"]] == ["succeeded", "failed"])
     check("page_batch refuses a step that names another tab", elsewhere["result"]["isError"] and texts[0].startswith("1. page_read: ")
           and texts[1].startswith("2. page_fill failed: This step names another tab") and js(tab, "document.getElementById('kb').value") == "batched", texts)
+
+    mixed = client.tool("page_batch", tabId=tab, steps=[{"tool": "page_screenshot"}, {"tool": "page_read"}])["result"]
+    rows = mixed["structuredContent"]["steps"]
+    check("a screenshot and its description belong to one step", not mixed["isError"] and
+          [(r["status"], r["contentStart"], r["contentCount"]) for r in rows] == [("succeeded", 0, 2), ("succeeded", 2, 1)] and
+          [item["type"] for item in mixed["content"]] == ["image", "text", "text"] and
+          mixed["content"][0]["data"] not in json.dumps(rows), rows)
 
     # The network log: writes only, token hidden, monotonic id, detail headers/redirects/timing/bodies, and redaction.
     started = value(client.tool("page_network", tabId=tab))
@@ -898,9 +1257,11 @@ try:
     value(client.tool("page_wait", tabId=net_tab, selector="#net-small", state="visible"))
     value(client.tool("page_network", tabId=net_tab))
     check("page_network refuses invalid id/body combinations",
-          "id doesn't go with writesOnly, clear or resourceTypes" in failure(client.tool("page_network", tabId=net_tab, id=1, writesOnly=True))
-          and "id doesn't go with writesOnly, clear or resourceTypes" in failure(client.tool("page_network", tabId=net_tab, id=1, clear=True))
-          and "id doesn't go with writesOnly, clear or resourceTypes" in failure(client.tool("page_network", tabId=net_tab, id=1, resourceTypes=["Fetch"]))
+          "id doesn't go with writesOnly, failedOnly, clear or resourceTypes" in failure(client.tool("page_network", tabId=net_tab, id=1, writesOnly=True))
+          and "id doesn't go with writesOnly, failedOnly, clear or resourceTypes" in failure(client.tool("page_network", tabId=net_tab, id=1, failedOnly=True))
+          and "id doesn't go with writesOnly, failedOnly, clear or resourceTypes" in failure(client.tool("page_network", tabId=net_tab, id=1, failedOnly=False))
+          and "id doesn't go with writesOnly, failedOnly, clear or resourceTypes" in failure(client.tool("page_network", tabId=net_tab, id=1, clear=True))
+          and "id doesn't go with writesOnly, failedOnly, clear or resourceTypes" in failure(client.tool("page_network", tabId=net_tab, id=1, resourceTypes=["Fetch"]))
           and "body needs id" in failure(client.tool("page_network", tabId=net_tab, body=True)))
     value(client.tool("page_click", tabId=net_tab, selector="#net-small", changes=False))
     value(client.tool("page_click", tabId=net_tab, selector="#net-large", changes=False))
@@ -963,6 +1324,34 @@ try:
     check("page_network skips binary response body without emitting base64",
           "responseBody" not in bin_bodies and bin_bodies.get("responseBodySkipped") == "binary",
           bin_bodies)
+
+    js(net_tab, """Promise.allSettled([
+        fetch('/api/net-ok?token=ok_sec').then(r => r.text()),
+        fetch('/api/net-redir-ok?token=rok_sec').then(r => r.text()),
+        fetch('/api/net-redir-only?token=ro_sec').then(r => r.text()),
+        fetch('/api/net-404?token=nf_sec').then(r => r.text()),
+        fetch('/api/net-redir-404?token=r404_sec').then(r => r.text()),
+        fetch('/api/net-500?token=err500_sec', {method: 'POST', body: 'x'}).then(r => r.text()),
+        fetch('/api/net-fail?token=drop_sec').then(r => r.text())
+    ]).then(() => 'done')""")
+    failed_list = eventually(lambda: (lambda r: r if len(r["requests"]) == 4 and all(x.get("state") != "pending" for x in r["requests"]) else None)(
+        value(client.tool("page_network", tabId=net_tab, failedOnly=True))))
+    failed_reqs = failed_list["requests"]
+    failed_serialized = json.dumps(failed_list)
+    failed_writes = value(client.tool("page_network", tabId=net_tab, failedOnly=True, writesOnly=True, resourceTypes=["fetch"]))["requests"]
+    ok_row = next(r for r in value(client.tool("page_network", tabId=net_tab))["requests"] if "/api/net-ok?token=" in r["url"])
+    ok_detail = value(client.tool("page_network", tabId=net_tab, id=ok_row["id"]))
+    check("page_network failedOnly keeps 4xx, 5xx, redirect-to-404 and network errors while excluding 200 and redirects",
+          failed_list.get("count") == 4
+          and any("/api/net-404?token=…" in r["url"] and r.get("status") == "404" for r in failed_reqs)
+          and any("/api/net-404?from=redir&token=…" in r["url"] and r.get("status") == "302 → 404" for r in failed_reqs)
+          and any("/api/net-500?token=…" in r["url"] and r.get("method") == "POST" and r.get("status") == "500" for r in failed_reqs)
+          and any("/api/net-fail?token=…" in r["url"] and r.get("state") == "failed" for r in failed_reqs)
+          and not any("/api/net-ok" in r["url"] or "/api/net-redir-only" in r["url"] for r in failed_reqs)
+          and all(s not in failed_serialized for s in ("nf_sec", "r404_sec", "redir_404_sec", "err500_sec", "drop_sec"))
+          and len(failed_writes) == 1 and "/api/net-500" in failed_writes[0]["url"]
+          and ok_detail.get("id") == ok_row["id"] and ok_detail.get("status") == "200" and "ok_sec" not in json.dumps(ok_detail),
+          {"failed": failed_list, "writes": failed_writes, "ok_detail": ok_detail})
 
     # With page_evaluate off a body is refused: redaction goes by field name and can't know every private field. id
     # alone still gives headers, redirects and timing.
@@ -1174,6 +1563,190 @@ try:
     value(client.tool("page_mock", tabId=mock_tab, action="set", url="/api/mock-live", body='{"source":"sidebar-close"}'))
     check("sidebar tab with active mock closes cleanly", value(client.tool("tab_close", tabId=mock_tab)).get("status") == "closed")
     check("closed mocked tab is no longer reachable", "No tab with that tabId" in failure(client.tool("page_mock", tabId=mock_tab, action="list")))
+
+    # browser_headers: explicit domains, security guardrails, per-tab session isolation, rollback, side-scoped unredaction, no disk storage, clear.
+    check("browser_headers set requires explicit domains",
+          "domains is required" in failure(client.tool("browser_headers", action="set", requestHeaders={"X-Canary-Env": "canary-missing"})))
+    check("browser_headers blocks forbidden transport, credential, and security headers on both sides",
+          all("blocked" in failure(client.tool("browser_headers", action="set", domains=["*"], requestHeaders={h: "bad"}))
+              for h in ("Cookie", "Host", "Origin", "Referer", "Sec-Fetch-Site", "sec-ch-ua"))
+          and all("blocked" in failure(client.tool("browser_headers", action="set", domains=["*"], responseHeaders={h: "bad"}))
+                  for h in ("Set-Cookie", "Content-Security-Policy", "Content-Security-Policy-Report-Only",
+                            "Access-Control-Allow-Origin", "Access-Control-Allow-Credentials", "Access-Control-Expose-Headers",
+                            "X-Frame-Options", "X-Content-Type-Options", "Permissions-Policy", "Strict-Transport-Security",
+                            "Cross-Origin-Opener-Policy", "Cross-Origin-Embedder-Policy",
+                            "Cross-Origin-Resource-Policy", "Clear-Site-Data", "Location", "Refresh")))
+    hdr_set = value(client.tool(
+        "browser_headers",
+        action="set",
+        id="e2e",
+        domains=["*"],
+        requestHeaders={"X-Canary-Env": "canary-e2e", "X-Custom-Secret": "dummy-req-secret"},
+        responseHeaders={"X-Origin-Resp": "overridden"},
+    ))
+    check("browser_headers set confirms DNR apply synchronously",
+          hdr_set.get("applied") is True and hdr_set.get("ruleCount") == 1, hdr_set)
+    hdr_tab = value(client.tool("tab_open", url=url + "/index.html?hdr=1"))["tabId"]
+    value(client.tool("page_wait", tabId=hdr_tab, url=url + "/index.html?hdr=1"))
+    value(client.tool("page_network", tabId=hdr_tab))
+    hdr_echo = js(hdr_tab, "fetch('/api/headers-echo?step=1').then(r => r.json())")
+    check("browser_headers injects request header immediately without delay",
+          isinstance(hdr_echo, dict) and hdr_echo.get("headers", {}).get("x-canary-env") == "canary-e2e", hdr_echo)
+    hdr_reqs = eventually(lambda: [r for r in value(client.tool("page_network", tabId=hdr_tab))["requests"] if "/api/headers-echo?step=1" in r["url"]])
+    hdr_detail = value(client.tool("page_network", tabId=hdr_tab, id=hdr_reqs[-1]["id"]))
+    check("browser_headers overrides response header and unredacts only the side the agent set",
+          hdr_detail.get("requestHeaders", {}).get("x-canary-env") == "canary-e2e"
+          and hdr_detail.get("requestHeaders", {}).get("x-custom-secret") == "dummy-req-secret"
+          and hdr_detail.get("responseHeaders", {}).get("x-origin-resp") == "overridden"
+          and hdr_detail.get("responseHeaders", {}).get("x-custom-secret") == "…"
+          and "hdr_test_secret" not in json.dumps(hdr_detail),
+          hdr_detail)
+    other_client = Client("preapproved-agent")
+    try:
+        # Split the affected tab with an unrelated agent's tab in the same window, and open both a 2nd normal
+        # window and a Little Window so we verify per-pane / per-window banner scoping end to end.
+        other_tab = value(other_client.tool("tab_open", url=url + "/index.html?hdr=other", splitWith=hdr_tab, select=True))["tabId"]
+        value(other_client.tool("page_wait", tabId=other_tab, url=url + "/index.html?hdr=other"))
+        other_echo = value(other_client.tool("page_evaluate", tabId=other_tab, expression="fetch('/api/headers-echo?step=other').then(r => r.json())"))["result"]["value"]
+        other_resp = value(other_client.tool("page_evaluate", tabId=other_tab, expression="fetch('/api/headers-echo?step=other2').then(r => r.headers.get('x-origin-resp'))"))["result"]["value"]
+        check("browser_headers rules stay scoped to the owning session's tabs",
+              "x-canary-env" not in other_echo.get("headers", {}) and other_resp == "original",
+              (other_echo, other_resp))
+
+        def read_banner_state():
+            marker = "headerBanner state: "
+            before_lines = (folder / "browser.log").read_text(errors="replace").splitlines()
+            before_count = sum(1 for ln in before_lines if marker in ln)
+            command("cra://debug?headerBanner=state")
+            def next_state():
+                lines = [ln for ln in (folder / "browser.log").read_text(errors="replace").splitlines() if marker in ln]
+                if len(lines) <= before_count:
+                    return None
+                return json.loads(lines[-1].split(marker, 1)[1])
+            return eventually(next_state)
+
+        command("cra://action/newWindow")
+        command(f"cra://debug?externalURL={url}/index.html?hdr=little")
+        scoped_state = eventually(lambda: (lambda s: s if len(s.get("windows", [])) >= 2 and len(s.get("littleWindows", [])) >= 1 else None)(read_banner_state()))
+        split_win = next((w for w in scoped_state["windows"] if any(p["tabId"] == hdr_tab for p in w["panes"])), None)
+        other_wins = [w for w in scoped_state["windows"] if w is not split_win]
+        hdr_pane = next((p for p in (split_win or {}).get("panes", []) if p["tabId"] == hdr_tab), None)
+        other_pane = next((p for p in (split_win or {}).get("panes", []) if p["tabId"] == other_tab), None)
+        check("header override banner scopes strictly to the affected split pane, never unrelated panes, windows, or Little Windows",
+              hdr_pane is not None and hdr_pane.get("shown") == "banner" and hdr_pane.get("paused") is False and hdr_pane.get("inset") == 34
+              and other_pane is not None and other_pane.get("shown") == "none" and other_pane.get("inset") == 0
+              and all(p.get("shown") == "none" for w in other_wins for p in w.get("panes", []))
+              and all(lw.get("shown") == "none" for lw in scoped_state.get("littleWindows", [])),
+              scoped_state)
+
+        # Close extra Little Window and 2nd normal window before continuing.
+        command("cra://action/closeTab")
+        command("cra://action/closeWindow")
+        eventually(lambda: len(read_banner_state().get("windows", [])) == 1)
+
+        # Pause header overrides for hdr_tab: strips DNR immediately, persists across reload, respects Pause on new `set`, and resumes cleanly.
+        command(f"cra://debug?headerBanner=pause&tab={hdr_tab}")
+        paused_state = eventually(lambda: (lambda s: s if any(p["tabId"] == hdr_tab and p.get("paused") is True for w in s["windows"] for p in w["panes"]) else None)(read_banner_state()))
+        paused_pane = next(p for w in paused_state["windows"] for p in w["panes"] if p["tabId"] == hdr_tab)
+        paused_list = value(client.tool("browser_headers", action="list"))
+        check("pausing header overrides switches banner to paused state and reports paused in list",
+              paused_pane.get("shown") == "banner" and paused_pane.get("paused") is True
+              and "paused" in (paused_pane.get("text") or "").lower()
+              and paused_list.get("paused") is True and paused_list.get("ruleCount") == 1,
+              (paused_pane, paused_list))
+
+        paused_echo = eventually(lambda: (lambda r: r if "x-canary-env" not in r.get("body", {}).get("headers", {}) and r.get("resp") == "original" else None)(
+            js(hdr_tab, "fetch('/api/headers-echo?step=paused-1').then(async r => ({body: await r.json(), resp: r.headers.get('x-origin-resp')}))")))
+        check("pausing header overrides immediately stops modifying request and response headers",
+              paused_echo is not None, paused_echo)
+
+        value(client.tool("page_history", tabId=hdr_tab, action="reload"))
+        value(client.tool("page_wait", tabId=hdr_tab, url=url + "/index.html?hdr=1"))
+        after_reload = js(hdr_tab, "fetch('/api/headers-echo?step=paused-reload').then(async r => ({body: await r.json(), resp: r.headers.get('x-origin-resp')}))")
+        after_reload_state = read_banner_state()
+        after_reload_pane = next(p for w in after_reload_state["windows"] for p in w["panes"] if p["tabId"] == hdr_tab)
+        after_reload_list = value(client.tool("browser_headers", action="list"))
+        check("paused header overrides persist across page reload without false conflicts",
+              "x-canary-env" not in after_reload.get("body", {}).get("headers", {})
+              and after_reload.get("resp") == "original"
+              and after_reload_pane.get("paused") is True
+              and after_reload_list.get("paused") is True
+              and not after_reload_list.get("conflicts"),
+              (after_reload, after_reload_pane, after_reload_list))
+
+        set_while_paused = value(client.tool(
+            "browser_headers",
+            action="set",
+            id="e2e-while-paused",
+            domains=["*"],
+            requestHeaders={"X-While-Paused": "saved-paused"},
+        ))
+        paused_after_set = js(hdr_tab, "fetch('/api/headers-echo?step=paused-set').then(r => r.json())")
+        check("browser_headers set while paused saves rule without overriding user pause",
+              set_while_paused.get("applied") is False and set_while_paused.get("paused") is True
+              and "x-while-paused" not in paused_after_set.get("headers", {}),
+              (set_while_paused, paused_after_set))
+
+        command(f"cra://debug?headerBanner=dismiss&tab={hdr_tab}")
+        dismissed_paused = eventually(lambda: (lambda s: s if any(p["tabId"] == hdr_tab and p.get("shown") == "strip" and p.get("paused") is True for w in s["windows"] for p in w["panes"]) else None)(read_banner_state()))
+        command(f"cra://debug?headerBanner=expand&tab={hdr_tab}")
+        expanded_paused = eventually(lambda: (lambda s: s if any(p["tabId"] == hdr_tab and p.get("shown") == "banner" and p.get("paused") is True for w in s["windows"] for p in w["panes"]) else None)(read_banner_state()))
+        check("dismiss and expand preserve paused state on the scoped pane",
+              dismissed_paused is not None and expanded_paused is not None, (dismissed_paused, expanded_paused))
+
+        command(f"cra://debug?headerBanner=resume&tab={hdr_tab}")
+        eventually(lambda: any(p["tabId"] == hdr_tab and p.get("paused") is False for w in read_banner_state()["windows"] for p in w["panes"]))
+        resumed_echo = eventually(lambda: (lambda r: r if r.get("body", {}).get("headers", {}).get("x-canary-env") == "canary-e2e"
+                                           and r.get("body", {}).get("headers", {}).get("x-while-paused") == "saved-paused"
+                                           and r.get("resp") == "overridden" else None)(
+            js(hdr_tab, "fetch('/api/headers-echo?step=resumed').then(async r => ({body: await r.json(), resp: r.headers.get('x-origin-resp')}))")))
+        resumed_list = value(client.tool("browser_headers", action="list"))
+        check("resuming header overrides re-enables all stored rules immediately",
+              resumed_echo is not None and resumed_list.get("paused") is None, (resumed_echo, resumed_list))
+        value(client.tool("browser_headers", action="clear", id="e2e-while-paused"))
+
+        value(other_client.tool("tab_close", tabId=other_tab))
+    finally:
+        other_client.close()
+    rules_file = profile / "NetworkFilters/rules.json"
+    check("browser_headers rules are never written to NetworkFilters/rules.json",
+          not rules_file.exists() or ("x-canary-env" not in rules_file.read_text() and "headerRules" not in rules_file.read_text()))
+    # The header bridge talks only to Cra's own native hosts (children of the Cra process). Another
+    # process of the same user, like this test, is dropped as it connects, before it can answer a
+    # tab probe or be sent the sentinel (PR #1721).
+    bridge_paths = [p for p in (Path(tempfile.gettempdir()) / f"cra-hdr-{process.pid}.sock",
+                                *profile.rglob(f"hdr-{process.pid}.sock")) if p.exists()]
+    check("the header bridge socket is there while rules are active", bool(bridge_paths), str(tempfile.gettempdir()))
+    stranger = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    stranger.settimeout(5)
+    try:
+        stranger.connect(str(bridge_paths[0]))
+        stranger_read = stranger.recv(4)
+    except socket.timeout:
+        stranger_read = "kept open"
+    except ConnectionResetError:
+        stranger_read = b""
+    finally:
+        stranger.close()
+    check("the header bridge drops a same-user process that Cra didn't start", stranger_read == b"", repr(stranger_read))
+    bad_err = failure(client.tool("browser_headers", action="set", id="bad-filter", domains=["*"], urlFilter="||*", requestHeaders={"X-Bad": "1"}))
+    hdr_list = value(client.tool("browser_headers", action="list"))
+    check("browser_headers rolls back a rejected DNR rule and preserves existing rules",
+          bool(bad_err) and [r["id"] for r in hdr_list.get("rules", [])] == ["e2e"] and not hdr_list.get("conflicts"),
+          (bad_err, hdr_list))
+    hdr_clear = value(client.tool("browser_headers", action="clear"))
+    check("browser_headers clear confirms removal",
+          hdr_clear.get("applied") is True and hdr_clear.get("ruleCount") == 0, hdr_clear)
+    value(client.tool("page_network", tabId=hdr_tab, clear=True))
+    hdr_after_clear = js(hdr_tab, "fetch('/api/headers-echo?step=2').then(async r => ({body: await r.json(), resp: r.headers.get('x-origin-resp')}))")
+    hdr_after_reqs = eventually(lambda: [r for r in value(client.tool("page_network", tabId=hdr_tab))["requests"] if "/api/headers-echo?step=2" in r["url"]])
+    hdr_after_detail = value(client.tool("page_network", tabId=hdr_tab, id=hdr_after_reqs[-1]["id"]))
+    check("cleared browser_headers stops injecting, restores origin response header, and resumes redaction",
+          "x-canary-env" not in hdr_after_clear.get("body", {}).get("headers", {})
+          and hdr_after_clear.get("resp") == "original"
+          and hdr_after_detail.get("responseHeaders", {}).get("x-origin-resp") == "…",
+          (hdr_after_clear, hdr_after_detail))
+    check("browser_headers test tab closes cleanly", value(client.tool("tab_close", tabId=hdr_tab)).get("status") == "closed")
 
     # Opt-in pre-navigation capture on tab_open (normal, split, and windowless clean+viewport) and page_navigate.
     cap_open = value(client.tool("tab_open", url=url + "/pre-capture-redirect?token=start_secret", captureNetwork=True))
@@ -1595,8 +2168,13 @@ try:
     # steps in a shown tab had the whole pill, so a step out of sight shrinks it). The copy may be on screen by now
     # (activate=true above brings it forward), and an agent's tab the user watches keeps the whole pill (#1161), so
     # nobody watches here.
-    command("cra://debug?mcpWatched=never")
-    time.sleep(.5)
+    def set_watched(mode):
+        marker = "mcp watched: " + mode
+        before = (folder / "browser.log").read_text(errors="replace").count(marker)
+        command("cra://debug?mcpWatched=" + mode)
+        eventually(lambda: (folder / "browser.log").read_text(errors="replace").count(marker) > before)
+
+    set_watched("never")
     out_of_sight = value(client.tool("tab_open", url=url + "/agent.html?out-of-sight"))["tabId"]
     value(client.tool("page_click", tabId=out_of_sight, selector="#bottom"))
     looks = [l for l in (folder / "browser.log").read_text(errors="replace").splitlines() if "mcp pill look:" in l]
@@ -1607,14 +2185,15 @@ try:
     # by a smooth scroll the user can follow (not a jump), and a wheel scroll is paced under the
     # cursor. This copy is behind other apps, so the shown tab is counted as watched.
     value(client.tool("tab_show", tabId=tab))
-    command("cra://debug?mcpWatched=on")
+    set_watched("on")
     js(tab, "scrollTo(0, 0); window.scrolls = []; addEventListener('scroll', () => window.scrolls.push(Math.round(scrollY))); 1")
+    watched_log_start = len((folder / "browser.log").read_text(errors="replace"))
     value(client.tool("page_click", tabId=tab, selector="#bottom"))
-    log = (folder / "browser.log").read_text(errors="replace")
+    watched_log = (folder / "browser.log").read_text(errors="replace")[watched_log_start:]
     check("a watched click below the fold still clicks", "bottom clicked" in events(tab)[-1:])
-    check("the cursor shows over the watched tab", "mcp cursor: shown over the watched tab" in log)
+    check("the cursor shows over the watched tab", "mcp cursor: shown over the watched tab" in watched_log)
     check("a watched page scrolls to a target out of view, with the cursor on it",
-          "mcp cursor: the page scrolls to the target" in log and "mcp cursor: scrolling" in log)
+          "mcp cursor: the page scrolls to the target" in watched_log and "mcp cursor: scrolling" in watched_log)
     scrolls = js(tab, "window.scrolls")
     check("the watched scroll is smooth, not one jump", len(set(scrolls)) >= 4, scrolls)
     js(tab, "window.scrolls = []; 1")
@@ -1626,8 +2205,7 @@ try:
     pill_log = lambda: (folder / "browser.log").read_text(errors="replace")
     check("the tab the user looks at gets the whole pill", "mcp pill look: full" in pill_log())
     # A step in a tab out of sight: back to the face; a click on the face opens the whole pill.
-    command("cra://debug?mcpWatched=never")
-    time.sleep(.5)
+    set_watched("never")
     faces = pill_log().count("mcp pill look: face")
     out_of_sight = value(client.tool("tab_open", url=url + "/agent.html?out-of-sight-again"))["tabId"]
     value(client.tool("page_click", tabId=out_of_sight, selector="#bottom"))
@@ -1636,7 +2214,7 @@ try:
     command("cra://debug?mcpPill=open")
     check("a click on the face opens the whole pill",
           eventually(lambda: "mcp pill: opened from the face" in pill_log() and pill_log().count("mcp pill look: full") > fulls))
-    command("cra://debug?mcpWatched=off")
+    set_watched("off")
     # The ×: the pill stays away while this agent works on, and ⌘. still takes over.
     command("cra://debug?mcpPill=close")
     check("the × puts the pill away", eventually(lambda: "mcp pill: closed until the session ends" in pill_log()))
@@ -1654,6 +2232,87 @@ try:
     again = Client()
     check("the stopped agent can connect again", isinstance(value(again.tool("tabs_list")), list))
     again.close(); bystander.close()
+
+    # Issue #1833: an agent that opens a fresh MCP connection for each tool call must keep its face,
+    # sidebar card and space face steady across connections for `linger`, without blinking on and off;
+    # Take Over still clears them at once.
+    c_open = Client()
+    ephemeral_tab = value(c_open.tool("tab_open", url=url + "/agent.html?ephemeral"))["tabId"]
+    c_open.close()
+    command("cra://debug?mcpSidebarMark=spaceFace")
+    command("cra://debug?mcpAgentCard=on")
+    eventually(lambda: "mcp agent card: on" in (folder / "browser.log").read_text(errors="replace"))
+    log_before_ephemeral = len((folder / "browser.log").read_text(errors="replace"))
+    c_wait = Client()
+    value(c_wait.tool("page_wait", tabId=ephemeral_tab))
+    c_wait.close()
+    eventually(lambda: "mcp faces: 1 tab" in (folder / "browser.log").read_text(errors="replace")[log_before_ephemeral:])
+    c_click = Client()
+    value(c_click.tool("page_click", tabId=ephemeral_tab, selector="#bottom"))
+    c_click.close()
+    for step in (
+        lambda c: c.tool("page_screenshot", tabId=ephemeral_tab),
+        lambda c: c.tool("page_history", tabId=ephemeral_tab, action="reload"),
+        lambda c: c.tool("page_screenshot", tabId=ephemeral_tab),
+    ):
+        time.sleep(0.25)
+        conn = Client()
+        res = step(conn)
+        assert "result" in res and not res["result"]["isError"], res
+        conn.close()
+    time.sleep(0.4)
+    ephemeral_log = (folder / "browser.log").read_text(errors="replace")[log_before_ephemeral:]
+    check("ephemeral per-call connections keep the tab face without blinking off",
+          "mcp faces: 1 tab" in ephemeral_log and "mcp faces: 0 tabs" not in ephemeral_log,
+          [l for l in ephemeral_log.splitlines() if "mcp faces:" in l])
+    command("cra://debug?spaceDock=ephemeral")
+    check("ephemeral per-call connections keep the space dock face",
+          eventually(lambda: any("space dock ephemeral:" in l and "+agent@" in l
+                                 for l in (folder / "browser.log").read_text(errors="replace")[log_before_ephemeral:].splitlines())))
+    command("cra://debug?agentCards=ephemeral")
+    check("ephemeral per-call connections keep the sidebar card",
+          eventually(lambda: "agent cards ephemeral: 'cra-agent is" in (folder / "browser.log").read_text(errors="replace")[log_before_ephemeral:]))
+    log_before_takeover = len((folder / "browser.log").read_text(errors="replace"))
+    command("cra://debug?mcpPill=takeover")
+    check("Take Over clears lingering ephemeral faces immediately",
+          eventually(lambda: "mcp faces: 0 tabs" in (folder / "browser.log").read_text(errors="replace")[log_before_takeover:], 3))
+    command("cra://debug?agentCards=ephemeral-takeover")
+    check("Take Over clears lingering ephemeral cards immediately",
+          eventually(lambda: "agent cards ephemeral-takeover: none" in (folder / "browser.log").read_text(errors="replace")[log_before_takeover:], 3))
+
+    # Forget while an ephemeral session is lingering must clear face, pill, and card immediately.
+    log_before_forget = len((folder / "browser.log").read_text(errors="replace"))
+    c_forget = Client("preapproved-agent")
+    value(c_forget.tool("page_click", tabId=ephemeral_tab, selector="#bottom"))
+    c_forget.close()
+    eventually(lambda: "mcp faces: 1 tab" in (folder / "browser.log").read_text(errors="replace")[log_before_forget:])
+    command("cra://debug?mcpForget=preapproved-agent")
+    check("Forget clears lingering ephemeral faces immediately",
+          eventually(lambda: "mcp faces: 0 tabs" in (folder / "browser.log").read_text(errors="replace")[log_before_forget:], 3))
+    command("cra://debug?agentCards=ephemeral-forget")
+    check("Forget clears lingering ephemeral cards immediately",
+          eventually(lambda: "agent cards ephemeral-forget: none" in (folder / "browser.log").read_text(errors="replace")[log_before_forget:], 3))
+    command("cra://debug?mcpPillLook=ephemeral-forget")
+    check("Forget clears lingering pill immediately",
+          eventually(lambda: "mcp pill look ephemeral-forget: none" in (folder / "browser.log").read_text(errors="replace")[log_before_forget:], 3))
+    check("Forget removes the agent from saved approvals", eventually(lambda: saved_agent("preapproved-agent") is None))
+
+    # Natural disconnect of a windowless tab never leaves orphan faces or cards.
+    log_before_wl = len((folder / "browser.log").read_text(errors="replace"))
+    c_wl = Client()
+    wl_tab = value(c_wl.tool("tab_open", url=url + "/agent.html?wl-ephemeral", windowless=True))["tabId"]
+    value(c_wl.tool("page_wait", tabId=wl_tab))
+    value(c_wl.tool("page_click", tabId=wl_tab, selector="#bottom"))
+    c_wl.close()
+    check("windowless ephemeral disconnect clears its card, pill, and leaves no orphan tab face",
+          eventually(lambda: (
+              command("cra://debug?agentCards=wl-ephemeral") is None
+              and command("cra://debug?mcpPillLook=wl-ephemeral") is None
+              and "agent cards wl-ephemeral: none" in (folder / "browser.log").read_text(errors="replace")[log_before_wl:]
+              and "mcp pill look wl-ephemeral: none" in (folder / "browser.log").read_text(errors="replace")[log_before_wl:]
+          ), 5)
+          and "mcp faces: 1 tab" not in (folder / "browser.log").read_text(errors="replace")[log_before_wl:])
+
     command("cra://debug?mcpApprovesAgents=on")
     command("cra://debug?quit=1")
     check("Cra quits cleanly after saving MCP settings", process.wait(timeout=20) == 0)

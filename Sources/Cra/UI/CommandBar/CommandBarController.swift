@@ -24,8 +24,11 @@ final class CommandBarController {
 
     var fieldTextVersion = 0
 
-    /// Pushed text arrives selected (a prefill); false puts the caret after it.
+    /// Pushed text arrives selected (a prefill); false puts the caret after it, or at `fieldTextCaret`.
     var fieldTextSelected = true
+
+    /// Where the caret goes in pushed text that isn't selected: the developer bar's caret, carried into the panel (#1736).
+    var fieldTextCaret: Int?
 
     var allowCompletion = true
 
@@ -141,12 +144,11 @@ extension CommandBarController {
 
     func open(mode: CommandBarMode, prefill: String?, group: UUID? = nil) {
         openings += 1
-        engine.resetIndex()
-        // Its keys are built off the main thread while the bar comes up (#617).
-        engine.prepareIndex()
-        // The embedding helper's GGUF cold-start (seconds) moves before the first keystroke:
-        // idle-exit is the memory design, prewarm is the latency answer (打字卡顿 2026-11-30).
-        EmbeddingService.shared.prewarm()
+        let hasPrefill = !(prefill?.trimmingCharacters(in: .whitespaces).isEmpty ?? true)
+        engine.beginSession(spaceShown: spaceShown, prepareAsync: !hasPrefill) { [weak self] in
+            guard let self, self.isOpen else { return }
+            self.relist()
+        }
         searchEngineWatcher?.cancel()
         searchEngineWatcher = engine.watchSearchEngines { [weak self] in self?.relist() }
         self.mode = mode
@@ -180,12 +182,16 @@ extension CommandBarController {
     /// under it stay in view. Set before `open`.
     private var quiet: Bool { quietUntilTyped && !HomePage.listsRows(query: query, scoped: scope != nil) }
 
-    /// Text typed on the home page before the bar was open: it goes in with the caret after it, so typing goes on.
-    func typeIn(_ text: String) {
+    /// Text typed on the home page before the bar was open: it goes in with the caret after it, so typing goes on. The
+    /// developer bar's edit comes with its caret (#1736): inside the text, nothing is completed after it.
+    func typeIn(_ text: String, caret: Int? = nil) {
+        let end = (text as NSString).length
+        let at = caret.map { min(max(0, $0), end) }
         fieldText = text
         fieldTextSelected = false
+        fieldTextCaret = at
         fieldTextVersion += 1
-        update(query: text, allowCompletion: true)
+        update(query: text, allowCompletion: at == nil || at == end)
     }
 
     /// Replace the typed text (scripting / tests).
@@ -461,16 +467,8 @@ extension CommandBarController {
     /// The row Return runs and the text it takes, nil when it runs nothing.
     private var target: (Suggestion?, String)? {
         if quiet { return nil }
-        // 空字段不提交任何行（12-15）：面板丢过钥匙后 query 可能已清，而 result 还留着旧行——
-        // 回车曾把它们当第一行提交成空搜索。
-        guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
-        // 司南改（12-15，机制级；用户两报：输 mi.com 回车进了 Gmail 标签页、输路由器 IP
-        // 192.168.31.1 被记忆里的 .190 接走）：地址形态的输入，回车就是输入的地址。
-        // 补全、历史、标签页行只是列在下面的可选项，按 ↓ 明确选中才生效；第 0 行不再被
-        // 自动提交，内联补全也不再接管回车。规则只管地址（scope 与搜索路径照旧）。
-        if scope == nil, !arrowed, SuggestionEngine.looksLikeURL(query) {
-            let typedRow = result.items.first { $0.id == "typed" }
-            return (typedRow, query)
+        if case .site(let site)? = scope, result.query.isEmpty {
+            return site.homeURL.map { (nil, $0) }
         }
         let selected = result.items.indices.contains(selectedIndex) ? result.items[selectedIndex] : nil
         // No tab or action matched: Return has nowhere to go, and neither scope searches the web.
@@ -499,10 +497,16 @@ extension CommandBarController {
 
     private var noticeDismissed: Bool { store.prefs.searchSuggestionsNoticeDismissed }
 
+    /// The trailing shortcut hint offered on the field while unscoped and not arrowed onto a row;
+    /// nil for actions (Arc shows no hint on the empty field).
+    var offeredScopeHint: CommandBarScopeHint? {
+        guard scope == nil, previewText == nil, let offered = result.scope, offered != .actions else { return nil }
+        return CommandBarScopeHint(text: offered.hint, acceptsSpace: result.scopeAcceptsSpace)
+    }
+
     var showsNoticeBadge: Bool {
-        let offersSite = scope == nil && previewText == nil && result.scope != nil && result.scope != .actions
-        return SearchSuggestionsNotice.showsBadge(suggestionsOn: suggestionsOn, dismissed: noticeDismissed, bannerShown: noticePressed,
-                                                  scoped: scope != nil, offersSite: offersSite)
+        SearchSuggestionsNotice.showsBadge(suggestionsOn: suggestionsOn, dismissed: noticeDismissed, bannerShown: noticePressed,
+                                           scoped: scope != nil, offersSite: offeredScopeHint != nil)
     }
 
     var showsNoticeBanner: Bool {
@@ -540,14 +544,15 @@ extension CommandBarController {
         onNoticeLearnMore()
     }
 
-    /// Whether row `index` is a visited page's, which Arc's ✕ and ⌥⌘⌫ delete (#779).
+    /// Whether row `index` is a visited page's or an archived tab's, which Arc's ✕ and ⌥⌘⌫ delete (#779).
     func canDelete(row index: Int) -> Bool {
         guard scope == nil, result.items.indices.contains(index), !store.window().isIncognito else { return false }
-        return SuggestionDeletion.page(rowID: result.items[index].id) != nil
+        return SuggestionDeletion.deletes(rowID: result.items[index].id)
     }
 
     /// Arc's Delete Suggestion (#779): row `index` (the ✕ clicked) or the selected row (⌥⌘⌫) leaves the bar's
-    /// profile's history and the list; the selection stays on its line. false when the row isn't a visited page's.
+    /// profile's history and the list (an archived tab's row leaves the archive too); the selection stays on its line.
+    /// false when the row is neither a visited page's nor an archived tab's.
     @discardableResult
     func delete(row index: Int? = nil) -> Bool {
         let i = index ?? selectedIndex
@@ -626,7 +631,7 @@ extension CommandBarController {
         scope = nil
         searchEngineWatcher?.cancel()
         searchEngineWatcher = nil
-        engine.resetIndex()
+        engine.endSession()
         onClose()
     }
 }
@@ -656,6 +661,16 @@ final class CommandBarPanel: NSPanel {
         DispatchQueue.main.async {
             finish(NSApp.isActive ? holder(NSApp.keyWindow) : .none)
         }
+    }
+
+    /// Another app came to the front with the bar open (#551): the bar waits at the normal level, right over its own
+    /// window, so the app in front covers it as it covers that window. At the floating level it stayed over the other
+    /// app (Discord, nyx). Ordered over its window as well: a window that isn't a child of it goes in front of every
+    /// window at its new level, the other app's too.
+    func waitsBehindOtherApps(over window: NSWindow?) {
+        level = .normal
+        guard let window, window.isVisible else { return }
+        order(.above, relativeTo: window.windowNumber)
     }
 
     override var canBecomeKey: Bool { true }

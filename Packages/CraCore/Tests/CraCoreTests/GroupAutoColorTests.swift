@@ -283,7 +283,6 @@ struct GroupAutoColorTests {
         let back = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(on))
         #expect(back.groupAutoColor)
         #expect(UsageStats.reportedSettings.contains("groupAutoColor"))
-        // 司南（fork）：Max 面板是 fork 自己的，没有上游这周加的三个开关（Tidy Group Names / 分组加表情 / 分组自动配色，
-        // 都靠苹果端侧模型，默认关），所以不查设置索引里有它。
+        #expect(SettingsIndex.entries.contains { $0.page == .max && $0.title == "Add color to new tab groups" })
     }
 }

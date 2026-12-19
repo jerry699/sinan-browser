@@ -48,8 +48,14 @@ enum NowPlayingMetrics {
 
     static let tray = NowPlayingTrayLayout(collapsedHeight: collapsedHeight, expandedHeight: expandedHeight, drawerHeight: drawerHeight,
                                            gap: gap, peek: peek, peekInset: peekInset, inset: inset, ghostRow: true,
-                                           openDuration: 0.2, openCurve: (0.15, 0.85, 0.3, 1), closeDuration: 0.2,
-                                           closeCurve: (0.15, 0.85, 0.3, 1), hoverDelay: 0)
+                                           // #1818: Arc opens and folds in 0.2 s on one curve (PlayerCardMotion, fitted to giladgd's
+                                           // recording); (0.15, 0.85, 0.3, 1) was there in two frames.
+                                           openDuration: PlayerCardMotion.duration, openCurve: arcCurve,
+                                           closeDuration: PlayerCardMotion.duration, closeCurve: arcCurve, hoverDelay: 0)
+    private static var arcCurve: (Float, Float, Float, Float) {
+        let c = PlayerCardMotion.curve
+        return (Float(c.x1), Float(c.y1), Float(c.x2), Float(c.y2))
+    }
 }
 
 /// How the tray stacks and moves one style's cards (Arc's, or the island's, Discussion #761): Arc's stack either
@@ -198,7 +204,7 @@ final class NowPlayingTrayView: NSView {
     private let favicons: FaviconCache
     private var cards: [UUID: any NowPlayingCard] = [:]
     private var order: [UUID] = []
-    /// The key of each agent tab's card in `cards` (Settings ▸ Agents ▸ Agent card in the sidebar): its own, as the same
+    /// The key of each agent tab's card in `cards` (Settings ▸ AI ▸ Agents ▸ Agent card in the sidebar): its own, as the same
     /// tab can have a playing card too.
     private var agentKeys: [UUID: UUID] = [:]
     private var expanded = false
@@ -208,7 +214,7 @@ final class NowPlayingTrayView: NSView {
     /// The island's progress rows move on while the stack is open.
     private var ticker: Timer?
     private var hoverWork: DispatchWorkItem?
-    private var observation = 0
+    private let observation = ObservationGate()
     private var drawerID: UUID?
     private var colors = NowPlayingColors(themeColor: nil, dark: true)
     /// The actual last fill of a media card fading out because its page is shown.
@@ -230,7 +236,7 @@ final class NowPlayingTrayView: NSView {
         expanded = false
         drawerID = nil
         stopTicking()
-        observe()
+        observe(rearm: true)
         onCountChange?()
     }
 
@@ -239,6 +245,10 @@ final class NowPlayingTrayView: NSView {
 
     /// cra://debug's readout of each card, front first.
     var debugCards: [String] { order.reversed().compactMap { cards[$0]?.debugReadout } }
+    /// The Arc cards' title rows, front first: "alpha=<0…1, as drawn now>" (#1818).
+    var debugTitles: [String] {
+        order.reversed().compactMap { (cards[$0] as? NowPlayingCardView)?.debugTitle }
+    }
 
     init(store: SidebarStore, ui: SidebarUIState, favicons: FaviconCache) {
         self.store = store
@@ -287,16 +297,14 @@ final class NowPlayingTrayView: NSView {
                                        Int((g.greenComponent * 255).rounded()), Int((g.blueComponent * 255).rounded()), g.alphaComponent)
     }
 
-    private func observe() {
-        // A style switch observes again at once (the island also follows the artwork); the observation it
-        // replaced may still fire once, and then does nothing.
-        observation &+= 1
-        let generation = observation
+    private func observe(rearm: Bool = false) {
         var agents: [MCPAgentPresence.AgentCard] = []
-        let shown = withObservationTracking { () -> [(NowPlaying.Entry, NowPlayingCardModel)] in
+        let shown = observation.track({ () -> [(NowPlaying.Entry, NowPlayingCardModel)] in
             // Agent cards join the stack (Discussion #1123): a tab an agent works in, while its page isn't on screen.
             let onScreen = ui.nowPlaying.onScreen
-            let stack = MCPAgentPresence.cardStack(media: [], agents: ui.agentCards, onScreen: onScreen, enabled: MCPServer.shared.agentCard)
+            let stack = MCPAgentPresence.cardStack(media: [], agents: ui.agentCards, onScreen: onScreen,
+                                                 enabled: MCPServer.shared.agentCard,
+                                                 alwaysShow: MCPServer.shared.waitingHandoffTabs)
             agents = stack.compactMap { item in
                 guard case .agent(let tab) = item else { return nil }
                 return ui.agentCards.first { $0.tab == tab }
@@ -318,12 +326,7 @@ final class NowPlayingTrayView: NSView {
                 }
                 return (e, model)
             }
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                guard let self, self.observation == generation else { return }
-                self.observe()
-            }
-        }
+        }, rearm: rearm) { [weak self] in self?.observe() }
         apply(shown, agents: agents)
     }
 
@@ -370,10 +373,19 @@ final class NowPlayingTrayView: NSView {
     private func makeAgentCard(_ key: UUID, tab: UUID) -> AgentCardView {
         let card = AgentCardView(tab: tab, colors: colors, windowless: MCPServer.shared.isWindowless(tab)) { [weak self] card in
             guard let self else { return }
-            switch MCPAgentPresence.cardClick(windowless: MCPServer.shared.isWindowless(tab)) {
+            switch MCPAgentPresence.cardClick(windowless: MCPServer.shared.isWindowless(tab),
+                                              waitingHandoff: MCPServer.shared.isWaitingHandoff(tab)) {
             case .openPage:
                 CraLog.note("agent card: opens its page")
                 self.store.selectTab(tab, window: self.ui.windowID)
+            case .openHandoffWindow:
+                let menu = self.handoffCardMenu(card)
+                CraLog.note("agent card menu: " + menu.items.filter { !$0.isSeparatorItem }.map {
+                    $0.isEnabled && $0.action != nil ? $0.title : "'\($0.title)'"
+                }.joined(separator: " | "))
+                if self.debugClicking { return }
+                let top = card.isFlipped ? -4 - menu.size.height : card.bounds.maxY + 4 + menu.size.height
+                menu.popUp(positioning: nil, at: NSPoint(x: 0, y: top), in: card)
             case .offerTakeOver:
                 let menu = self.takeOverMenu(card)
                 CraLog.note("agent card menu: " + menu.items.filter { !$0.isSeparatorItem }.map {
@@ -418,6 +430,26 @@ final class NowPlayingTrayView: NSView {
         return spots.joined(separator: " ") + " moves=\(card.mouseDownCanMoveWindow ? 1 : 0)"
     }
 
+    private var frontIsland: NowPlayingIslandCardView? { order.reversed().lazy.compactMap { self.cards[$0] as? NowPlayingIslandCardView }.first }
+
+    /// cra://debug?nowPlayingHits=<label>: what a click on the front island's artwork, title, artist, times and bottom edge
+    /// lands on ("card", or the class of the view that would take it instead), and whether a press on the card can drag
+    /// the window (#1657).
+    var debugIslandHits: String {
+        guard let card = frontIsland, let frameView = window?.contentView?.superview else { return "none" }
+        let spots = card.debugSpots.map { name, p -> String in
+            let hit = frameView.hitTest(frameView.convert(card.convert(p, to: nil), from: nil))
+            return "\(name)=" + (hit === card ? "card" : hit.map { String(describing: type(of: $0)) } ?? "nothing")
+        }
+        return spots.joined(separator: " ") + " moves=\(card.mouseDownCanMoveWindow ? 1 : 0)"
+    }
+
+    /// cra://debug?nowPlayingClick=<spot>: that spot of the front island, in its window's coordinates.
+    func debugIslandSpot(_ name: String) -> NSPoint? {
+        guard let card = frontIsland, let p = card.debugSpots.first(where: { $0.0 == name })?.1 else { return nil }
+        return card.convert(p, to: nil)
+    }
+
     /// cra://debug?agentCardTakeOver=1: Take Over in the front windowless card's menu.
     func debugTakeOverAgentCard() {
         guard let card = order.reversed().lazy.compactMap({ self.cards[$0] as? AgentCardView }).first(where: \.windowless) else {
@@ -427,6 +459,26 @@ final class NowPlayingTrayView: NSView {
     }
 
     /// The menu a windowless page's card offers: the agent's words (the card may cut them), then Take Over, as on its pill.
+    private func handoffCardMenu(_ card: AgentCardView) -> NSMenu {
+        let menu = NSMenu()
+        let words = NSMenuItem(title: card.text, action: nil, keyEquivalent: "")
+        words.isEnabled = false
+        menu.addItem(words)
+        menu.addItem(.separator())
+        let openItem = NSMenuItem(title: "Open Handoff Window", action: #selector(AgentCardHandoffOpen.openHandoff(_:)), keyEquivalent: "")
+        let openTarget = AgentCardHandoffOpen(tab: card.tab)
+        openItem.target = openTarget
+        openItem.representedObject = openTarget
+        menu.addItem(openItem)
+        let take = NSMenuItem(title: AgentPill.takeOverTitle, action: #selector(AgentCardTakeOver.takeOver(_:)), keyEquivalent: ".")
+        take.keyEquivalentModifierMask = .command
+        let target = AgentCardTakeOver(tab: card.tab)
+        take.target = target
+        take.representedObject = target
+        menu.addItem(take)
+        return menu
+    }
+
     private func takeOverMenu(_ card: AgentCardView) -> NSMenu {
         let menu = NSMenu()
         let words = NSMenuItem(title: card.text, action: nil, keyEquivalent: "")
@@ -448,7 +500,8 @@ final class NowPlayingTrayView: NSView {
             if case .toggleMute = action {
                 // Arc's volume button opens the volume drawer; the tab's mute stays on its row.
                 self.drawerID = self.drawerID == id ? nil : id
-                self.place(animated: true)
+                // An accessibility press can come without the hover that opens the stack.
+                if self.expanded { self.place(animated: true) } else { self.setExpanded(true) }
                 return
             }
             self.ui.nowPlaying.perform(id, action)
@@ -661,6 +714,48 @@ final class NowPlayingCardView: NSView, NowPlayingCard {
             needsLayout = true
         }
     }
+    /// Whether the title row shows (#1818): nil until the tray first places the card.
+    private var titleShown: Bool?
+
+    /// #1818, Arc: the title row (the tab's title, Picture in Picture and ✕) rides the card's top edge as it grows, coming
+    /// out from behind the controls row as it fades in, and goes back behind it fading out as the card folds
+    /// (PlayerCardMotion). It was all there, lit and in place, the moment the card began to grow.
+    func setOpened(_ open: Bool, animated: Bool) {
+        guard titleShown != open else { return }
+        titleShown = open
+        let rows: [NSView] = [titleRow, pip, close]
+        let alpha: CGFloat = open ? 1 : 0
+        for r in rows { r.layer?.removeAnimation(forKey: Self.rideKey) }
+        guard animated else { rows.forEach { $0.alphaValue = alpha }; return }
+        let m = NowPlayingMetrics.tray
+        let c = open ? m.openCurve : m.closeCurve
+        let timing = CAMediaTimingFunction(controlPoints: c.0, c.1, c.2, c.3)
+        let duration = open ? m.openDuration : m.closeDuration
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = duration
+            ctx.timingFunction = timing
+            rows.forEach { $0.animator().alphaValue = alpha }
+        }
+        // Down is -y unless the content is flipped. The ride is additive, so a layout during it keeps the row's place.
+        let drop = CGFloat(PlayerCardMotion.titleDrop(openHeight: Double(NowPlayingMetrics.expandedHeight),
+                                                      restingHeight: Double(NowPlayingMetrics.collapsedHeight), progress: 0))
+        let down = content.isFlipped ? drop : -drop
+        for r in rows {
+            guard let layer = r.layer else { continue }
+            let ride = CABasicAnimation(keyPath: "position.y")
+            ride.isAdditive = true
+            ride.fromValue = open ? down : 0
+            ride.toValue = open ? 0 : down
+            ride.duration = duration
+            ride.timingFunction = timing
+            // Folded, the row stays down until it is shown again (out of sight by then).
+            ride.fillMode = .forwards
+            ride.isRemovedOnCompletion = open
+            layer.add(ride, forKey: Self.rideKey)
+        }
+    }
+    private static let rideKey = "playerTitleRide"
+
     var contentHidden: Bool {
         get { content.isHidden }
         set { if content.isHidden != newValue { content.isHidden = newValue } }
@@ -702,6 +797,7 @@ final class NowPlayingCardView: NSView, NowPlayingCard {
         _ = ArcTooltipAnchorView.attach(to: icon, help: L10n.tr("Back to Tab"))
         // Arc: clicking the title row (titleRowClicked) goes back to the tab.
         titleRow.addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(titleClicked)))
+        volume.exposeAsButton("Adjust Tab Volume")
         slider.isHidden = true
         slider.onChange = { v in perform(.setVolume(v)) }
         pip.isHidden = true
@@ -824,6 +920,19 @@ final class NowPlayingCardView: NSView, NowPlayingCard {
         guard frame.contains(point) else { return nil }
         return super.hitTest(point)
     }
+
+    var debugTitle: String {
+        let shown = titleRow.layer?.presentation()?.opacity ?? Float(titleRow.alphaValue)
+        // How far below its own place the row is drawn now: on the card's top edge while the card grows (#1818).
+        let drop = titleRow.layer.map { l in ((l.presentation() ?? l).position.y - l.position.y) * (content.isFlipped ? 1 : -1) } ?? 0
+        return String(format: "alpha=%.2f drop=%.1f", shown, drop == 0 ? 0 : drop)  // never "-0.0"
+    }
+
+    var debugReadout: String {
+        let glass = fill.isGlass ? " glass" + (fill.ground == .behindWindow ? "" : "/\(fill.ground.rawValue)") : ""
+        let overlay = fill.overlaySizeReadout.map { " overlay=\($0)" } ?? ""
+        return "arc h=\(Int(frame.height.rounded()))\(glass) cover=\(fill.coverReadout)\(overlay)"
+    }
 }
 
 /// The tab's favicon on the card ("Back to Tab"); a click goes back to the tab.
@@ -859,10 +968,45 @@ final class NowPlayingIconView: NSView {
 /// 20 × 16 pt pill knob (the theme's light tint on dark cards, its deep shade on light ones).
 final class NowPlayingVolumeSlider: NSView {
     var colors = NowPlayingColors(themeColor: nil, dark: true) { didSet { needsDisplay = true } }
-    var value = 1.0 { didSet { if value != oldValue { needsDisplay = true } } }
+    var value = 1.0 {
+        didSet {
+            guard value != oldValue else { return }
+            needsDisplay = true
+            NSAccessibility.post(element: self, notification: .valueChanged)
+        }
+    }
     var onChange: (Double) -> Void = { _ in }
     private(set) var isTracking = false
     private static let knob = NSSize(width: 20, height: 16)
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.slider)
+        setAccessibilityLabel("Volume")
+        setAccessibilityMinValue(0)
+        setAccessibilityMaxValue(1)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func accessibilityValue() -> Any? { NSNumber(value: value) }
+    override func accessibilityValueDescription() -> String? { "\(Int((value * 100).rounded()))%" }
+    override func setAccessibilityValue(_ newValue: Any?) {
+        if let number = newValue as? NSNumber { change(to: number.doubleValue) }
+    }
+    override func accessibilityPerformIncrement() -> Bool { change(to: value + 0.05) }
+    override func accessibilityPerformDecrement() -> Bool { change(to: value - 0.05) }
+
+    @discardableResult
+    private func change(to proposed: Double) -> Bool {
+        guard proposed.isFinite else { return false }
+        let next = max(0, min(1, proposed))
+        guard next != value else { return false }
+        value = next
+        onChange(next)
+        return true
+    }
 
     override var mouseDownCanMoveWindow: Bool { false }
 
@@ -891,8 +1035,7 @@ final class NowPlayingVolumeSlider: NSView {
 
     private func set(from event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
-        value = max(0, min(1, (p.x - Self.knob.width / 2) / max(1, bounds.width - Self.knob.width)))
-        onChange(value)
+        change(to: (p.x - Self.knob.width / 2) / max(1, bounds.width - Self.knob.width))
     }
 
     override func mouseDown(with event: NSEvent) { isTracking = true; set(from: event) }
@@ -916,6 +1059,13 @@ final class NowPlayingGhostRow: NSView {
             addSubview(iv)
         }
     }
+}
+
+@MainActor
+final class AgentCardHandoffOpen: NSObject {
+    let tab: UUID
+    init(tab: UUID) { self.tab = tab }
+    @objc func openHandoff(_ sender: Any?) { MCPServer.shared.openHandoffWindow(tab: tab) }
 }
 
 /// Take Over in a windowless page's card menu (Discussion #1123).

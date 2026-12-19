@@ -15,6 +15,13 @@ struct MCPProtocolTests {
         }
     }
 
+    @Test func actionableWaitNeedsASelector() {
+        let args = ["tabId": "id", "state": "actionable"]
+        #expect(!MCPProtocol.validate(name: "page_wait", arguments: args))
+        #expect(MCPProtocol.validate(name: "page_wait", arguments: ["tabId": "id", "selector": "#go", "state": "actionable"]))
+        #expect(!MCPProtocol.validate(name: "page_wait", arguments: ["tabId": "id", "selector": "#go", "state": "unknown"]))
+    }
+
     @Test func toolArguments() {
         #expect(MCPProtocol.validate(name: "tabs_list", arguments: [:]))
         #expect(!MCPProtocol.validate(name: "tabs_list", arguments: ["extra": "x"]))
@@ -57,6 +64,17 @@ struct MCPProtocolTests {
         #expect(properties["ref"]?["maxLength"] as? Int == 100)
         #expect(properties["ref"]?["description"] as? String != nil)
         #expect(properties["offset"]?["type"] as? String == "integer")
+        #expect(properties["selector"]?["type"] as? String == "string")
+        #expect(properties["selector"]?["maxLength"] as? Int == 2048)
+        #expect(properties["selector"]?["description"] as? String != nil)
+        #expect(MCPProtocol.validate(name: "page_read", arguments: ["tabId": "id", "selector": "#article"]))
+        #expect(MCPProtocol.validate(name: "page_read", arguments: ["tabId": "id", "selector": "#article", "offset": 20_000]))
+        #expect(MCPProtocol.problem(name: "page_read", arguments: ["tabId": "id", "ref": "e-1", "selector": "#article"]) == "Give one target: ref or selector.")
+        #expect(MCPProtocol.problem(name: "page_read", arguments: ["tabId": "id", "ref": "e-1", "selector": "#article", "offset": 0]) == "Give one target: ref or selector.")
+        #expect(MCPProtocol.problem(name: "page_read", arguments: ["tabId": "id", "selector": ""]) == "selector must be 1–2048 bytes.")
+        #expect(MCPProtocol.problem(name: "page_read", arguments: ["tabId": "id", "selector": String(repeating: "a", count: 2049)]) == "selector must be 1–2048 bytes.")
+        #expect(MCPProtocol.problem(name: "page_read", arguments: ["tabId": "id", "selector": "a" + String(repeating: "é", count: 1024)]) == "selector must be 1–2048 bytes.")
+        #expect(MCPProtocol.problem(name: "page_read", arguments: ["tabId": "id", "selector": 42]) == "selector must be a string.")
     }
 
     /// Two agents, each with windowless pages: a page is its connection's alone (only it lists and closes it), so
@@ -101,7 +119,7 @@ struct MCPProtocolTests {
         #expect(MCPProtocol.validate(name: "page_drag", arguments: ["tabId": "id", "ref": "r1", "targetSelector": "#drop"]))
         #expect(!MCPProtocol.validate(name: "page_drag", arguments: ["tabId": "id", "selector": "#a", "targetSelector": ""]))
         #expect(!MCPProtocol.validate(name: "page_drag", arguments: ["tabId": "id", "selector": "#a", "targetSelector": String(repeating: "a", count: 2049)]))
-        #expect(MCPProtocol.problem(name: "page_drag", arguments: ["tabId": "id", "ref": "r1"]) == "page_drag needs targetSelector, or a path.")
+        #expect(MCPProtocol.problem(name: "page_drag", arguments: ["tabId": "id", "ref": "r1"]) == "page_drag needs targetRef or targetSelector, or a path.")
         #expect(MCPProtocol.problem(name: "page_drag", arguments: ["tabId": "id", "targetSelector": "#drop"]) == "page_drag needs a target: ref or selector.")
         #expect(MCPProtocol.validate(name: "download_status", arguments: ["tabId": "id", "downloadId": "d"]))
         #expect(!MCPProtocol.validate(name: "download_cancel", arguments: ["tabId": "id"]))
@@ -147,18 +165,35 @@ struct MCPProtocolTests {
         #expect(MCPProtocol.problem(name: "page_console", arguments: ["tabId": "id", "id": 1.5]) == "id must be a whole number.")
         #expect(MCPProtocol.problem(name: "page_console", arguments: ["tabId": "id", "id": true]) == "id must be a whole number.")
         #expect(MCPProtocol.problem(name: "page_console", arguments: ["tabId": "id", "id": "1"]) == "id must be a whole number.")
-        #expect(MCPProtocol.problem(name: "page_console", arguments: ["tabId": "id", "id": 1, "level": "error"]) == "id doesn't go with level or clear.")
-        #expect(MCPProtocol.problem(name: "page_console", arguments: ["tabId": "id", "id": 1, "level": "all"]) == "id doesn't go with level or clear.")
-        #expect(MCPProtocol.problem(name: "page_console", arguments: ["tabId": "id", "id": 1, "clear": true]) == "id doesn't go with level or clear.")
-        #expect(MCPProtocol.problem(name: "page_console", arguments: ["tabId": "id", "id": 1, "clear": false]) == "id doesn't go with level or clear.")
+        #expect(MCPProtocol.validate(name: "page_console", arguments: ["tabId": "id", "sinceId": 0]))
+        #expect(MCPProtocol.validate(name: "page_console", arguments: ["tabId": "id", "sinceId": 1_000_000_000]))
+        #expect(MCPProtocol.validate(name: "page_console", arguments: ["tabId": "id", "sinceId": 5, "level": "warning"]))
+        #expect(MCPProtocol.validate(name: "page_console", arguments: ["tabId": "id", "sinceId": 5, "clear": false]))
+        #expect(MCPProtocol.problem(name: "page_console", arguments: ["tabId": "id", "sinceId": -1]) == "sinceId must be at least 0.")
+        #expect(MCPProtocol.problem(name: "page_console", arguments: ["tabId": "id", "sinceId": 1_000_000_001]) == "sinceId must be at most 1000000000.")
+        #expect(MCPProtocol.problem(name: "page_console", arguments: ["tabId": "id", "sinceId": 1.5]) == "sinceId must be a whole number.")
+        #expect(MCPProtocol.problem(name: "page_console", arguments: ["tabId": "id", "sinceId": true]) == "sinceId must be a whole number.")
+        #expect(MCPProtocol.problem(name: "page_console", arguments: ["tabId": "id", "sinceId": "1"]) == "sinceId must be a whole number.")
+        #expect(MCPProtocol.problem(name: "page_console", arguments: ["tabId": "id", "sinceId": 0, "clear": true]) == "sinceId doesn't go with clear=true.")
+        #expect(MCPProtocol.problem(name: "page_console", arguments: ["tabId": "id", "sinceId": 5, "clear": true]) == "sinceId doesn't go with clear=true.")
+        #expect(MCPProtocol.problem(name: "page_console", arguments: ["tabId": "id", "id": 1, "level": "error"]) == "id doesn't go with level, clear or sinceId.")
+        #expect(MCPProtocol.problem(name: "page_console", arguments: ["tabId": "id", "id": 1, "level": "all"]) == "id doesn't go with level, clear or sinceId.")
+        #expect(MCPProtocol.problem(name: "page_console", arguments: ["tabId": "id", "id": 1, "clear": true]) == "id doesn't go with level, clear or sinceId.")
+        #expect(MCPProtocol.problem(name: "page_console", arguments: ["tabId": "id", "id": 1, "clear": false]) == "id doesn't go with level, clear or sinceId.")
+        #expect(MCPProtocol.problem(name: "page_console", arguments: ["tabId": "id", "id": 1, "sinceId": 0]) == "id doesn't go with level, clear or sinceId.")
+        #expect(MCPProtocol.problem(name: "page_console", arguments: ["tabId": "id", "id": 1, "sinceId": 5]) == "id doesn't go with level, clear or sinceId.")
         let consoleTool = try #require(MCPProtocol.tools.first { $0["name"] as? String == "page_console" })
         let consoleSchema = try #require(consoleTool["inputSchema"] as? [String: Any])
         let consoleProps = try #require(consoleSchema["properties"] as? [String: [String: Any]])
         #expect(consoleProps["id"]?["type"] as? String == "integer")
         #expect(consoleProps["id"]?["minimum"] as? Int == 1)
         #expect(consoleProps["id"]?["maximum"] as? Int == 1_000_000_000)
+        #expect(consoleProps["sinceId"]?["type"] as? String == "integer")
+        #expect(consoleProps["sinceId"]?["minimum"] as? Int == 0)
+        #expect(consoleProps["sinceId"]?["maximum"] as? Int == 1_000_000_000)
         #expect(MCPProtocol.validate(name: "page_network", arguments: ["tabId": "id"]))
-        #expect(MCPProtocol.validate(name: "page_network", arguments: ["tabId": "id", "writesOnly": true, "clear": false, "resourceTypes": ["fetch", "XHR"]]))
+        #expect(MCPProtocol.validate(name: "page_network", arguments: ["tabId": "id", "writesOnly": true, "failedOnly": true, "clear": false, "resourceTypes": ["fetch", "XHR"]]))
+        #expect(MCPProtocol.validate(name: "page_network", arguments: ["tabId": "id", "failedOnly": false]))
         #expect(MCPProtocol.validate(name: "page_network", arguments: ["tabId": "id", "id": 1]))
         #expect(MCPProtocol.validate(name: "page_network", arguments: ["tabId": "id", "id": 1_000_000_000, "body": true]))
         #expect(MCPProtocol.validate(name: "page_network", arguments: ["tabId": "id", "id": 42, "body": false]))
@@ -169,10 +204,14 @@ struct MCPProtocolTests {
         #expect(MCPProtocol.problem(name: "page_network", arguments: ["tabId": "id", "body": true]) == "body needs id.")
         #expect(MCPProtocol.problem(name: "page_network", arguments: ["tabId": "id", "body": false]) == "body needs id.")
         #expect(MCPProtocol.problem(name: "page_network", arguments: ["tabId": "id", "body": "true"]) == "body must be true or false.")
-        #expect(MCPProtocol.problem(name: "page_network", arguments: ["tabId": "id", "id": 1, "writesOnly": true]) == "id doesn't go with writesOnly, clear or resourceTypes.")
-        #expect(MCPProtocol.problem(name: "page_network", arguments: ["tabId": "id", "id": 1, "writesOnly": false]) == "id doesn't go with writesOnly, clear or resourceTypes.")
-        #expect(MCPProtocol.problem(name: "page_network", arguments: ["tabId": "id", "id": 1, "clear": true]) == "id doesn't go with writesOnly, clear or resourceTypes.")
-        #expect(MCPProtocol.problem(name: "page_network", arguments: ["tabId": "id", "id": 1, "resourceTypes": ["XHR"]]) == "id doesn't go with writesOnly, clear or resourceTypes.")
+        #expect(MCPProtocol.problem(name: "page_network", arguments: ["tabId": "id", "failedOnly": "true"]) == "failedOnly must be true or false.")
+        #expect(MCPProtocol.problem(name: "page_network", arguments: ["tabId": "id", "failedOnly": 1]) == "failedOnly must be true or false.")
+        #expect(MCPProtocol.problem(name: "page_network", arguments: ["tabId": "id", "id": 1, "writesOnly": true]) == "id doesn't go with writesOnly, failedOnly, clear or resourceTypes.")
+        #expect(MCPProtocol.problem(name: "page_network", arguments: ["tabId": "id", "id": 1, "writesOnly": false]) == "id doesn't go with writesOnly, failedOnly, clear or resourceTypes.")
+        #expect(MCPProtocol.problem(name: "page_network", arguments: ["tabId": "id", "id": 1, "failedOnly": true]) == "id doesn't go with writesOnly, failedOnly, clear or resourceTypes.")
+        #expect(MCPProtocol.problem(name: "page_network", arguments: ["tabId": "id", "id": 1, "failedOnly": false]) == "id doesn't go with writesOnly, failedOnly, clear or resourceTypes.")
+        #expect(MCPProtocol.problem(name: "page_network", arguments: ["tabId": "id", "id": 1, "clear": true]) == "id doesn't go with writesOnly, failedOnly, clear or resourceTypes.")
+        #expect(MCPProtocol.problem(name: "page_network", arguments: ["tabId": "id", "id": 1, "resourceTypes": ["XHR"]]) == "id doesn't go with writesOnly, failedOnly, clear or resourceTypes.")
         for badTypes: Any in [[], ["   "], [""], [String(repeating: "a", count: 33)], Array(repeating: "XHR", count: 21), [42], "XHR"] {
             let msg = MCPProtocol.problem(name: "page_network", arguments: ["tabId": "id", "resourceTypes": badTypes])
             #expect(msg == "resourceTypes must be 1–20 non-empty resource type names.")
@@ -180,6 +219,10 @@ struct MCPProtocolTests {
         let networkTool = try #require(MCPProtocol.tools.first { $0["name"] as? String == "page_network" })
         let networkSchema = try #require(networkTool["inputSchema"] as? [String: Any])
         let networkProps = try #require(networkSchema["properties"] as? [String: [String: Any]])
+        #expect(Set(networkProps.keys) == ["tabId", "writesOnly", "failedOnly", "resourceTypes", "clear", "id", "body"])
+        #expect(networkProps["failedOnly"]?["type"] as? String == "boolean")
+        #expect((networkProps["failedOnly"]?["description"] as? String)?.isEmpty == false)
+        #expect((networkTool["description"] as? String)?.contains("failedOnly") == true)
         #expect(networkProps["id"]?["type"] as? String == "integer")
         #expect(networkProps["id"]?["minimum"] as? Int == 1)
         #expect(networkProps["id"]?["maximum"] as? Int == 1_000_000_000)
@@ -188,6 +231,18 @@ struct MCPProtocolTests {
         #expect(networkProps["resourceTypes"]?["maxItems"] as? Int == 20)
         #expect((networkProps["resourceTypes"]?["items"] as? [String: Any])?["maxLength"] as? Int == 32)
         #expect(MCPProtocol.validate(name: "page_snapshot", arguments: ["tabId": "id", "interactive": true, "query": "search"]))
+        let snapshotTool = try #require(MCPProtocol.tools.first { $0["name"] as? String == "page_snapshot" })
+        let snapshotSchema = try #require(snapshotTool["inputSchema"] as? [String: Any])
+        let snapshotProps = try #require(snapshotSchema["properties"] as? [String: [String: Any]])
+        #expect(snapshotProps["rootRef"]?["type"] as? String == "string")
+        #expect(snapshotProps["rootRef"]?["maxLength"] as? Int == 100)
+        #expect(MCPProtocol.validate(name: "page_snapshot", arguments: ["tabId": "id", "rootRef": "e-abc-1"]))
+        #expect(MCPProtocol.validate(name: "page_snapshot", arguments: ["tabId": "id", "rootRef": "e-abc-1", "interactive": true, "query": "save"]))
+        #expect(MCPProtocol.validate(name: "page_snapshot", arguments: ["tabId": "id", "rootRef": "e-abc-1", "interactive": true, "query": "save", "offset": 10]))
+        #expect(MCPProtocol.problem(name: "page_snapshot", arguments: ["tabId": "id", "rootRef": ""]) == "rootRef is not one page_snapshot returned.")
+        #expect(MCPProtocol.problem(name: "page_snapshot", arguments: ["tabId": "id", "rootRef": String(repeating: "x", count: 101)]) == "rootRef is not one page_snapshot returned.")
+        #expect(MCPProtocol.problem(name: "page_snapshot", arguments: ["tabId": "id", "rootRef": 42]) == "rootRef must be a string.")
+        #expect(MCPProtocol.problem(name: "page_snapshot", arguments: ["tabId": "id", "rootRef": true]) == "rootRef must be a string.")
         #expect(MCPProtocol.validate(name: "tab_open", arguments: ["url": "https://a.b", "space": "Work", "select": true, "activate": false]))
         #expect(MCPProtocol.validate(name: "tab_open", arguments: ["url": "https://a.b", "captureNetwork": true]))
         #expect(MCPProtocol.validate(name: "tab_open", arguments: ["url": "https://a.b", "windowless": true, "clean": true, "width": 390, "captureNetwork": true]))
@@ -213,7 +268,7 @@ struct MCPProtocolTests {
         #expect((networkTool["description"] as? String)?.contains("tab_open") == true && (networkTool["description"] as? String)?.contains("page_navigate") == true)
         #expect(MCPProtocol.validate(name: "tab_show", arguments: ["tabId": "id", "activate": true]))
         #expect(MCPProtocol.readTools.contains("page_console") && MCPProtocol.readTools.contains("page_styles") && MCPProtocol.readTools.contains("tabs_search") && !MCPProtocol.readTools.contains("page_dialog") && !MCPProtocol.readTools.contains("page_mock"))
-        #expect(MCPProtocol.tools.count == 37)
+        #expect(MCPProtocol.tools.count == 39)
         let searchTool = try #require(MCPProtocol.tools.first { $0["name"] as? String == "tabs_search" })
         let annotations = try #require(searchTool["annotations"] as? [String: Bool])
         #expect(annotations["readOnlyHint"] == true && annotations["destructiveHint"] == false)
@@ -268,10 +323,42 @@ struct MCPProtocolTests {
             #expect(MCPProtocol.dragPath(bad) == nil)
             #expect(MCPProtocol.problem(name: "page_drag", arguments: ["tabId": "id", "path": bad])?.hasPrefix("path must be") == true)
         }
-        #expect(MCPProtocol.problem(name: "page_drag", arguments: ["tabId": "id", "path": stroke, "ref": "r1"]) == "path replaces ref, selector and targetSelector: give one or the other.")
-        #expect(MCPProtocol.problem(name: "page_drag", arguments: ["tabId": "id", "path": stroke, "targetSelector": "#drop"]) == "path replaces ref, selector and targetSelector: give one or the other.")
+        #expect(MCPProtocol.problem(name: "page_drag", arguments: ["tabId": "id", "path": stroke, "ref": "r1"]) == "path replaces ref, selector, targetRef and targetSelector: give one or the other.")
+        #expect(MCPProtocol.problem(name: "page_drag", arguments: ["tabId": "id", "path": stroke, "targetSelector": "#drop"]) == "path replaces ref, selector, targetRef and targetSelector: give one or the other.")
         let schema = MCPProtocol.tools.first { $0["name"] as? String == "page_drag" }?["inputSchema"] as? [String: Any]
         #expect(schema?["required"] as? [String] == ["tabId"])
+    }
+
+    @Test func dragTargetRefArgumentsAndSchema() throws {
+        let tool = try #require(MCPProtocol.tools.first { $0["name"] as? String == "page_drag" })
+        #expect((tool["description"] as? String)?.contains("targetRef") == true)
+        let schema = try #require(tool["inputSchema"] as? [String: Any])
+        #expect(schema["required"] as? [String] == ["tabId"])
+        let properties = try #require(schema["properties"] as? [String: [String: Any]])
+        #expect(properties["targetRef"]?["type"] as? String == "string")
+        #expect(properties["targetRef"]?["maxLength"] as? Int == 100)
+        #expect((properties["targetRef"]?["description"] as? String)?.isEmpty == false)
+        #expect(properties["targetSelector"]?["maxLength"] as? Int == 2048)
+        #expect((properties["targetSelector"]?["description"] as? String)?.isEmpty == false)
+
+        #expect(MCPProtocol.validate(name: "page_drag", arguments: ["tabId": "id", "ref": "r1", "targetRef": "r2"]))
+        #expect(MCPProtocol.validate(name: "page_drag", arguments: ["tabId": "id", "selector": "#a", "targetRef": "r2"]))
+        #expect(MCPProtocol.validate(name: "page_drag", arguments: ["tabId": "id", "ref": "r1", "targetRef": "r2", "humanize": true, "changes": false]))
+        #expect(MCPProtocol.validate(name: "page_drag", arguments: ["tabId": "id", "ref": "r1", "targetSelector": "#drop"]))
+        #expect(MCPProtocol.validate(name: "page_drag", arguments: ["tabId": "id", "selector": "#a", "targetSelector": "#drop"]))
+
+        #expect(MCPProtocol.problem(name: "page_drag", arguments: ["tabId": "id", "ref": "r1", "targetRef": "r2", "targetSelector": "#drop"]) == "Give one drop target: targetRef or targetSelector.")
+        #expect(MCPProtocol.problem(name: "page_drag", arguments: ["tabId": "id", "selector": "#a", "targetRef": "r2", "targetSelector": "#drop"]) == "Give one drop target: targetRef or targetSelector.")
+        #expect(MCPProtocol.problem(name: "page_drag", arguments: ["tabId": "id", "ref": "r1"]) == "page_drag needs targetRef or targetSelector, or a path.")
+        #expect(MCPProtocol.problem(name: "page_drag", arguments: ["tabId": "id", "targetRef": "r2"]) == "page_drag needs a target: ref or selector.")
+        #expect(MCPProtocol.problem(name: "page_drag", arguments: ["tabId": "id", "ref": "r1", "selector": "#a", "targetRef": "r2"]) == "Give one target: ref, selector or x/y.")
+        let stroke: [[String: Any]] = [["x": 10, "y": 20], ["x": 30, "y": 40]]
+        #expect(MCPProtocol.problem(name: "page_drag", arguments: ["tabId": "id", "path": stroke, "targetRef": "r2"]) == "path replaces ref, selector, targetRef and targetSelector: give one or the other.")
+        #expect(MCPProtocol.problem(name: "page_drag", arguments: ["tabId": "id", "path": stroke, "ref": "r1", "targetRef": "r2"]) == "path replaces ref, selector, targetRef and targetSelector: give one or the other.")
+        for badRef in ["", String(repeating: "x", count: 101)] {
+            #expect(MCPProtocol.problem(name: "page_drag", arguments: ["tabId": "id", "ref": "r1", "targetRef": badRef]) == "targetRef is not one page_snapshot returned.")
+        }
+        #expect(MCPProtocol.problem(name: "page_drag", arguments: ["tabId": "id", "ref": "r1", "targetRef": 42]) == "targetRef must be a string.")
     }
 
     @Test func screenshotArgumentsAndSchema() throws {
@@ -376,5 +463,301 @@ struct MCPProtocolTests {
         #expect(MCPProtocol.problem(name: "page_mock", arguments: ["tabId": "id", "action": "set", "url": "/a", "status": 199]) == "status must be at least 200.")
         #expect(MCPProtocol.problem(name: "page_mock", arguments: ["tabId": "id", "action": "set", "url": "/a", "status": 600]) == "status must be at most 599.")
         #expect(MCPProtocol.problem(name: "page_mock", arguments: ["tabId": "id", "action": "set", "url": "/a", "status": true]) == "status must be a whole number.")
+    }
+
+    @Test func pageSnapshotOffsetSchemaAndValidation() throws {
+        let tool = try #require(MCPProtocol.tools.first { $0["name"] as? String == "page_snapshot" })
+        let schema = try #require(tool["inputSchema"] as? [String: Any])
+        let props = try #require(schema["properties"] as? [String: [String: Any]])
+        #expect(props["offset"]?["type"] as? String == "integer")
+        #expect(props["offset"]?["minimum"] as? Int == 0)
+        #expect(props["offset"]?["maximum"] as? Int == 10_000_000)
+        #expect((props["offset"]?["description"] as? String)?.contains("nextOffset") == true)
+
+        #expect(MCPProtocol.validate(name: "page_snapshot", arguments: ["tabId": "id"]))
+        #expect(MCPProtocol.validate(name: "page_snapshot", arguments: ["tabId": "id", "offset": 0]))
+        #expect(MCPProtocol.validate(name: "page_snapshot", arguments: ["tabId": "id", "offset": 600, "interactive": true, "query": "save"]))
+        #expect(MCPProtocol.validate(name: "page_snapshot", arguments: ["tabId": "id", "offset": 10_000_000]))
+        #expect(MCPProtocol.problem(name: "page_snapshot", arguments: ["tabId": "id", "offset": -1]) == "offset must be at least 0.")
+        #expect(MCPProtocol.problem(name: "page_snapshot", arguments: ["tabId": "id", "offset": 10_000_001]) == "offset must be at most 10000000.")
+        #expect(MCPProtocol.problem(name: "page_snapshot", arguments: ["tabId": "id", "offset": 1.5]) == "offset must be a whole number.")
+        #expect(MCPProtocol.problem(name: "page_snapshot", arguments: ["tabId": "id", "offset": true]) == "offset must be a whole number.")
+        #expect(MCPProtocol.problem(name: "page_snapshot", arguments: ["tabId": "id", "offset": "10"]) == "offset must be a whole number.")
+        #expect(props["compact"]?["type"] as? String == "boolean")
+        #expect((props["compact"]?["description"] as? String)?.contains("columns") == true)
+        #expect(MCPProtocol.validate(name: "page_snapshot", arguments: ["tabId": "id", "compact": true, "offset": 5]))
+        #expect(MCPProtocol.validate(name: "page_snapshot", arguments: ["tabId": "id", "compact": false]))
+        #expect(MCPProtocol.problem(name: "page_snapshot", arguments: ["tabId": "id", "compact": "true"]) == "compact must be true or false.")
+        #expect(MCPProtocol.problem(name: "page_snapshot", arguments: ["tabId": "id", "compact": 1]) == "compact must be true or false.")
+    }
+
+    @Test func pageSnapshotMaxElementsSchemaAndValidation() throws {
+        let tool = try #require(MCPProtocol.tools.first { $0["name"] as? String == "page_snapshot" })
+        let schema = try #require(tool["inputSchema"] as? [String: Any])
+        let props = try #require(schema["properties"] as? [String: [String: Any]])
+        #expect(props["maxElements"]?["type"] as? String == "integer")
+        #expect(props["maxElements"]?["minimum"] as? Int == 1)
+        #expect(props["maxElements"]?["maximum"] as? Int == 600)
+        #expect((props["maxElements"]?["description"] as? String)?.contains("600") == true)
+
+        #expect(MCPProtocol.validate(name: "page_snapshot", arguments: ["tabId": "id", "maxElements": 1]))
+        #expect(MCPProtocol.validate(name: "page_snapshot", arguments: ["tabId": "id", "maxElements": 50, "offset": 100, "interactive": true]))
+        #expect(MCPProtocol.validate(name: "page_snapshot", arguments: ["tabId": "id", "maxElements": 600]))
+        #expect(MCPProtocol.problem(name: "page_snapshot", arguments: ["tabId": "id", "maxElements": 0]) == "maxElements must be at least 1.")
+        #expect(MCPProtocol.problem(name: "page_snapshot", arguments: ["tabId": "id", "maxElements": -5]) == "maxElements must be at least 1.")
+        #expect(MCPProtocol.problem(name: "page_snapshot", arguments: ["tabId": "id", "maxElements": 601]) == "maxElements must be at most 600.")
+        #expect(MCPProtocol.problem(name: "page_snapshot", arguments: ["tabId": "id", "maxElements": 1.5]) == "maxElements must be a whole number.")
+        #expect(MCPProtocol.problem(name: "page_snapshot", arguments: ["tabId": "id", "maxElements": true]) == "maxElements must be a whole number.")
+        #expect(MCPProtocol.problem(name: "page_snapshot", arguments: ["tabId": "id", "maxElements": "10"]) == "maxElements must be a whole number.")
+    }
+
+    @Test func pageSnapshotViewportSchemaAndValidation() throws {
+        let tool = try #require(MCPProtocol.tools.first { $0["name"] as? String == "page_snapshot" })
+        let schema = try #require(tool["inputSchema"] as? [String: Any])
+        let props = try #require(schema["properties"] as? [String: [String: Any]])
+        #expect(props["viewport"]?["type"] as? String == "boolean")
+        #expect((props["viewport"]?["description"] as? String)?.contains("viewport") == true)
+
+        #expect(MCPProtocol.validate(name: "page_snapshot", arguments: ["tabId": "id"]))
+        #expect(MCPProtocol.validate(name: "page_snapshot", arguments: ["tabId": "id", "viewport": true]))
+        #expect(MCPProtocol.validate(name: "page_snapshot", arguments: ["tabId": "id", "viewport": false]))
+        #expect(MCPProtocol.validate(name: "page_snapshot", arguments: ["tabId": "id", "viewport": true, "interactive": true, "query": "save", "offset": 10]))
+        #expect(MCPProtocol.problem(name: "page_snapshot", arguments: ["tabId": "id", "viewport": "true"]) == "viewport must be true or false.")
+        #expect(MCPProtocol.problem(name: "page_snapshot", arguments: ["tabId": "id", "viewport": 1]) == "viewport must be true or false.")
+    }
+
+    @Test func waitNotTextTitleAndSnapshotSelectorValidation() throws {
+        let snap = try #require(MCPProtocol.tools.first { $0["name"] as? String == "page_snapshot" })
+        let snapProps = try #require((snap["inputSchema"] as? [String: Any])?["properties"] as? [String: [String: Any]])
+        #expect(snapProps["selector"]?["type"] as? String == "string")
+        #expect(MCPProtocol.validate(name: "page_snapshot", arguments: ["tabId": "id", "selector": "#panel"]))
+        #expect(MCPProtocol.problem(name: "page_snapshot", arguments: ["tabId": "id", "selector": ""]) == "selector must be 1–2048 bytes.")
+        #expect(MCPProtocol.problem(name: "page_snapshot", arguments: ["tabId": "id", "selector": "#panel", "rootRef": "e-1"]) == "Give one scope: rootRef or selector.")
+
+        let wait = try #require(MCPProtocol.tools.first { $0["name"] as? String == "page_wait" })
+        let waitProps = try #require((wait["inputSchema"] as? [String: Any])?["properties"] as? [String: [String: Any]])
+        #expect(waitProps["text"]?["type"] as? String == "string")
+        #expect(waitProps["notText"]?["type"] as? String == "string")
+        #expect(waitProps["title"]?["type"] as? String == "string")
+        #expect(waitProps["url"]?["type"] as? String == "string")
+        #expect(MCPProtocol.validate(name: "page_wait", arguments: ["tabId": "id", "text": "Ready", "notText": "Loading...", "title": "Dashboard", "url": "https://example.com/"]))
+        #expect(MCPProtocol.problem(name: "page_wait", arguments: ["tabId": "id", "text": ""]) == "text must not be empty.")
+        #expect(MCPProtocol.problem(name: "page_wait", arguments: ["tabId": "id", "notText": ""]) == "notText must not be empty.")
+        #expect(MCPProtocol.problem(name: "page_wait", arguments: ["tabId": "id", "title": ""]) == "title must not be empty.")
+        #expect(MCPProtocol.problem(name: "page_wait", arguments: ["tabId": "id", "url": ""]) == "url must not be empty.")
+    }
+
+    @Test func schemaMaxLengthMatchesValidatorAcrossAllTools() throws {
+        func baseArguments(for toolName: String, testing key: String) -> [String: Any] {
+            switch toolName {
+            case "tabs_search":
+                return ["query": "example"]
+            case "tab_open":
+                return ["url": "https://example.com"]
+            case "page_viewport":
+                return ["tabId": "id", "reset": true]
+            case "page_navigate":
+                return ["tabId": "id", "url": "https://example.com"]
+            case "page_history":
+                return ["tabId": "id", "action": "reload"]
+            case "page_evaluate":
+                return ["tabId": "id", "expression": "1"]
+            case "page_click", "page_hover", "page_styles":
+                var args: [String: Any] = ["tabId": "id"]
+                if key != "ref" && key != "selector" { args["selector"] = "#el" }
+                return args
+            case "page_scroll":
+                return ["tabId": "id", "dy": 100]
+            case "page_type":
+                return ["tabId": "id", "text": "a"]
+            case "page_fill":
+                var args: [String: Any] = ["tabId": "id", "text": "a"]
+                if key != "ref" && key != "selector" { args["selector"] = "#in" }
+                return args
+            case "page_press":
+                return ["tabId": "id", "key": "Enter"]
+            case "page_drag":
+                var args: [String: Any] = ["tabId": "id"]
+                if key == "ref" || key == "selector" {
+                    args["targetSelector"] = "#drop"
+                } else if key == "targetRef" || key == "targetSelector" {
+                    args["selector"] = "#src"
+                } else {
+                    args["selector"] = "#src"
+                    args["targetSelector"] = "#drop"
+                }
+                return args
+            case "page_upload":
+                var args: [String: Any] = ["tabId": "id", "paths": ["/tmp/a"]]
+                if key != "ref" && key != "selector" { args["selector"] = "input" }
+                return args
+            case "page_download":
+                return ["tabId": "id", "url": "https://example.com/file"]
+            case "download_status", "download_cancel":
+                return ["tabId": "id", "downloadId": "d1"]
+            case "page_select":
+                var args: [String: Any] = ["tabId": "id"]
+                if key != "ref" && key != "selector" { args["selector"] = "select" }
+                if key != "value" && key != "label" { args["value"] = "a" }
+                return args
+            case "page_dialog":
+                return ["tabId": "id", "action": "accept"]
+            case "page_batch":
+                return ["tabId": "id", "steps": [["tool": "page_read"]]]
+            case "site_notes":
+                return ["action": "set", "text": "note"]
+            case "history_search", "tabs_list":
+                return [:]
+            case "tab_move":
+                return key == "tabId" ? ["tabId": "id", "space": "Work"] : ["tabId": "id"]
+            case "tab_update":
+                return key == "tabId" ? ["tabId": "id", "title": "Title"] : ["tabId": "id"]
+            case "folder_create":
+                return ["name": "Folder"]
+            case "page_mock":
+                return ["tabId": "id", "action": "set", "url": "/api"]
+            case "tab_handoff":
+                let action = key == "reason" ? "start" : key == "handoffId" ? "resume" : "status"
+                return ["tabId": "id", "action": action]
+            case "browser_headers":
+                return ["action": "set", "domains": ["example.com"], "requestHeaders": ["X-Test": "1"]]
+            default:
+                return ["tabId": "id"]
+            }
+        }
+
+        let syntaxOnlyKeys: Set<String> = ["key", "modifiers"]
+        var checkedStringProperties = 0
+        var checkedItemMaxLengths = 0
+
+        for tool in MCPProtocol.tools {
+            let name = try #require(tool["name"] as? String)
+            let schema = try #require(tool["inputSchema"] as? [String: Any])
+            let properties = try #require(schema["properties"] as? [String: [String: Any]])
+            for (key, prop) in properties {
+                let type = try #require(prop["type"] as? String)
+                if type == "string" {
+                    if prop["enum"] != nil || syntaxOnlyKeys.contains(key) || (name == "tabs_search" && key == "section") {
+                        continue
+                    }
+                    checkedStringProperties += 1
+                    var validArgs = baseArguments(for: name, testing: key)
+                    var invalidArgs = validArgs
+                    if prop["format"] as? String == "uuid" {
+                        let maxLength = try #require(prop["maxLength"] as? Int)
+                        #expect(maxLength == 36, "\(name).\(key) uuid maxLength")
+                        validArgs[key] = "00000000-0000-4000-8000-000000000001"
+                        invalidArgs[key] = String(repeating: "a", count: maxLength + 1)
+                    } else {
+                        let limit = (prop["maxLength"] as? Int) ?? MCPProtocol.stringLimit
+                        let prefix = (name == "page_mock" && key == "url") ? "/" : ""
+                        validArgs[key] = prefix + String(repeating: "a", count: limit - prefix.count)
+                        invalidArgs[key] = prefix + String(repeating: "a", count: limit + 1 - prefix.count)
+                    }
+                    #expect(MCPProtocol.problem(name: name, arguments: validArgs) == nil,
+                            "\(name).\(key) should accept value at schema maxLength")
+                    #expect(MCPProtocol.problem(name: name, arguments: invalidArgs) != nil,
+                            "\(name).\(key) should reject value past schema maxLength")
+                } else if type == "array",
+                          let items = prop["items"] as? [String: Any],
+                          items["type"] as? String == "string",
+                          let itemMaxLength = items["maxLength"] as? Int {
+                    checkedItemMaxLengths += 1
+                    var validArgs = baseArguments(for: name, testing: key)
+                    var invalidArgs = validArgs
+                    let prefix = (name == "page_upload" && key == "paths") ? "/" : ""
+                    validArgs[key] = [prefix + String(repeating: "a", count: itemMaxLength - prefix.count)]
+                    invalidArgs[key] = [prefix + String(repeating: "a", count: itemMaxLength + 1 - prefix.count)]
+                    #expect(MCPProtocol.problem(name: name, arguments: validArgs) == nil,
+                            "\(name).\(key) item should accept value at schema maxLength \(itemMaxLength)")
+                    #expect(MCPProtocol.problem(name: name, arguments: invalidArgs) != nil,
+                            "\(name).\(key) item should reject value past schema maxLength \(itemMaxLength)")
+                }
+            }
+        }
+        #expect(checkedStringProperties > 50)
+        #expect(checkedItemMaxLengths == 3)
+
+        // Pin exact per-tool text and smaller-limit schemas against indiscriminate global overwrites.
+        let propsByTool = Dictionary(uniqueKeysWithValues: MCPProtocol.tools.compactMap { tool -> (String, [String: [String: Any]])? in
+            guard let name = tool["name"] as? String,
+                  let schema = tool["inputSchema"] as? [String: Any],
+                  let props = schema["properties"] as? [String: [String: Any]] else { return nil }
+            return (name, props)
+        })
+        #expect(MCPProtocol.siteNotesLimit == MCPSiteNotes.limit)
+        #expect(propsByTool["site_notes"]?["text"]?["maxLength"] as? Int == MCPProtocol.siteNotesLimit)
+        #expect(propsByTool["page_type"]?["text"]?["maxLength"] as? Int == MCPInputPlan.textLimit)
+        #expect(propsByTool["page_fill"]?["text"]?["maxLength"] as? Int == MCPInputPlan.textLimit)
+        #expect(propsByTool["page_wait"]?["text"]?["maxLength"] == nil)
+        #expect(MCPProtocol.problem(name: "page_wait", arguments: ["tabId": "id", "text": String(repeating: "a", count: MCPInputPlan.textLimit + 1)]) == nil)
+        #expect(MCPProtocol.problem(name: "page_wait", arguments: ["tabId": "id", "text": String(repeating: "a", count: MCPProtocol.stringLimit)]) == nil)
+        #expect(MCPProtocol.problem(name: "page_wait", arguments: ["tabId": "id", "text": String(repeating: "a", count: MCPProtocol.stringLimit + 1)]) != nil)
+        #expect(propsByTool["page_select"]?["value"]?["maxLength"] as? Int == 2048)
+        #expect(propsByTool["page_select"]?["label"]?["maxLength"] as? Int == 2048)
+        #expect(propsByTool["page_dialog"]?["promptText"]?["maxLength"] as? Int == 10_000)
+        #expect(propsByTool["browser_headers"]?["id"]?["maxLength"] as? Int == BrowserHeaders.maxRuleIDLength)
+    }
+
+    @Test func toolDescriptionsAndSelectorSchemasMatchRuntimeContract() throws {
+        func tool(_ name: String) throws -> [String: Any] {
+            try #require(MCPProtocol.tools.first { $0["name"] as? String == name })
+        }
+        func description(_ name: String) throws -> String {
+            try #require(try tool(name)["description"] as? String)
+        }
+        func properties(_ name: String) throws -> [String: [String: Any]] {
+            let schema = try #require(try tool(name)["inputSchema"] as? [String: Any])
+            return try #require(schema["properties"] as? [String: [String: Any]])
+        }
+
+        let waitSelectorDesc = try #require(try properties("page_wait")["selector"]?["description"] as? String)
+        #expect(waitSelectorDesc.contains("actionable"))
+        #expect(waitSelectorDesc.contains("unique"))
+        #expect(!waitSelectorDesc.contains("matching one element"))
+
+        for other in ["page_read", "page_snapshot", "page_screenshot", "page_styles",
+                      "page_click", "page_hover", "page_scroll", "page_type", "page_fill",
+                      "page_press", "page_drag", "page_upload", "page_select"] {
+            let desc = try #require(try properties(other)["selector"]?["description"] as? String)
+            #expect(desc.contains("one element"), "\(other).selector should note unique main-document match")
+        }
+
+        let tabsListDesc = try description("tabs_list")
+        for token in ["blocker", "openerTabId", "splitId", "splitPaneIndex", "splitPaneCount"] {
+            #expect(tabsListDesc.contains(token), "tabs_list description missing \(token)")
+        }
+
+        let tabOpenDesc = try description("tab_open")
+        #expect(tabOpenDesc.contains("Show what agents do"))
+        #expect(tabOpenDesc.contains("ignoring"))
+        for param in ["width", "height", "deviceScaleFactor", "mobile", "colorScheme", "handoffCapable"] {
+            #expect(tabOpenDesc.contains(param))
+        }
+
+        for pointTool in MCPProtocol.pointTools {
+            let props = try properties(pointTool)
+            #expect(props["x"]?["minimum"] as? Int == 0, "\(pointTool).x should declare minimum 0")
+            #expect(props["y"]?["minimum"] as? Int == 0, "\(pointTool).y should declare minimum 0")
+        }
+        let dragPathProps = try #require(((try properties("page_drag")["path"]?["items"] as? [String: Any])?["properties"] as? [String: [String: Any]]))
+        #expect(dragPathProps["x"]?["minimum"] as? Int == 0)
+        #expect(dragPathProps["y"]?["minimum"] as? Int == 0)
+
+        let tabCloseDesc = try description("tab_close")
+        #expect(tabCloseDesc.contains("windowless"))
+
+        let screenshotDesc = try description("page_screenshot")
+        for toolName in ["page_click", "page_hover", "page_scroll", "page_upload", "page_drag"] {
+            #expect(screenshotDesc.contains(toolName), "page_screenshot description missing \(toolName)")
+        }
+
+        let fillDesc = try description("page_fill")
+        #expect(fillDesc.contains("datetime-local"))
+
+        let snapshotDesc = try description("page_snapshot")
+        #expect(snapshotDesc.contains("every word must appear in the element's name or equal its role"))
+        let snapshotQueryDesc = try #require(try properties("page_snapshot")["query"]?["description"] as? String)
+        #expect(snapshotQueryDesc.contains("name") && snapshotQueryDesc.contains("role"))
     }
 }

@@ -1,5 +1,5 @@
 import AppKit
-import CraCEF
+import CraEngine
 import SwiftUI
 
 /// The profile chip's menu and the extensions menu (#1157).
@@ -86,22 +86,23 @@ extension LittleWindowController {
     }
 
     /// Runs extension `id` on this window's page, as its row in a normal window's menu does; its popup hangs under
-    /// the puzzle piece, right edges aligned.
-    private func runExtension(_ id: String) {
-        guard let window else { return }
+    /// the puzzle piece, right edges aligned, or from `hangingFrom` (its right edge and top, screen points): a Peek's
+    /// page run from the browser window's address field, under the button pressed there (#1891).
+    func runExtension(_ id: String, hangingFrom: NSPoint? = nil) {
+        guard let window, !ExtensionPageWindow.closeIfShowing(id: id, owner: window) else { return }
         let profile = pageProfileDirectory, incognito = isIncognito
         let available = ExtensionStore.shared.entries.filter { $0.isInstalled(inProfile: profile) }.map {
             ExtensionLaunch.Extension(id: $0.extensionID, popupPath: $0.popupPath, optionsPath: $0.optionsPath,
                                       enabled: $0.isEnabled(inProfile: profile, incognito: incognito))
         }
-        let anchor = NSPoint(x: window.frame.minX + puzzleMidX + 13, y: window.frame.maxY - LittleMetrics.barHeight)
+        let anchor = hangingFrom ?? NSPoint(x: window.frame.minX + puzzleMidX + 13, y: window.frame.maxY - LittleMetrics.barHeight)
         let onWebKitPage = browser.map { PageEngines.protectedMediaService(of: $0) != nil } ?? false
         CraLog.note("little extension \(id): run")
         func fallback(_ launch: ExtensionLaunch) {
             switch launch {
             case .nothing, .runAction: break
             case .popupWindow(let url):
-                ExtensionPageWindow.open(url: url, anchor: anchor, app: app, profilePath: ExtensionStore.profilePath(profile))
+                ExtensionPageWindow.open(url: url, anchor: anchor, app: app, owner: window, profilePath: ExtensionStore.profilePath(profile))
             case .openTab(let url): app.openInNormalWindow(url)
             }
         }
@@ -133,6 +134,9 @@ extension LittleWindowController {
 
     /// cra://debug?littleExtensions=<label>: the puzzle piece (shown or not), the menu's readout, its frame against
     /// the window's (x from the left, y down from the top), after `press` (the puzzle's click) or `run=<id>`.
+    /// cra://debug?littleGlyphs: the weights the toolbar's puzzle piece and Copy Link are drawn in (PR #1905).
+    var debugGlyphs: String { (shell.toolbarHost as? LittleToolbarView)?.debugGlyphs ?? "none" }
+
     func debugExtensions(press: Bool, click: String?, run: String?) -> String {
         var did = ""
         if let click {
@@ -203,6 +207,7 @@ extension LittleWindowController {
     private func reload(inProfile id: UUID?) -> String? {
         guard browser != nil else { return nil }
         state.profileID = id
+        state.containerID = nil  // another profile is the container's way out too (#1535)
         refreshTarget()
         let address = LittleProfileChange.address(opened: openedURL, shown: currentURL, wentOn: browser?.canGoBack == true)
         store.prefs.siteProfiles.remember(id, for: address)
@@ -220,7 +225,8 @@ extension LittleWindowController {
         if let w = old.hostWindow, w.parent === window { window?.removeChildWindow(w); w.orderOut(nil) }
         old.containerView.removeFromSuperview()
         let b = PageEngines.makeBrowser(frame: shell.page.bounds, url: url, delegate: self, incognito: false,
-                                        profilePath: store.profilePath(profile: state.profileID))
+                                        profilePath: store.container(state.containerID).map(store.containerPath)
+                                            ?? store.profilePath(profile: state.profileID))
         attach(b)
         old.close()
         if window?.isKeyWindow == true { focusPage() }
@@ -240,8 +246,8 @@ extension LittleWindowController {
 
     /// Archive the page to the Library (Arc keeps closed Little Arcs there too).
     func archivePage() {
-        // A Peek is a look at a link, not a page to keep.
-        guard hasPage, !promoted, !isPeek else { return }
+        // A Peek is a look at a link, not a page to keep. Agent handoff pages stay out of the user's Library too.
+        guard hasPage, !promoted, !isPeek, !isHandoff else { return }
         store.archiveLittleWindowPage(url: currentURL, title: browser?.currentTitle ?? state.title, profile: state.profileID)
         if let favicon, let key = FaviconKey.key(for: currentURL) { app.favicons.store(favicon, forKey: key) }
         promoted = true  // archived once; a later close must not archive again
@@ -273,7 +279,9 @@ extension LittleWindowController {
         case "clearCache": browser?.clearSiteDataAndReload(.cache)
         case "clearCookies": browser?.clearSiteDataAndReload(.cookies)
         case "clearSiteData": browser?.clearSiteDataAndReload(.siteData)
-        case "stop": browser?.stopLoading()
+        case "stop":
+            if takeOverHandoff() { return true }
+            browser?.stopLoading()
         case "zoomIn": if let label = browser?.zoomStep(in: true) { showToast(label) }
         case "zoomOut": if let label = browser?.zoomStep(in: false) { showToast(label) }
         case "resetZoom": if let label = browser?.resetZoomShowing() { showToast(label) }
@@ -300,7 +308,9 @@ extension LittleWindowController {
         case "taskManager": if browser?.runChromeCommand("IDC_TASK_MANAGER") != true { showToast(L10n.tr("Open a Page First")) }
         case "toggleDeveloperMode": if hasPage { store.settings.toggleDeveloperMode(url: currentURL) }
         case "stayOnTop": toggleStayOnTop()
-        case "promoteLittleWindow": promote(to: nil)
+        case "promoteLittleWindow":
+            expandsIntoTab = isPeek  // ⌘O on a Peek is its Expand
+            promote(to: nil)
         // Arc's Show Little Arc "Open In" Menu (⇧⌘O): the ⌄ button's list of spaces.
         case "littleWindowOpenInMenu": if hasPage, !isPeek { togglePopup() }
         // Move Tab to Space N (⌃⌘N, #86) sends the page there, as the spaces popup does (#92).
@@ -319,7 +329,8 @@ extension LittleWindowController {
              "duplicateTab", "resetTab", "muteTab", "unloadTab", "clearToday", "nextTab", "previousTab", "recentTab", "recentTabBackward",
              "recentTabAllSpaces", "recentTabAllSpacesBackward",
              "revealTab", "collapsePinned", "collapseAllFolders", "expandAllFolders", "resetSpaceTabs",
-             "addSplitView", "closeSplitPane", "separateFromSplit", "expandSplitPane", "flipSplitOrientation", "nextSplitPane", "previousSplitPane":
+             "addSplitView", "addRightSplit", "addBottomSplit", "closeSplitPane", "separateFromSplit", "expandSplitPane", "flipSplitOrientation", "nextSplitPane", "previousSplitPane",
+             "focusPaneLeft", "focusPaneRight", "focusPaneUp", "focusPaneDown":
             break
         case let id where id.hasPrefix("splitPane"): break
         default: return false
@@ -349,7 +360,6 @@ extension LittleWindowController {
     /// The toast sits 8 pt under the window's top, over the toolbar (Arc's Little Arc).
     func showToast(_ text: String, keyCap: (keys: String, after: String)? = nil, action: ShinyToast.Action? = nil) {
         guard let window, let content = window.contentView else { return }
-        slowResponseShown = false
         toast.show(text, keyCap: keyCap, action: action, page: content.convert(content.bounds, to: nil), in: window,
                    colors: LittlePalette.toast)
     }
@@ -413,7 +423,7 @@ extension LittleWindowController {
         // Its page is being asked: the answer closes it or brings it back (#944).
         guard closeQuestion == nil else { return }
         if isPeek, !closingPeek {
-            if hasPage, !promoted, let parent = peekParent {
+            if hasPage, !promoted, !closedForDownload, let parent = peekParent {
                 closedPeekBefore = parent.closedPeek
                 parent.closedPeek = (currentURL, peekSourceTab, store.clock.now)
             }
@@ -499,7 +509,7 @@ extension LittleWindowController {
                                cardImage: PeekTransition.picture(of: shell, page: closingPicture, pageRect: shell.page.frame),
                                column: controls.map { pw.convertFromScreen($0.frame) } ?? .zero,
                                columnImage: controls?.contentView.flatMap { PeekTransition.picture(of: $0) },
-                               source: source, sourceImage: nil)
+                               source: source)
         closingPicture = nil
         transition = t
         let peek = peekID

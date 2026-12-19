@@ -9,7 +9,7 @@ import QuartzCore
 /// works (and while the pointer is on it) and goes `lingers` after the last step (Settings ▸
 /// Advanced ▸ Agents, discussion #862).
 ///
-/// Two ways to show it, Settings ▸ Agents ▸ "Show the pill only on pages the agent works in" (MCPSettings.pillPerPage):
+/// Two ways to show it, Settings ▸ AI ▸ Agents ▸ "Show the pill only on pages the agent works in" (MCPSettings.pillPerPage):
 /// - Off (discussion #579): one pill per window. While the agent acts in a tab the user isn't looking at, the pill is
 ///   only the agent's face, still, where the pill would be (MCPAgentPresence.pillLook): no words, no blinking. A click
 ///   on the face opens the whole pill; ⌘. takes over either way. A switch to another tab, or to the agent's, changes
@@ -175,6 +175,8 @@ final class AgentPill {
     /// Up on screen, not going: what the glow on the agent's page comes and goes with (AgentGlow). Once Take Over
     /// is pressed the pill is going, though it stays a moment longer to show the press.
     var isUp: Bool { isShown && pill.opacity > 0 && takeOver != nil }
+    /// Session that most recently populated this pill (for targeted dismissal on Forget / explicit stop).
+    var sessionID: UUID?
     /// The pill goes: after the agent's last step, with its ×, or at once on Take Over (`tookOver`).
     var onGone: ((_ tookOver: Bool) -> Void)?
 
@@ -678,13 +680,14 @@ final class AgentPill {
         view.hitRect = look == .full ? pillRect().union(closeRect()) : pillRect()
     }
 
-    func dismiss() {
+    func dismiss(tookOver: Bool = false) {
         hide?.cancel()
         waiting?.cancel()
         waiting = nil
         hide = nil
         takeOver = nil
         close = nil
+        sessionID = nil
         opened = false
         pointerInside = false
         closeButton.opacity = 0
@@ -695,7 +698,7 @@ final class AgentPill {
         let wasAway = parked
         parked = false
         guard isShown || wasAway else { return }
-        onGone?(false)
+        onGone?(tookOver)
         guard isShown else { return }
         view.hitRect = .zero
         CATransaction.begin()

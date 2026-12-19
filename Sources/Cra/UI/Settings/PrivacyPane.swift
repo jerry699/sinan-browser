@@ -8,70 +8,117 @@ struct PrivacyPane: View {
     var body: some View {
         @Bindable var store = store
         SettingsCardPane {
-            SettingsHeader(L10n.tr("Content blocking"))
+            SettingsHeader("Content blocking")
             SettingsFeatureCard {
-                SettingsToggleRow(L10n.tr("Block ads and trackers"),
-                                  detail: L10n.tr("Requests to known ad and tracker domains are cancelled, unless the domain belongs to the site you’re on. To let one site load everything, turn it off in that site’s menu in the address bar."),
+                SettingsToggleRow("Block ads and trackers",
+                                  detail: "Blocks known ad and tracker domains. Turn it off per site.",
                                   isOn: $store.settings.blocksAdsAndTrackers)
                 if store.settings.blocksAdsAndTrackers {
                     SettingsCardDivider()
-                    SettingsPlainRow(L10n.tr("Blocking"),
+                    SettingsPlainRow("Blocking",
                                        detail: store.settings.adBlockingLevel == .strict
-                                           ? "Strict also blocks the ads and trackers EasyList and EasyPrivacy know about. It catches more, and now and then a page needs ads turned off for it."
-                                           : "Standard blocks well-known ad and tracker servers and YouTube’s ads, and rarely gets in a page’s way.",
+                                           ? "Adds EasyList and EasyPrivacy. Catches more, breaks a page now and then."
+                                           : "Well-known ad servers and YouTube ads. Rarely breaks a page.",
                                        trailing: {
-                        Picker(L10n.tr("Blocking"), selection: $store.settings.adBlockingLevel) {
-                            Text(L10n.tr("Standard")).tag(AdBlockingLevel.standard)
-                            Text(L10n.tr("Strict")).tag(AdBlockingLevel.strict)
+                        Picker("Blocking", selection: $store.settings.adBlockingLevel) {
+                            Text("Standard").tag(AdBlockingLevel.standard)
+                            Text("Strict").tag(AdBlockingLevel.strict)
                         }
                         .pickerStyle(.segmented).labelsHidden().fixedSize()
                     })
                 }
                 SettingsCardDivider()
                 // Arc: Settings ▸ General "Block Cookie Banners", off by default.
-                SettingsToggleRow(L10n.tr("Block cookie banners"),
-                                  detail: L10n.tr("Cookie banners from the common consent tools are hidden. Pages load again with the change."),
+                SettingsToggleRow("Block cookie banners",
+                                  detail: "Hides cookie banners from common consent tools.",
                                   isOn: $store.settings.blockCookieBanners)
                 SettingsCardDivider()
                 // Not in Arc: Cra's Chromium (fingerprinting-protection.patch).
-                SettingsToggleRow(L10n.tr("Fingerprinting protection"),
-                                  detail: L10n.tr("Sites that tell browsers apart by reading back drawings, 3D graphics or sound get faint noise in what they read, different for each site and each time Cra opens. Sites also see 8 processor cores."),
+                SettingsToggleRow("Fingerprinting protection",
+                                  detail: "Adds faint noise to what fingerprinting sites read.",
                                   isOn: $store.settings.fingerprintingProtection)
                 SettingsCardDivider()
-                SettingsPlainRow(L10n.tr("Block lists"),
-                                   detail: L10n.tr("Pick lists one by one, add a list by its address or write your own filters.")
+                SettingsPlainRow("Block lists",
+                                   detail: "Pick lists one by one, add a list by its address or write your own filters."
                                        + (BlockLists.shared.inUse.map { " " + BlockListCount.inUse(rules: $0.rules, lists: $0.lists) } ?? ""),
-                                   trailing: { Button(L10n.tr("Advanced…")) { showsBlockLists = true } })
+                                   trailing: { Button("Advanced…") { showsBlockLists = true } })
             }
 
-            SettingsHeader(L10n.tr("Connection security")).padding(.top, 20)
+            SettingsHeader("Connection security").padding(.top, 20)
             SettingsFeatureCard {
-                SettingsToggleRow(L10n.tr("Always use secure connections"),
-                                  detail: L10n.tr("Pages load over HTTPS. Before opening a public site that doesn’t support it, Cra warns you first. Addresses on your own network, such as 192.168… or a .local name, load as they are."),
+                SettingsToggleRow("Always use secure connections",
+                                  detail: "Load pages over HTTPS, with a warning when a site can’t.",
                                   isOn: $store.settings.httpsOnly)
                 SettingsCardDivider()
                 SecureDNSRows(error: $dnsError, footnote: dnsFootnote)
             }
             if let dnsError { SettingsFootnote(dnsError).foregroundStyle(.red) }
 
-            // 司南（fork）：上游 12-08 加的「Passkeys」一行不显示（评估单 C#3）——它要苹果批给上游 bundle id 的
-            // 专项权限，源码构建的司南拿不到，未签名时这一行只会说明“这份不能用”。PasskeyAccessService 留着，自然降级。
+            // Not in Arc's settings (Arc leaves it to macOS's prompt): Crest and Ardia show this row, Victor's ask
+            // (8 Dec 2026). PasskeyAccess decides what it says.
+            SettingsHeader("Passkeys").padding(.top, 20)
+            SettingsFeatureCard {
+                SettingsPlainRow("Passkeys saved on this Mac", detail: passkeys.access.explanation, trailing: {
+                    switch passkeys.access.action {
+                    case .ask:
+                        Button("Allow Cra to Use Passkeys…") { passkeys.ask() }.disabled(passkeys.isAsking)
+                    case .openPrivacySettings, .openAutoFillSettings:
+                        Button("Open System Settings") { passkeys.access.action.map(passkeys.perform) }
+                    case nil:
+                        EmptyView()
+                    }
+                })
+            }
+            .onAppear { passkeys.refresh() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                passkeys.refresh()
+            }
 
             // GitHub #1311: Google Translate instead of Apple's on-device translation, Victor's yes (7 Dec 2026).
-            SettingsHeader(L10n.tr("Translation")).padding(.top, 20)
+            SettingsHeader("Translation").padding(.top, 20)
             SettingsFeatureCard {
-                SettingsToggleRow(L10n.tr("Translate with Google"),
-                                  detail: L10n.tr("Translate pages with Google Translate, which is faster on long pages but sends the page’s text to Google. Off, pages are translated on this Mac by Apple, and Google is used only for a language Apple can’t translate."),
+                SettingsToggleRow("Translate with Google",
+                                  detail: "Faster, but sends the page’s text to Google.",
                                   isOn: $store.settings.translateWithGoogle)
             }
 
-            SettingsHeader(L10n.tr("Data")).padding(.top, 20)
+            SettingsHeader("Data").padding(.top, 20)
             SettingsFeatureCard {
-                SettingsPlainRow(L10n.tr("Clear browsing data"),
-                                   detail: L10n.tr("Delete history, cookies and cached files for the current space’s profile. History you delete also leaves the command bar."),
-                                   trailing: { Button(L10n.tr("Clear…")) { actions.openURL(BrowsingDataClear.pageURL) } })
-                // 司南（fork）不向上游上报：上游的「发送匿名数据 / 分享匿名使用统计 / 崩溃报告」三行不显示
-                // （SharingService.mayReport 仅在 CRA_SHARING_ENDPOINT 指向本地测试服务器时为真，12-05 C#2、12-11 C#2）。
+                SettingsPlainRow("Clear browsing data",
+                                   detail: "Delete history, cookies and cache for this space’s profile.",
+                                   trailing: { Button("Clear…") { actions.openURL(BrowsingDataClear.pageURL) } })
+                SettingsCardDivider()
+                // Discussion #1282: one switch that stops everything Cra itself sends.
+                SettingsToggleRow("Send anonymous data to Cra",
+                                  detail: "A daily anonymous count. Off, Cra sends nothing about itself.",
+                                  isOn: $store.settings.sendAnonymousData) {
+                    HStack(spacing: 12) {
+                        Button("Show What’s Sent") { SharingService.shared.showCheckIn() }
+                        Link("How Cra handles your data", destination: URL(string: SiteLinks.tagged("https://crabrowser.app/privacy", from: .privacy))!)
+                    }
+                }
+                SettingsCardDivider()
+                SettingsToggleRow("Share anonymous usage stats",
+                                  detail: "Daily rough counts and changed settings. Never sites or searches.",
+                                  isOn: $store.settings.shareUsageStats, enabled: store.settings.sendAnonymousData) {
+                    Button("Show What’s Sent") { SharingService.shared.showStats() }
+                        .disabled(!store.settings.sendAnonymousData)
+                }
+                SettingsCardDivider()
+                SettingsPlainRow("Crash reports",
+                                   detail: "What Cra was doing when it crashed, with nothing that identifies you.",
+                                   trailing: { EmptyView() }) {
+                    // While sending is off this reads Never send (what happens) and keeps the choice underneath.
+                    Picker("Crash reports", selection: Binding(get: { store.settings.crashReportsInEffect },
+                                                               set: { store.settings.crashReports = $0 })) {
+                        Text("Ask each time").tag(CrashReportChoice.ask)
+                        Text("Send automatically").tag(CrashReportChoice.send)
+                        Text("Never send").tag(CrashReportChoice.never)
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                    .disabled(!store.settings.sendAnonymousData)
+                }
             }
         }
         .sheet(isPresented: $showsBlockLists) { BlockListsSheet().environment(store) }
@@ -79,11 +126,12 @@ struct PrivacyPane: View {
 
     @State private var dnsError: String?
     @State private var showsBlockLists = false
+    private let passkeys = PasskeyAccessService.shared
 
     private var dnsFootnote: String? {
         let dns = SecureDNSSetting.shared
         guard let summary = dns.inEffect?.summary, !summary.isEmpty else { return nil }
-        return dns.isManaged ? L10n.tr("Your organization sets secure DNS. ") + summary : summary
+        return dns.isManaged ? "Set by your organization. " + summary : summary
     }
 }
 
@@ -122,17 +170,17 @@ private struct BlockListRows: View {
     var body: some View {
         @Bindable var store = store
         VStack(alignment: .leading, spacing: 0) {
-            SettingsHeader(L10n.tr("Built-in lists"))
+            SettingsHeader("Built-in lists")
             SettingsFeatureCard {
-                SettingsToggleRow(L10n.tr("AdAway"), detail: L10n.tr("Built in. Blocks third-party ad and tracker domains, including in-app advertising networks."), isOn: $store.settings.adAwayEnabled) {
+                SettingsToggleRow("AdAway", detail: "Built in. Ad and tracker domains, in-app ads included.", isOn: $store.settings.adAwayEnabled) {
                     RuleCountLine(count: lists.builtInCounts["adaway"])
                 }
                 SettingsCardDivider()
-                SettingsToggleRow(L10n.tr("Anudeep’s Blacklist"), detail: L10n.tr("Built in. Blocks third-party connections to known advertising and tracking servers."), isOn: $store.settings.anudeepEnabled) {
+                SettingsToggleRow("Anudeep’s Blacklist", detail: "Built in. Known advertising and tracking servers.", isOn: $store.settings.anudeepEnabled) {
                     RuleCountLine(count: lists.builtInCounts["anudeep"])
                 }
             }
-            SettingsHeader(L10n.tr("Filter lists")).padding(.top, 14)
+            SettingsHeader("Filter lists").padding(.top, 14)
             ForEach(DesktopFilterList.groups(selected: Set(store.settings.customBlocklists))) { group in
                 FilterListGroupCard(title: group.category.title, selected: group.selectedCount, total: group.entries.count,
                                     isExpanded: [.ads, .tracking, .security].contains(group.category)) {
@@ -142,16 +190,16 @@ private struct BlockListRows: View {
                     }
                 }.padding(.bottom, 6)
             }
-            SettingsFootnote(L10n.tr("These lists block connections to third-party domains on pages you visit. Opening a listed address directly does not show a warning."))
+            SettingsFootnote("Lists block third-party domains on the pages you visit.")
             HStack {
-                SettingsHeader(L10n.tr("Manage lists"))
+                SettingsHeader("Manage lists")
                 Spacer()
-                Button(L10n.tr("Update Enabled Lists")) { store.settings.customBlocklists.forEach { lists.fetch($0) } }
+                Button("Update Enabled Lists") { store.settings.customBlocklists.forEach { lists.fetch($0) } }
                     .disabled(store.settings.customBlocklists.isEmpty || !lists.fetching.isEmpty)
-                Button(L10n.tr("Add List…")) { error = nil; text = ""; adding = true }.disabled(adding)
+                Button("Add List…") { error = nil; text = ""; adding = true }.disabled(adding)
             }.padding(.top, 14)
             if !store.settings.customFilterAddresses.isEmpty || adding {
-                SettingsHeader(L10n.tr("Your lists")).padding(.top, 14)
+                SettingsHeader("Your lists").padding(.top, 14)
                 SettingsFeatureCard {
                     ForEach(store.settings.customFilterAddresses, id: \.self) { address in
                         listRow(address, name: lists.cached[address]?.name ?? address, detail: address, removable: true)
@@ -162,13 +210,13 @@ private struct BlockListRows: View {
             }
             if let failure = lists.networkFailure { SettingsFootnote(failure).foregroundStyle(.red) }
             if let error { SettingsFootnote(error).foregroundStyle(.red) }
-            SettingsFootnote(L10n.tr("Enabled lists update automatically. Downloads contact each list’s host, which can see your IP address. Filtering happens on this Mac."))
-            SettingsHeader(L10n.tr("Custom filters")).padding(.top, 14)
+            SettingsFootnote("Lists update by themselves from their hosts. Filtering stays on this Mac.")
+            SettingsHeader("Custom filters").padding(.top, 14)
             SettingsFeatureCard {
-                SettingsToggleRow(L10n.tr("Use my filters"), detail: L10n.tr("Apply your saved rules."), isOn: $store.settings.personalFiltersEnabled)
+                SettingsToggleRow("Use my filters", detail: "Apply your saved rules.", isOn: $store.settings.personalFiltersEnabled)
                 SettingsCardDivider()
-                SettingsPlainRow(L10n.tr("My filters"), detail: L10n.tr("One domain, network rule, exception or element filter per line."), trailing: {
-                    Button(L10n.tr("Edit…")) { draft = store.settings.personalBlockFilters ?? ""; editingRules = true }
+                SettingsPlainRow("My filters", detail: "One domain, network rule, exception or element filter per line.", trailing: {
+                    Button("Edit…") { draft = store.settings.personalBlockFilters ?? ""; editingRules = true }
                         .disabled(editingRules)
                 }) {
                     RuleCountLine(count: lists.personalCount(store.settings.personalBlockFilters))
@@ -204,7 +252,7 @@ private struct BlockListRows: View {
                 get: { store.settings.customBlocklists.contains(address) },
                 set: { store.settings.setFilterList(address, enabled: $0) }
             ))
-            .toggleStyle(.arcSwitch).labelsHidden()
+            .settingsSwitch().labelsHidden()
             .accessibilityLabel(Text(verbatim: name == detail ? name : name + ", " + detail))
             .help(address)
         }) {
@@ -277,10 +325,11 @@ private struct SecureDNSRows: View {
     @State private var customText = ""
 
     var body: some View {
-        SettingsPlainRow(L10n.tr("DNS over HTTPS"),
-                         detail: L10n.tr("Before a page loads, the site’s address is looked up over an encrypted connection, so the network you’re on can’t see or change it.") + (footnote.map { " " + $0 } ?? ""),
+        SettingsPlainRow("DNS over HTTPS",
+                         detail: footnote ?? "Encrypted lookups of site addresses.",
                          trailing: { EmptyView() }) {
-            DNSProviderMenu(choice: choice)            .fixedSize()
+            DNSProviderMenu(choice: choice)
+            .fixedSize()
             .disabled(dns.prefs == nil || dns.isManaged)
             .onAppear { dns.refresh() }
             .onChange(of: liveCustom, initial: true) { if let liveCustom { customText = liveCustom } }

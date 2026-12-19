@@ -6,6 +6,33 @@ struct ImportFlowView: View {
 
     var body: some View {
         let c = ImportColors(dark: scheme == .dark)
+        Group {
+            if let intro = model.intro {
+                // The first launch's intro over the cover (#1877): the cover's words wait under it and come in as the
+                // intro's mark lands in the cover's own mark's place.
+                TimelineView(.animation) { context in
+                    let frame = intro.frame(at: context.date)
+                    ZStack(alignment: .topLeading) {
+                        c.background
+                        flow(c)
+                            .environment(\.coverReveal, frame.cover)
+                            .disabled(frame.cover.button < 1)
+                        FirstLaunchIntroView(player: intro, frame: frame, c: c)
+                    }
+                }
+            } else {
+                flow(c)
+            }
+        }
+        .frame(width: ImportWindowController.size.width, height: ImportWindowController.size.height)
+        .ignoresSafeArea()
+        // Back from System Settings with Full Disk Access on: read the picked browser again.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            model.recheckFullDiskAccess()
+        }
+    }
+
+    private func flow(_ c: ImportColors) -> some View {
         ZStack(alignment: .topLeading) {
             c.background
             if model.step == .outro {
@@ -46,11 +73,6 @@ struct ImportFlowView: View {
             }
         }
         .frame(width: ImportWindowController.size.width, height: ImportWindowController.size.height)
-        .ignoresSafeArea()
-        // Back from System Settings with Full Disk Access on: read the picked browser again.
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            model.recheckFullDiskAccess()
-        }
     }
 }
 
@@ -78,8 +100,8 @@ struct StepHeader: View {
     }
 }
 
-/// Dia's NewDefaultBrowserView: three DefaultBrowserCheckboxRows (title and
-/// subtitle over the rebrand row background) under a two-line title.
+/// Dia's NewDefaultBrowserView: its DefaultBrowserCheckboxRows (title and subtitle over the rebrand row background)
+/// under a two-line title, without Dia's Add to Dock row, which restarted the Dock (#1962).
 private struct DefaultBrowserStep: View {
     @Bindable var model: ImportFlowModel
     let c: ImportColors
@@ -97,16 +119,11 @@ private struct DefaultBrowserStep: View {
             VStack(alignment: .leading, spacing: 8) {
                 SelectableRow(c: c, checked: system.isDefaultBrowser || model.setAsDefault, disabled: system.isDefaultBrowser,
                               toggle: { model.setAsDefault.toggle() }) {
-                    RowTitle(title: L10n.tr("Set Cra as default browser"),
-                             caption: system.isDefaultBrowser ? L10n.tr("Cra already opens your links") : L10n.tr("Open links and web pages in Cra by default"), c: c)
-                }
-                SelectableRow(c: c, checked: system.isInDock || model.addToDock, disabled: system.isInDock,
-                              toggle: { model.addToDock.toggle() }) {
-                    RowTitle(title: L10n.tr("Add Cra to Dock"),
-                             caption: system.isInDock ? L10n.tr("Cra is already in your Dock") : L10n.tr("Quick access to Cra whenever you need it"), c: c)
+                    RowTitle(title: "Set Cra as default browser",
+                             caption: system.isDefaultBrowser ? "Cra already opens your links" : "Open links and web pages in Cra by default", c: c)
                 }
                 SelectableRow(c: c, checked: model.launchAtLogin, toggle: { model.launchAtLogin.toggle() }) {
-                    RowTitle(title: L10n.tr("Open Cra at login"), caption: L10n.tr("Automatically open Cra when you sign in"), c: c)
+                    RowTitle(title: "Open Cra at login", caption: "Automatically open Cra when you sign in", c: c)
                 }
             }
             .frame(width: ImportMetrics.columnWidth)
@@ -133,12 +150,13 @@ private struct SourceStep: View {
     let c: ImportColors
     var body: some View {
         ZStack(alignment: .topLeading) {
-            StepHeader(title: L10n.tr("Import now to get connected"),
-                       subtitle: L10n.tr("Import once and stay in your flow. Your spaces, tabs, folders and extensions come with you."), c: c)
+            StepHeader(title: "Import now to get connected",
+                       subtitle: "Import once and stay in your flow. Your spaces, tabs, folders and extensions come with you.", c: c)
             let cols = [GridItem(.fixed(ImportMetrics.card.width), spacing: ImportMetrics.gap),
                         GridItem(.fixed(ImportMetrics.card.width))]
-            // Three rows of cards fit; more browsers scroll under a soft edge.
-            ImportList(bottom: 8) {
+            // Three rows of cards fit, and a fourth shows its top past the soft edge, so the list reads as one that
+            // scrolls (#1917).
+            ImportList(bottom: 8, rise: ImportMetrics.sourceListRise) {
                 LazyVGrid(columns: cols, alignment: .leading, spacing: ImportMetrics.gap) {
                     ForEach(model.listedSources) { s in
                         BrowserCard(source: s, model: model, c: c)

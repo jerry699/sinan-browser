@@ -19,8 +19,8 @@ struct PermissionPromptTests {
         #expect(PermissionPrompt.message(origin: site, kinds: 1 | 8) == "https://www.messenger.com/ 想要使用你的摄像头 和 显示通知")
     }
 
-    // #137: Calendar's sheet said "is asking for a browser permission" for a type CraCEF
-    // didn't map. Every type CraCEF maps is named.
+    // #137: Calendar's sheet said "is asking for a browser permission" for a type CraEngine
+    // didn't map. Every type CraEngine maps is named.
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/137")) func chromesOtherTypesAreNamed() {
         let calendar = "https://calendar.google.com/"
         #expect(PermissionPrompt.message(origin: calendar, kinds: 1 << 18) == "https://calendar.google.com/ 想要打开某类链接，如邮件或日历链接")

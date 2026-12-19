@@ -1,6 +1,6 @@
 import Foundation
 import AVFoundation
-import CraCEF
+import CraEngine
 
 /// W2-C: distill the page's audio/video into a local note. The page's own media URL is
 /// found by injected JS — bilibili's `window.__playinfo__.dash.audio` (the signed audio
@@ -154,7 +154,7 @@ enum MediaDistillService {
     private static func browserCDP(_ method: String, _ params: String, session: String?) async -> String? {
         CraLog.note("Distill: CDP \(method) →")
         let result: String? = await withCheckedContinuation { cont in
-            CraCEFRuntime.sendBrowserDevToolsMethod(method, params: params, sessionID: session) { result, error in
+            CraEngineRuntime.sendBrowserDevToolsMethod(method, params: params, sessionID: session) { result, error in
                 CraLog.note("Distill: CDP \(method) ← \(error != nil ? "error \(error!)" : result.map { "reply \(String($0.prefix(150)))" } ?? "nil reply, nil error")")
                 cont.resume(returning: result)
             }
@@ -275,17 +275,11 @@ enum MediaDistillService {
     /// Only the CEF path's runtime carries it; on the author's Chromium engine framework the
     /// direct fetch above is the only route (an unimplemented selector would crash).
     private static func cefFetch(_ url: String, headers: [String: String]) async -> Data? {
-        guard CraCEFRuntime.responds(to: Selector(("fetchBinaryURL:headers:profilePath:completion:"))) else {
-            CraLog.note("Distill: cef fetch unavailable on this engine")
-            return nil
-        }
-        let data: Data? = await withCheckedContinuation { cont in
-            CraCEFRuntime.fetchBinaryURL(url, headers: headers, profilePath: nil) { status, finalURL, body in
-                CraLog.note("Distill: cef fetch status \(status), \(body.count) bytes, final \(finalURL.prefix(120))")
-                cont.resume(returning: (status == 200 || status == 206) ? body : nil)
-            }
-        }
-        return data
+        // 司南（fork）：12-19 合并起桥接实现进了引擎（CraEngine），二进制取流的
+        // fetchBinaryURL 不再由应用侧提供（引擎的 fetchURL 只回 UTF-8）——音频流的
+        // 直取走上面的直接 fetch，取不到时蒸馏走网页正文降级。
+        CraLog.note("Distill: binary cef fetch retired with the in-engine bridge")
+        return nil
     }
 
     /// The whole pipeline. Blocking on the network and the model; call from a Task. `progress`

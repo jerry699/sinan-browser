@@ -18,17 +18,21 @@ enum PolicyTests {
     static func main() throws {
         extensionLaunch()
         extensionLaunchOnWebKitPage()
+        extensionLaunchWithoutATab()
         devToolsToggle()
         sidebarWheel()
         sidebarPenPan()
         sidebarShiftWheel()
+        pageContextMenuFocus()
         featureFlags()
         try mediaFolderScan()
         liveScheduler()
         try webHandoff()
         try defaultBrowserPicker()
         try openWithPDF()
-        // iPhoneDefaultBrowser / iPhoneWebContentLoadsHTTP：fork 无 iOS（清单第 8 条，上游合并会带回）
+        try iPhoneDefaultBrowser()
+        try iPhoneWebContentLoadsHTTP()
+        try hardenedRuntimeAsChrome()
         print("Policies: \(checks) checks passed")
     }
 
@@ -151,7 +155,87 @@ enum PolicyTests {
         expect(pdf.first?["LSHandlerRank"] as? String == "Alternate", "Cra never takes over PDFs from Preview")
     }
 
+    // promise: #1793
+    /// #1793: 1.0.0 signed the app and every helper with CEF's cefclient set of hardened-runtime exceptions: JIT,
+    /// unsigned executable memory, library validation off and DYLD environment variables, which let
+    /// DYLD_INSERT_LIBRARIES load any library into Cra (r/browsers asked about it; Chrome, Crest and Ardia carry none
+    /// of that). Signed as Chrome signs its own (chrome/installer/mac/signing/parts.py): no exception for the app, JIT
+    /// for the Renderer and GPU helpers, library validation off for the plain helper alone, which loads the Widevine
+    /// CDM Google signs (as Arc and Dia), and nothing for the Alerts helpers. scripts/check-hardened-runtime.sh holds a
+    /// signed build to the same table.
+    private static func hardenedRuntimeAsChrome() throws {
+        func exceptions(_ path: String?) throws -> Set<String> {
+            guard let path else { return [] }
+            let data = try Data(contentsOf: URL(fileURLWithPath: path))
+            let plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] ?? [:]
+            return Set(plist.filter { $0.key.hasPrefix("com.apple.security.cs.") && $0.value as? Bool == true }.map(\.key))
+        }
+        // The file scripts/build.sh signs a helper with, nil for none.
+        func helperEntitlements(_ helper: String) throws -> String? {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "scripts/helper-entitlements.sh")
+            process.arguments = ["/Applications/Cra.app/Contents/Frameworks/Cra Framework.framework/Helpers/\(helper).app"]
+            let pipe = Pipe()
+            process.standardOutput = pipe
+            try process.run()
+            let out = pipe.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            let path = String(decoding: out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            return path.isEmpty ? nil : path
+        }
+        let app = try exceptions("resources/Cra.entitlements")
+        expect(app.isEmpty,
+               "the app claims no hardened-runtime exception: no DYLD variables, unsigned memory, JIT or foreign libraries")
+        let jit: Set = ["com.apple.security.cs.allow-jit"]
+        let widevine: Set = ["com.apple.security.cs.disable-library-validation"]
+        let helpers: [(String, Set<String>)] = [
+            ("Cra Helper", widevine), ("Cra Helper (Aperitif)", widevine), ("Cra Helper (Plugin)", widevine),
+            ("Cra Helper (Renderer)", jit), ("Cra Helper (GPU)", jit),
+            ("Cra Helper (Aperitif Renderer)", jit), ("Cra Helper (Aperitif GPU)", jit),
+            ("Cra Helper (Alerts)", []), ("Cra Helper (Aperitif Alerts)", []),
+        ]
+        for (helper, want) in helpers {
+            let got = try exceptions(helperEntitlements(helper))
+            expect(got == want, "\(helper) claims \(want.sorted()) as Chrome's does, not \(got.sorted())")
+        }
+    }
 
+    // promise: #504 #536
+    /// #504: iOS lists an app under Settings ▸ Apps ▸ Default Apps ▸ Browser App, and gives the
+    /// app's own Settings page its "Default Browser App" row, only when the app is signed with
+    /// Apple's managed `com.apple.developer.web-browser` entitlement (granted to the team 18 Nov
+    /// 2026, request 2557T8YX24). Without it "Set Cra as Default Browser" led to a page with nothing
+    /// to pick. Apple also asks for http and https in the Info.plist, and the entitlement rules out
+    /// Universal Links (associated domains). #536: the same entitlement is what lets WebKit pass a
+    /// site's passkey request to iOS; without it every passkey sign-in failed (PasskeyTests).
+    private static func iPhoneDefaultBrowser() throws {
+        let entitlementsData = try Data(contentsOf: URL(fileURLWithPath: "iOS/Support/Cra.entitlements"))
+        let entitlements = try PropertyListSerialization.propertyList(from: entitlementsData, format: nil) as? [String: Any]
+        expect(entitlements?["com.apple.developer.web-browser"] as? Bool == true,
+               "the iPhone app is signed as a web browser, so iOS lets people make it the default")
+        expect(entitlements?["com.apple.developer.associated-domains"] == nil,
+               "a default-browser app claims no Universal Links")
+        let plist = try Data(contentsOf: URL(fileURLWithPath: "iOS/Support/Info.plist"))
+        let info = try PropertyListSerialization.propertyList(from: plist, format: nil) as? [String: Any]
+        let schemes = (info?["CFBundleURLTypes"] as? [[String: Any]] ?? [])
+            .flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }
+        expect(schemes.contains("http") && schemes.contains("https"), "the iPhone app opens http and https links")
+    }
+
+    // promise: #568
+    /// #568: every http:// address opened as a blank white page on the iPhone. With no
+    /// NSAppTransportSecurity entry iOS refuses plain-http loads in the web view too (error -1022).
+    /// NSAllowsArbitraryLoadsInWebContent is Apple's key for browsers: it lets web views load http
+    /// as Arc Search, Safari and Cra for Mac do, while the app's own requests stay under ATS. The
+    /// broader NSAllowsArbitraryLoads would let those through as well, and iOS ignores the
+    /// web-content key when it is set.
+    private static func iPhoneWebContentLoadsHTTP() throws {
+        let plist = try Data(contentsOf: URL(fileURLWithPath: "iOS/Support/Info.plist"))
+        let info = try PropertyListSerialization.propertyList(from: plist, format: nil) as? [String: Any]
+        let ats = info?["NSAppTransportSecurity"] as? [String: Any]
+        expect(ats?["NSAllowsArbitraryLoadsInWebContent"] as? Bool == true, "the iPhone app's web views load http:// pages")
+        expect(ats?["NSAllowsArbitraryLoads"] == nil, "the app's own requests stay https-only")
+    }
 
     /// #41: a click never reaches an extension turned off in chrome://extensions (Chromium crashed
     /// on it). #22: nor one the page's profile doesn't have; that click does nothing.
@@ -195,6 +279,29 @@ enum PolicyTests {
         expect(!ExtensionLaunch.runsOnWebKitPage(options), "without a popup its button dims there")
         expect(!ExtensionLaunch.runsOnWebKitPage(off), "and so does one turned off")
         expect(ExtensionLaunch.decide("pop", available: all, hasPage: true) == .runAction, "a Chromium page still runs Chrome's action")
+    }
+
+    /// PR #1646 (golfettina): NordPass's popup asks for the active tab and closes at once in a window with none
+    /// selected, so its button did nothing there. Without a tab its own page opens in a tab instead; with a tab,
+    /// or in a private window, and for every other extension, nothing changes.
+    private static func extensionLaunchWithoutATab() {
+        typealias E = ExtensionLaunch.Extension
+        let nordPass = E(id: "eiaeiblijfjekdanodkjadfinkhbfgcd", popupPath: "popup.html")
+        let popup = E(id: "pop", popupPath: "popup.html")
+        let all = [nordPass, popup]
+        expect(ExtensionLaunch.decide(nordPass.id, available: all, hasPage: false, noTab: true)
+               == .openTab(url: "chrome-extension://eiaeiblijfjekdanodkjadfinkhbfgcd/app.html"),
+               "no tab: NordPass's own page in a tab, not its popup that closes itself")
+        expect(ExtensionLaunch.decide(nordPass.id, available: all, hasPage: true, noTab: false) == .runAction,
+               "with a tab NordPass runs Chrome's action")
+        expect(ExtensionLaunch.decide(nordPass.id, available: all, hasPage: false, noTab: false)
+               == .popupWindow(url: "chrome-extension://eiaeiblijfjekdanodkjadfinkhbfgcd/popup.html"),
+               "a tab but no toolbar to hang from (or a private window): its popup in a window, as before")
+        expect(ExtensionLaunch.decide("pop", available: all, hasPage: false, noTab: true) == .popupWindow(url: "chrome-extension://pop/popup.html"),
+               "no tab: any other extension's popup still opens in a window of its own")
+        let off = E(id: nordPass.id, popupPath: "popup.html", enabled: false)
+        expect(ExtensionLaunch.decide(off.id, available: [off], hasPage: false, noTab: true) == .nothing,
+               "never when NordPass is turned off")
     }
 
     // promise: #88 #138
@@ -282,11 +389,15 @@ enum PolicyTests {
         expect(FeatureFlags(parsing: "x=1&backdrop=material&y").backdrop == .material, "other keys around it are ignored")
         expect(FeatureFlags(parsing: "backdrop=glass").backdrop == .layer && FeatureFlags(parsing: "backdrop").backdrop == .layer,
                "an unknown value or a bare key keeps the default")
-        expect(FeatureFlags(parsing: "backdrop=material").summary == "backdrop=material sidebarSlide=live", "the log line names the paths")
+        expect(FeatureFlags(parsing: "backdrop=material").summary == "backdrop=material sidebarSlide=live sidebar=panels", "the log line names the paths")
         // #613: ⌘S resizes the page as the sidebar slides, as Arc does; frozen keeps #317's page sized up front.
         expect(FeatureFlags(parsing: "").sidebarSlide == .live, "the sidebar's slide resizes the page live by default (Arc's)")
         expect(FeatureFlags(parsing: "sidebarSlide=frozen&backdrop=material").sidebarSlide == .frozen, "CRA_FLAGS picks the frozen slide")
         expect(FeatureFlags(parsing: "sidebarSlide=fast").sidebarSlide == .live, "an unknown slide keeps the default")
+        // #1927: the floating sidebar in the browser window instead of its panels, off by default.
+        expect(FeatureFlags(parsing: "").sidebar == .panels, "the floating sidebar is in its panels by default")
+        expect(FeatureFlags(parsing: "backdrop=material&sidebar=window").sidebar == .window, "CRA_FLAGS draws it in the window")
+        expect(FeatureFlags(parsing: "sidebar=1").sidebar == .panels, "an unknown place keeps the panels")
     }
 
     /// Library ▸ Media's walk of a folder (MediaFolderScan): a search finds a picture older than the newest 500, a
@@ -339,6 +450,103 @@ enum PolicyTests {
                "a hidden picture makes room for the next")
         expect(MediaFolderScan.newest(in: [dir, dir], query: "").count == 500 && Set(MediaFolderScan.newest(in: [dir, dir], query: "").map(\.path)).count == 500,
                "a folder ticked twice (Screenshots is the Desktop) lists each file once")
+    }
+
+    // promise: #1979
+    /// #1979: right-clicking a Little Window on another monitor while the main window is key left the main window's
+    /// tab active in Chrome's shared TabStripModel, so Reload (`IDC_RELOAD`) reloaded the main window instead.
+    /// `PageContextMenuFocus` must match right-clicks (and Control-clicks inside Cra) on a page view — including a
+    /// non-key window or a split pane — while ignoring clicks on toolbars, docked DevTools, overlays and parked windows.
+    @MainActor
+    private static func pageContextMenuFocus() {
+        _ = NSApplication.shared
+        NSApp.setActivationPolicy(.prohibited)
+
+        final class NonKeyWindow: NSWindow {
+            override var canBecomeKey: Bool { false }
+        }
+
+        let window = NSWindow(contentRect: NSRect(x: -10000, y: -10000, width: 800, height: 600),
+                              styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let content = window.contentView!
+        let toolbar = NSView(frame: NSRect(x: 0, y: 554, width: 800, height: 46))
+        let webArea = NSView(frame: NSRect(x: 0, y: 0, width: 800, height: 554))
+        let page1 = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 554))
+        let render1 = NSView(frame: page1.bounds)
+        page1.addSubview(render1)
+        let devTools = NSView(frame: NSRect(x: 300, y: 0, width: 200, height: 554))
+        let page2 = NSView(frame: NSRect(x: 500, y: 0, width: 300, height: 554))
+        let render2 = NSView(frame: page2.bounds)
+        page2.addSubview(render2)
+        let floatingBar = NSView(frame: NSRect(x: 0, y: 510, width: 800, height: 44))
+        webArea.addSubview(devTools)
+        webArea.addSubview(page1)
+        webArea.addSubview(page2)
+        content.addSubview(toolbar)
+        content.addSubview(webArea)
+        content.addSubview(floatingBar, positioned: .above, relativeTo: webArea)
+        let pages = [(id: "left", view: page1), (id: "right", view: page2)]
+
+        func mouse(_ type: NSEvent.EventType, at point: NSPoint, in target: NSWindow = window,
+                   modifiers: NSEvent.ModifierFlags = []) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: point, modifierFlags: modifiers, timestamp: 1,
+                               windowNumber: target.windowNumber, context: nil, eventNumber: 0,
+                               clickCount: 1, pressure: 0)!
+        }
+
+        expect(PageContextMenuFocus.isContextMenuEvent(mouse(.rightMouseDown, at: NSPoint(x: 150, y: 200))),
+               "rightMouseDown passes the hot-path context-menu event check")
+        expect(PageContextMenuFocus.isContextMenuEvent(mouse(.leftMouseDown, at: NSPoint(x: 150, y: 200), modifiers: .control)),
+               "Control-leftMouseDown passes the hot-path context-menu event check")
+        expect(!PageContextMenuFocus.isContextMenuEvent(mouse(.leftMouseDown, at: NSPoint(x: 150, y: 200))),
+               "plain leftMouseDown is skipped on the hot path")
+        expect(!PageContextMenuFocus.isContextMenuEvent(mouse(.mouseMoved, at: NSPoint(x: 150, y: 200))),
+               "mouseMoved is skipped on the hot path")
+        expect(PageContextMenuFocus.targetPage(for: mouse(.rightMouseDown, at: NSPoint(x: 150, y: 200)),
+                                               in: window, broughtCraForward: false, pages: pages) == "left",
+               "right-click inside an inactive window's page matches that page (#1979)")
+        expect(PageContextMenuFocus.targetPage(for: mouse(.rightMouseDown, at: NSPoint(x: 650, y: 200)),
+                                               in: window, broughtCraForward: false, pages: pages) == "right",
+               "right-click inside a second split pane matches that pane")
+        expect(PageContextMenuFocus.targetPage(for: mouse(.rightMouseDown, at: NSPoint(x: 150, y: 200)),
+                                               in: window, broughtCraForward: true, pages: pages) == "left",
+               "right-click from behind another app still matches the page")
+        expect(PageContextMenuFocus.targetPage(for: mouse(.leftMouseDown, at: NSPoint(x: 150, y: 200), modifiers: .control),
+                                               in: window, broughtCraForward: false, pages: pages) == "left",
+               "Control-left-click inside Cra matches the page")
+        expect(PageContextMenuFocus.targetPage(for: mouse(.leftMouseDown, at: NSPoint(x: 150, y: 200), modifiers: .control),
+                                               in: window, broughtCraForward: true, pages: pages) == nil,
+               "Control-left-click bringing Cra forward stays absorbed (#947)")
+        expect(PageContextMenuFocus.targetPage(for: mouse(.leftMouseDown, at: NSPoint(x: 150, y: 200)),
+                                               in: window, broughtCraForward: false, pages: pages) == nil,
+               "plain left-click is not a context-menu activation")
+        expect(PageContextMenuFocus.targetPage(for: mouse(.otherMouseDown, at: NSPoint(x: 150, y: 200)),
+                                               in: window, broughtCraForward: false, pages: pages) == nil,
+               "middle-click is not a context-menu activation")
+        expect(PageContextMenuFocus.targetPage(for: mouse(.mouseMoved, at: NSPoint(x: 150, y: 200)),
+                                               in: window, broughtCraForward: false, pages: pages) == nil,
+               "non-press mouse events are ignored")
+        expect(PageContextMenuFocus.targetPage(for: mouse(.rightMouseDown, at: NSPoint(x: 150, y: 575)),
+                                               in: window, broughtCraForward: false, pages: pages) == nil,
+               "right-click on the toolbar does not match a page")
+        expect(PageContextMenuFocus.targetPage(for: mouse(.rightMouseDown, at: NSPoint(x: 400, y: 200)),
+                                               in: window, broughtCraForward: false, pages: pages) == nil,
+               "right-click inside docked DevTools does not match the page")
+        expect(PageContextMenuFocus.targetPage(for: mouse(.rightMouseDown, at: NSPoint(x: 150, y: 530)),
+                                               in: window, broughtCraForward: false, pages: pages) == nil,
+               "right-click on a floating overlay above the page does not match the page")
+
+        let parked = NonKeyWindow(contentRect: NSRect(x: -10000, y: -10000, width: 400, height: 300),
+                                  styleMask: [.borderless], backing: .buffered, defer: false)
+        parked.isReleasedWhenClosed = false
+        let parkedPage = NSView(frame: parked.contentView!.bounds)
+        parked.contentView!.addSubview(parkedPage)
+        expect(PageContextMenuFocus.targetPage(for: mouse(.rightMouseDown, at: NSPoint(x: 100, y: 100), in: parked),
+                                               in: parked, broughtCraForward: false, pages: [(id: "peek", view: parkedPage)]) == nil,
+               "a parked window that cannot become key does not activate")
+        parked.close()
+        window.close()
     }
 
     private static func expect(_ condition: @autoclosure () -> Bool, _ message: String) {

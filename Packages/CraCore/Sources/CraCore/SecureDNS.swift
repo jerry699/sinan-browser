@@ -44,19 +44,15 @@ extension SecureDNS {
         let to = servers.joined(separator: ", ")
         switch mode {
         case "": return ""
-        // zh: 主机名由网络自身的解析器以明文查询。
-        case "off": return "主机名由网络自身的解析器以明文查询。"
+        case "off": return "Lookups go in plain text to the network’s resolver."
         case "secure":
-            // zh: 未设置提供商，因此无法查询主机名。请在上方选择一个。
-            if servers.isEmpty { return "未设置提供商，因此无法查询主机名。请在上方选择一个。" }
-            // zh: 主机名通过与 \(to) 的加密连接查询。若无法连接，网页将无法加载。
-            return "主机名通过与 \(to) 的加密连接查询。若无法连接，网页将无法加载。"
+            if servers.isEmpty { return "No provider set, so pages can’t load. Choose one." }
+            return "Encrypted through \(to). If it’s down, pages don’t load."
         default:
             if servers.isEmpty {
-                // zh: “自动”使用网络自身的解析器，在其支持时加密。仅办公网络内部可知的名称仍能正常解析。
-                return "「自动」使用网络自身的解析器，在其支持时加密。仅办公网络内部可知的名称仍能正常解析。"            }
-            // zh: \(to) 可响应时，主机名通过与它的加密连接查询，否则由网络自身的解析器查询。
-            return "\(to) 可响应时，主机名通过与它的加密连接查询，否则由网络自身的解析器查询。"
+                return "System DNS uses the network’s own resolver, encrypted when it can."
+            }
+            return "Encrypted through \(to) when it answers, else the network’s resolver."
         }
     }
 }

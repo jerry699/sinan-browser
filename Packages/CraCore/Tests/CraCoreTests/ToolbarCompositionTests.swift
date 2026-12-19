@@ -29,12 +29,28 @@ struct ToolbarCompositionTests {
         #expect(ToolbarComposition.navigationGlyphWeight == .medium)
     }
 
+    /// The sidebar toggle is medium, as heavy as the ← → ↻ beside it, in the bar and in the sidebar's header: regular
+    /// read lighter and smaller than Arc's toggle (#1597, Victor's choice on 13 Dec 2026 over #1400's regular).
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/1597"))
+    func theSidebarToggleTakesTheArrowsWeight() {
+        #expect(ToolbarComposition.toggleGlyphWeight == .medium)
+        #expect(ToolbarComposition.toggleGlyphWeight == ToolbarComposition.navigationGlyphWeight)
+    }
+
     /// The sidebar's address pill: Copy URL, Reader and Extensions take the navigation's medium, where they were regular
     /// and read thinner than the ← → ↻ beside them (PR #1475, after #1400 made the navigation medium).
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/1400"))
     func theAddressPillsButtonsTakeTheNavigationsWeight() {
         #expect(ToolbarComposition.urlPillGlyphWeight == .medium)
         #expect(ToolbarComposition.urlPillGlyphWeight == ToolbarComposition.navigationGlyphWeight)
+    }
+
+    /// The Little Window's puzzle piece and Copy Link take the address pill's medium, where they were regular and read
+    /// thinner than the main window's toolbar and sidebar (ikoshura, PR #1905).
+    @Test
+    func theLittleWindowsButtonsTakeTheAddressPillsWeight() {
+        #expect(ToolbarComposition.littleWindowGlyphWeight == .medium)
+        #expect(ToolbarComposition.littleWindowGlyphWeight == ToolbarComposition.urlPillGlyphWeight)
     }
 
     typealias T = ToolbarComposition
@@ -232,7 +248,7 @@ struct ToolbarReaderTests {
         on.showReaderButton = true
         #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(on)).showReaderButton)
         #expect(UsageStats.reportedSettings.contains("showReaderButton"))
-        #expect(SettingsIndex.entries.contains { $0.title == "Show the Reader button" && $0.tab == .general })
+        #expect(SettingsIndex.entries.contains { $0.title == "Show the Reader button" && $0.page == .addressBar })
     }
 
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/1202"))
@@ -247,7 +263,20 @@ struct ToolbarReaderTests {
         #expect(T.urlFieldAccessories(pinnedExtensions: [], fieldWidth: 224, reader: .offered) == [.copyURL, .extensions, .reader(open: false)])
         #expect(T.urlFieldAccessories(pinnedExtensions: [], fieldWidth: 224, reader: .open) == [.copyURL, .extensions, .reader(open: true)])
         #expect(T.urlFieldAccessories(pinnedExtensions: [], fieldWidth: 224) == [.copyURL, .extensions])
-        // A Peek's field keeps Copy Link alone: Reader is for the tab's own page.
-        #expect(PeekAddress.fieldAccessories(T.urlFieldAccessories(pinnedExtensions: [], fieldWidth: 224, reader: .offered)) == [.copyURL])
+        // A Peek's field leaves Reader out: it is for the tab's own page (#1891 keeps the rest).
+        #expect(PeekAddress.fieldAccessories(T.urlFieldAccessories(pinnedExtensions: [], fieldWidth: 224, reader: .offered)) == [.copyURL, .extensions])
+    }
+}
+
+/// Cra's ↻ read a little bigger than Arc's (giladgd's screenshots on #942, #1733): arrow.clockwise's ring is 0.474 of its
+/// point size out from its centre, Arc's 6.977 pt.
+struct ReloadGlyphSizeTests {
+    @Test("↻ is drawn at the size that gives Arc's ring",
+          .bug("https://github.com/VictorKildahl/cra/issues/1733"))
+    func reloadMatchesArcsRing() {
+        let ring = ToolbarComposition.reloadGlyphPointSize * 7.35 / 15.5
+        #expect(abs(ring - DoubleArrowGlyph.outerRadius) < 0.05)
+        #expect(ToolbarComposition.reloadGlyphPointSize < ToolbarComposition.navigationGlyphPointSize)
+        #expect(ToolbarComposition.navigationGlyphPointSize == 15.5)
     }
 }

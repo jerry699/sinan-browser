@@ -38,25 +38,32 @@ struct TwoLineHeader: View {
 struct CoverStep: View {
     let model: ImportFlowModel
     let c: ImportColors
+    /// The first launch's intro (#1877) lands its mark on this one's place, then brings the rest in.
+    @Environment(\.coverReveal) private var reveal
     var body: some View {
         ZStack(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: 18) {
+                // FirstLaunchIntro.coverMark is this mark's frame: keep them together.
                 BrandMark(size: 56)
-                Text(L10n.tr("A calmer way\nto browse"))
+                    .opacity(reveal.mark)
+                Text("A calmer way\nto browse")
                     .font(.system(size: 40, weight: .regular, design: .serif))
                     .tracking(-0.8)
                     .foregroundStyle(c.title)
                     .lineSpacing(2)
-                Text(L10n.tr("Cra is a native macOS browser with a sidebar instead of a tab strip. Spaces, pinned tabs, a command bar that learns, and an archive that tidies up after you."))
+                    .coverReveal(reveal.title)
+                Text("Cra is a native macOS browser with a sidebar instead of a tab strip. Spaces, pinned tabs, a command bar that learns, and an archive that tidies up after you.")
                     .font(.system(size: 15))
                     .lineSpacing(3)
                     .foregroundStyle(c.body)
                     .frame(width: 400, alignment: .leading)
+                    .coverReveal(reveal.body)
             }
             .offset(y: 150)
             // Dia pairs this with a Sign In button; Cra has no accounts for now.
-            PrimaryButton(title: L10n.tr("Get Started"), c: c, enabled: true) { model.continueFromCover() }
+            PrimaryButton(title: "Get Started", c: c, enabled: true) { model.continueFromCover() }
                 .offset(x: -1, y: ImportMetrics.buttonTop)
+                .coverReveal(reveal.button)
         }
     }
 }
@@ -440,7 +447,7 @@ private struct LayoutTile: View {
 /// Drawn after Dia's TabLayout/SidebarSelected and friends (230×180 pt): a 3 pt ring, a 2 pt gap,
 /// the window inset 5 pt (radius 10), 5 pt traffic lights, 54×14 pt sidebar rows on a 19 pt pitch
 /// and the page pane from x 70. Cra's version marks where the address bar sits: the first sidebar
-/// row, or a strip across the top of the page. Settings ▸ Tabs draws the same two pictures.
+/// row, or a strip across the top of the page. Settings ▸ General draws its own, in colour (SettingsArt.addressBar…).
 struct LayoutArt: View {
     let toolbar: Bool
     let selected: Bool

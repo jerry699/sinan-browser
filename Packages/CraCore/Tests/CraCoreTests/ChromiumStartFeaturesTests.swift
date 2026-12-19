@@ -31,6 +31,40 @@ import Testing
         }
     }
 
+    /// A Cra whose bundle identifier macOS can't read (its Info.plist unreadable for this account) ended at every launch:
+    /// the engine asked for UNUserNotificationCenter for page banners, and macOS raised "could not determine
+    /// bundleIdentifier of the application". There the engine isn't told to; page banners stay on the older center.
+    @Test(.bug(id: "crash-notifications-no-bundle-id"))
+    func withoutABundleIdentifierPageBannersLeaveUNUserNotificationCenterAlone() {
+        for major in [14, 15, 26, 27] {
+            #expect(ChromiumStartFeatures.atStart(macOSMajor: major, notificationCenterUsable: false)
+                == ChromiumStartFeatures.all(macOSMajor: major))
+            #expect(ChromiumStartFeatures.atStart(macOSMajor: major, notificationCenterUsable: true)
+                == ChromiumStartFeatures.atStart(macOSMajor: major))
+        }
+        #expect(ChromiumStartFeatures.notificationCenterUsable(bundleIdentifier: "dk.kildahl.cra",
+                                                               bundlePath: "/Applications/Cra.app"))
+        #expect(!ChromiumStartFeatures.notificationCenterUsable(bundleIdentifier: nil, bundlePath: "/Applications/Cra.app"))
+        #expect(!ChromiumStartFeatures.notificationCenterUsable(bundleIdentifier: "", bundlePath: "/Applications/Cra.app"))
+        // The Cra binary run on its own (a build folder, a harness): its bundle is the folder it's in.
+        #expect(!ChromiumStartFeatures.notificationCenterUsable(bundleIdentifier: "dk.kildahl.cra", bundlePath: "/tmp/build"))
+    }
+
+    /// An installed site's notifications are posted by its own launcher in Applications ▸ Cra Apps, so macOS shows
+    /// the site's icon and name, as Chrome's and Safari's web apps do, instead of Cra's icon with the site's host under
+    /// the title. Chrome turns its switch for that on by field trial, which Cra doesn't get. The launcher asks macOS
+    /// under its own bundle identifier, so this doesn't hang on whether Cra's own process can use the center.
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/2071"))
+    func installedSitesNotifyUnderTheirOwnIcon() {
+        for major in [14, 15, 26, 27] {
+            for usable in [true, false] {
+                #expect(ChromiumStartFeatures.forEngine(macOSMajor: major, notificationCenterUsable: usable)
+                    == ChromiumStartFeatures.atStart(macOSMajor: major, notificationCenterUsable: usable)
+                        + ["AppShimNotificationAttribution"])
+            }
+        }
+    }
+
     @Test func aScenarioCanSayWhichMacOSItIs() {
         #expect(ChromiumStartFeatures.macOSMajor(environment: ["CRA_MACOS_MAJOR": "27"], actual: 26) == 27)
         #expect(ChromiumStartFeatures.macOSMajor(environment: [:], actual: 26) == 26)

@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 
 /// The home page in a browser window (CraCore HomePage): which card shows it, its sites, the bar on its box, and the
 /// New Tab Settings ▸ Tabs ▸ "New tab opens" ▸ Home Page makes.
@@ -46,6 +47,10 @@ extension MainWindowController {
             self.store.selectTab(id, window: self.windowID)
         }
         page.extrasData = { [weak self] in self?.homeExtrasData() ?? HomeExtrasData() }
+        page.currentBackground = { [weak self] in
+            guard let self, !self.homeIsPrivate else { return nil }
+            return self.focusedSpace.homeBackground
+        }
         page.onExtra = { [weak self] action in self?.homeExtra(action) }
         page.onOpenFile = { [weak self] in
             guard let self, let window = self.window else { return }
@@ -60,7 +65,7 @@ extension MainWindowController {
                     if self.selectedTabID == self.homeTabID { self.homeTabID = nil }
                     self.loadInSelectedTab(url.absoluteString)
                 } else {
-                    self.store.createTab(url: url.absoluteString, window: self.windowID)
+                    self.store.createTab(url: url.absoluteString, window: self.windowID, fresh: true)
                 }
             }
         }
@@ -71,8 +76,12 @@ extension MainWindowController {
     /// ⌘T made and the person left while it was still empty closes.
     func syncHomePage(panes: [UUID], inSplit: Bool) {
         // An empty tab on its own that this window didn't make this launch (one restored from before quitting) is a New
-        // Tab all the same: it closes when left, and Escape closes it (review, 11 Dec 2026).
-        if homeTabID == nil, !inSplit, let id = selectedTabID, panes == [id], store.item(id)?.isEmptyTab == true { homeTabID = id }
+        // Tab all the same: it closes when left, and Escape closes it (review, 11 Dec 2026). Only with Home Page: with
+        // Command Bar an empty tab stays as in Arc.
+        // Not one the person named or gave an icon (HomePage.adoptsRestoredEmptyTab): an empty tab is never archived.
+        if homeTabID == nil, let id = selectedTabID, let item = store.item(id),
+           HomePage.adoptsRestoredEmptyTab(opens: store.settings.newTabOpens, inSplit: inSplit, lone: panes == [id], emptyTab: item.isEmptyTab,
+                                           named: item.title?.isEmpty == false, customIcon: item.tab?.customIconKey != nil) { homeTabID = id }
         if let id = homeTabID {
             // Moved to another window, or made a pane of a split (Add Split View): no longer this window's New Tab to close.
             let elsewhere = app.mainWindows.contains { $0 !== self && $0.selectedTabID == id }
@@ -88,11 +97,14 @@ extension MainWindowController {
             }
         }
         let lone = panes.count == 1 ? store.item(panes[0]) : nil
-        let shows = HomePage.shows(panes: panes.count, noTab: panes.isEmpty, emptyTab: lone?.isEmptyTab == true, inSplit: inSplit)
+        let shows = HomePage.shows(opens: store.settings.newTabOpens, panes: panes.count, noTab: panes.isEmpty, emptyTab: lone?.isEmptyTab == true, inSplit: inSplit)
         let card = shows ? shell.paneCards.first : nil
         for c in shell.paneCards where c !== card && c.homeView != nil { c.homeView = nil; c.homeDim = nil }
         let wasShown = homeShown
         homeShown = card != nil
+        if homeShown != wasShown {
+            CraLog.note("home page \(homeShown ? "shown" : "gone"): panes=\(panes.count) tab=\(lone?.tab?.url.isEmpty == false ? "page" : lone == nil ? "none" : "empty")")
+        }
         guard let card else {
             // The page went (a site loaded, another space): its search goes with it.
             if wasShown, homePage.searching, commandBar.isOpen { commandBar.close() }
@@ -106,9 +118,10 @@ extension MainWindowController {
         let dimmed = HomePage.dimsCard(newTabPage: store.settings.newTabOpens == .homePage, onTab: !panes.isEmpty,
                                        appearanceLight: card.emptyCardIsLight)
         card.homeDim = dimmed ? HomePage.dimmedAlpha(colors: colors) : nil
-        page.light = HomePage.drawsLight(appearanceLight: card.emptyCardIsLight, colors: colors, dimmed: dimmed)
-        page.ground = HomePage.ground(colors: colors, appearanceLight: card.emptyCardIsLight, dimmed: dimmed)
         page.palette = colors.map { NSColor(hex: $0) }
+        page.setThemeLook(light: HomePage.drawsLight(appearanceLight: card.emptyCardIsLight, colors: colors, dimmed: dimmed),
+                          ground: HomePage.ground(colors: colors, appearanceLight: card.emptyCardIsLight, dimmed: dimmed))
+        page.showBackground(homeBackgroundSource())
         page.sites = homeSites(fresh: !wasShown)
         card.layoutSubtreeIfNeeded()
         // The version Cra just updated to: its What's New line stays until dismissed, past this launch.
@@ -127,32 +140,68 @@ extension MainWindowController {
             let key = "\(focusedSpaceID)|\(selectedTabID?.uuidString ?? "none")"
             page.appear(first: homeIntroSeen.insert(key).inserted)
         }
-        // The page takes the keys when nothing else has them, so typing starts a search.
-        if !wasShown, !commandBar.isOpen, let window, window.isKeyWindow,
-           window.firstResponder == nil || window.firstResponder === window {
-            window.makeFirstResponder(page)
+        // The page takes the keys when nothing else has them, so typing starts a search, and its search opens with the
+        // caret in the box once the window is in use (startHomeSearch).
+        if !wasShown {
+            homeSearchWaits = true
+            if !commandBar.isOpen, let window, window.isKeyWindow,
+               window.firstResponder == nil || window.firstResponder === window {
+                window.makeFirstResponder(page)
+            }
+            DispatchQueue.main.async { [weak self] in self?.startHomeSearch() }
         }
+    }
+
+    /// The page that just came in opens its search on the box, so the caret blinks where typing goes, as on ⌘N's New Tab
+    /// (Victor, 15 Dec 2026: "the cursor is in the input field, but the blinking cursor is not there"). Only in the window
+    /// in use, with nothing else holding its keys, and once per showing: Escape leaves the page at rest.
+    func startHomeSearch() {
+        guard homeSearchWaits else { return }
+        guard homeShown else { homeSearchWaits = false; return }
+        takeKeysFromFloatingSidebar()
+        // Not in a window behind another app's: opening the search brings Cra forward. A background test instance has no key
+        // window and never comes forward.
+        guard !commandBar.isOpen, !homeTabBarPending, let window, window.isVisible, window.isKeyWindow || HitchMonitor.background,
+              keysAreFree(in: window) else { return }
+        homeSearchWaits = false
+        openHomeSearchFromPage()
     }
 
     /// The sites added to the row (HomeSites.row); worked out again when they change.
     private func homeSites(fresh: Bool) -> [FrequentSites.Site] {
         let space = focusedSpace
-        let choices = store.settings.homePage
-        guard choices.sites, !homeIsPrivate else {
+        guard store.settings.homePage.sites, !homeIsPrivate else {
             homeSitesKey = ""
             return []
         }
-        let key = "\(space.id)|" + choices.pinnedSites.map { "\($0.host)=\($0.url)=\($0.title)" }.joined(separator: ",") + "|"
-            + choices.siteOrder.joined(separator: ",")
+        let row = homeRow
+        let key = "\(space.id)|" + row.pinned.map { "\($0.host)=\($0.url)=\($0.title)" }.joined(separator: ",") + "|"
+            + row.order.joined(separator: ",")
         if key == homeSitesKey, !fresh { return homePage.sites }
         homeSitesKey = key
         // Only the sites added (Victor, 11 Dec 2026): none from history, so nothing until one is added.
-        return HomeSites.row(added: choices.pinnedSites, order: choices.siteOrder)
+        return HomeSites.row(added: row.pinned, order: row.order)
+    }
+
+    /// The row the focused space's page shows and edits (#1920): its own once Sites for This Space Only is ticked there,
+    /// otherwise the shared one in settings.json.
+    var homeRow: HomeSpaceSites {
+        get { HomeSpaceSites.row(own: focusedSpace.homeSites, shared: store.settings.homePage) }
+        set {
+            if focusedSpace.homeSites != nil {
+                store.setHomeSites(newValue, forSpace: focusedSpaceID)
+            } else {
+                var choices = store.settings.homePage
+                choices.pinnedSites = newValue.pinned
+                choices.siteOrder = newValue.order
+                store.settings.homePage = choices
+            }
+        }
     }
 
     /// ⌘T with Home Page chosen: a New Tab, selected; the bar opens on its box once the card shows it.
     func openHomeTab() {
-        let tab = store.createTab(url: "", window: windowID)
+        let tab = store.createTab(url: "", window: windowID, fresh: true)
         homeTabID = tab.id
         homeTabBarPending = true
         refresh()
@@ -184,6 +233,13 @@ extension MainWindowController {
         if homeShown, let window, window.isKeyWindow, keysAreFree(in: window) { window.makeFirstResponder(homePage) }
     }
 
+    /// A click in the floating sidebar makes its panel key. The browser window takes the keys back, so typing reaches the
+    /// home page's search, and the sidebar stays out. A field being edited in the sidebar keeps them.
+    func takeKeysFromFloatingSidebar() {
+        guard let window, let panel = floatingSidebar?.panelWindow, panel.isKeyWindow, !(panel.firstResponder is NSText) else { return }
+        window.makeKey()
+    }
+
     /// Nothing in `window` holds the keys but the window itself, the home page or what was its search's field.
     private func keysAreFree(in window: NSWindow) -> Bool {
         guard let responder = window.firstResponder, responder !== window else { return true }
@@ -197,7 +253,7 @@ extension MainWindowController {
     func openHomeSite(_ site: FrequentSites.Site, modifiers: NSEvent.ModifierFlags) {
         if commandBar.isOpen { commandBar.close() }
         if modifiers.contains(.command) {
-            store.createTab(url: site.url, select: false, window: windowID)
+            store.createTab(url: site.url, select: false, window: windowID, fresh: true)
             return
         }
         if selectedTab?.isEmptyTab == true {
@@ -205,7 +261,7 @@ extension MainWindowController {
             loadInSelectedTab(site.url)
             return
         }
-        store.createTab(url: site.url, window: windowID)
+        store.createTab(url: site.url, window: windowID, fresh: true)
     }
 
     /// cra://debug?homePage=<label> (scenario home-page): whether the window shows the page, on what, the bar and
@@ -226,6 +282,21 @@ extension MainWindowController {
             + "box=\(Int(box[2]))x\(Int(box[3])) bar=\(commandBar.isOpen ? 1 : 0) "
             + "onBox=\(commandBarOnHome ? 1 : 0) inPage=\(inPage) rows=\(page.search?.rows ?? 0) keys=\(window?.firstResponder === page ? 1 : 0) "
             + "tiles=\(tiles.compactMap { $0["host"] as? String }.joined(separator: ","))"
+    }
+
+    /// cra://debug?homePageCaret=<label> (scenario home-page-caret): the colour the page search's caret draws in, "system"
+    /// for macOS's own, else its RGB in the field's appearance; "-" without a search holding the keys.
+    var debugHomeCaret: String {
+        guard homeShown, let editor = homePage.search?.field.currentEditor() as? NSTextView else { return "caret=-" }
+        guard let color = editor.insertionPointColor else { return "caret=none" }
+        if color == .textInsertionPointColor { return "caret=system" }
+        var rgb = "?"
+        editor.effectiveAppearance.performAsCurrentDrawingAppearance {
+            if let c = color.usingColorSpace(.sRGB) {
+                rgb = [c.redComponent, c.greenComponent, c.blueComponent].map { String(Int(($0 * 255).rounded())) }.joined(separator: ",")
+            }
+        }
+        return "caret=\(rgb)"
     }
 
     /// cra://debug?homePageGround=<label> (scenario home-page-light-ground): the dark veil the card takes with New Tab ▸
@@ -281,6 +352,11 @@ extension MainWindowController {
         let preview = homeExtrasState.preview
         let now = app.composition.clock.now
         d.choices = choices
+        // The page's menu counts the row it shows: the space's own or the shared one (#1920).
+        let row = homeRow
+        d.choices.pinnedSites = row.pinned
+        d.choices.siteOrder = row.order
+        d.ownSites = focusedSpace.homeSites != nil
         d.greeting = HomeGreeting.text(hour: Calendar.current.component(.hour, from: now))
         let space = focusedSpace
         d.spaceTitle = [space.emoji, space.title].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " ")
@@ -384,13 +460,13 @@ extension MainWindowController {
                 }
             }
         case .pin(let site):
-            store.settings.homePage.pinnedSites = store.settings.homePage.pinnedSites.filter { $0.host != site.host } + [site]
+            homeRow.pinned = homeRow.pinned.filter { $0.host != site.host } + [site]
             refreshHomeSites()
         case .unpin(let site):
-            store.settings.homePage.pinnedSites = store.settings.homePage.pinnedSites.filter { $0.host != site.host }
+            homeRow.pinned = homeRow.pinned.filter { $0.host != site.host }
             refreshHomeSites()
         case .reorder(let hosts):
-            store.settings.homePage.siteOrder = hosts
+            homeRow.order = hosts
             refreshHomeSites()
         case .toggle(let extra):
             let on = !store.settings.homePage.shows(extra)
@@ -398,37 +474,114 @@ extension MainWindowController {
             refreshHomeSites()
             homePage.extrasChanged()
         case .addWebsite(let url, let name):
-            guard let site = HomePage.site(typed: url, name: name), store.settings.homePage.canAdd(site) else { NSSound.beep(); return }
-            store.settings.homePage.add(site)
+            guard let site = HomePage.site(typed: url, name: name), homeRow.canAdd(site) else { NSSound.beep(); return }
+            homeRow.add(site)
+            // The row turns on to show it (HomePageChoices.add).
+            store.settings.homePage.sites = true
             store.settings.homeHiddenSites.removeAll { $0 == site.host }
             refreshHomeSites()
             homePage.extrasChanged()
         case .editSite(let old, let url, let name):
             guard let site = HomePage.site(typed: url, name: name) else { NSSound.beep(); return }
-            let e = HomeSites.edit(old, to: site, row: homePage.sites.map(\.host), pinned: store.settings.homePage.pinnedSites,
+            let e = HomeSites.edit(old, to: site, row: homePage.sites.map(\.host), pinned: homeRow.pinned,
                                    hidden: store.settings.homeHiddenSites)
-            store.settings.homePage.pinnedSites = e.pinned
-            store.settings.homePage.siteOrder = e.order
+            homeRow = HomeSpaceSites(pinned: e.pinned, order: e.order)
             store.settings.homeHiddenSites = e.hidden
             refreshHomeSites()
             homePage.extrasChanged()
         case .removeSite(let site):
-            let r = HomeSites.remove(site, pinned: store.settings.homePage.pinnedSites, hidden: store.settings.homeHiddenSites)
-            store.settings.homePage.pinnedSites = r.pinned
+            let r = HomeSites.remove(site, pinned: homeRow.pinned, hidden: store.settings.homeHiddenSites)
+            homeRow.pinned = r.pinned
             store.settings.homeHiddenSites = r.hidden
             refreshHomeSites()
             homePage.extrasChanged()
         case .moveSite(let host, let step):
             guard let order = HomeSites.move(host, by: step, in: homePage.sites.map(\.host)) else { return }
-            store.settings.homePage.siteOrder = order
+            homeRow.order = order
             refreshHomeSites()
+        case .ownSites:
+            guard !homeIsPrivate else { return }
+            store.setHomeSites(HomeSpaceSites.toggled(focusedSpace.homeSites, shared: store.settings.homePage), forSpace: focusedSpaceID)
+            refreshHomeSites()
+            homePage.extrasChanged()
         case .showRemovedSites:
             store.settings.homeHiddenSites = []
             refreshHomeSites()
             homePage.extrasChanged()
         case .editTheme:
             break
+        case .background(let kind):
+            guard !homeIsPrivate else { return }
+            store.setHomeBackground(HomeBackground.choosing(kind, over: focusedSpace.homeBackground), forSpace: focusedSpaceID)
+            refreshHomeBackground()
+        case .chooseBackgroundPicture:
+            chooseHomeBackgroundPicture()
         }
+    }
+
+    // MARK: The page's background (#1684)
+
+    /// What the focused space's page draws behind it: nothing in an incognito or Blank Window.
+    func homeBackgroundSource() -> HomeBackgroundView.Source? {
+        guard !homeIsPrivate, let kind = focusedSpace.homeBackground?.shown else { return nil }
+        let palette = focusedSpace.theme.shown.colors.map { NSColor(hex: $0) }
+        switch kind {
+        case .picture:
+            return .init(kind: kind, file: HomeBackgroundFiles.url(focusedSpace.homeBackground?.file), palette: [])
+        case .wallpaper:
+            let screen = window?.screen ?? NSScreen.main
+            return .init(kind: kind, file: HomeBackgroundFiles.wallpaperImage(screen.flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }), palette: [])
+        case .spaceColors:
+            return .init(kind: kind, file: nil, palette: palette)
+        default:
+            return .init(kind: kind, file: nil, palette: [])
+        }
+    }
+
+    func refreshHomeBackground() {
+        if homeShown { homePage.showBackground(homeBackgroundSource()) }
+    }
+
+    /// Background ▸ Choose a Picture…: an image file picked in a sheet, copied into the data folder for the space.
+    func chooseHomeBackgroundPicture() {
+        guard !homeIsPrivate, let window else { return }
+        if commandBar.isOpen { commandBar.close() }
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.image]
+        panel.message = "Choose a picture for this space's home page."
+        panel.beginSheetModal(for: window) { [weak self] response in
+            guard let self, response == .OK, let url = panel.url else { return }
+            self.useHomeBackgroundPicture(url)
+        }
+    }
+
+    /// `url` copied in and shown behind the space's page; the copy it replaced deleted once no space keeps it. False for a
+    /// file that isn't a picture.
+    @discardableResult
+    func useHomeBackgroundPicture(_ url: URL) -> Bool {
+        let id = focusedSpaceID
+        guard let name = HomeBackgroundFiles.copy(url) else { NSSound.beep(); return false }
+        let chosen = HomeBackground.choosingPicture(name, over: store.spaces[id]?.homeBackground)
+        store.setHomeBackground(chosen.background, forSpace: id)
+        if chosen.replaced != nil { HomeBackgroundFiles.removeUnused(spaces: Array(store.spaces.values)) }
+        refreshHomeBackground()
+        return true
+    }
+
+    /// cra://debug?homePageBackground=<label> (scenario home-page-background): the space's background as saved, what the
+    /// page draws, the veil over it, whether the page draws light, and the pictures in the data folder.
+    var debugHomeBackground: String {
+        let saved = focusedSpace.homeBackground
+        let files = ((try? FileManager.default.contentsOfDirectory(atPath: HomeBackgroundFiles.folder.path)) ?? []).filter { HomeBackground.isStoredName($0) }
+        let mine = saved?.file.map { files.contains($0) ? "kept" : "gone" } ?? "-"
+        guard homeShown else { return "shown=0 kind=\(saved?.kind ?? "-") file=\(mine) files=\(files.count)" }
+        let bg = homePage.background
+        let veil = bg.look.map { String(format: "%@,%.2f", $0.veilWhite ? "white" : "black", $0.veilAlpha) } ?? "-"
+        return "shown=1 kind=\(saved?.kind ?? "-") ticked=\(saved?.ticked.rawValue ?? "none") drawn=\(bg.debugDrawn) veil=\(veil) "
+            + "light=\(homePage.light ? 1 : 0) file=\(mine) files=\(files.count)"
     }
 
     private func refreshHomeSites() {

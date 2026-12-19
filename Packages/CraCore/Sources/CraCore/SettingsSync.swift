@@ -81,6 +81,33 @@ public enum SettingsSync {
     /// only a placeholder is not applied; Cra asks iCloud to download it and looks again.
     public static func placeholderName(for name: String) -> String { ".\(name).icloud" }
 
+    /// Whether `name`, at the bundle's root, is a copy a file provider made of one of the bundle's four files when two writes
+    /// to it crossed (#1562): OneDrive's `sidebar-<computer>[-n].json`, Dropbox's `sidebar (<computer>'s conflicted copy
+    /// <date>).json`, iCloud Drive's, Finder's or Google Drive's `sidebar 2.json` or `sidebar (1).json`, Syncthing's
+    /// `sidebar.sync-conflict-<…>.json`. Cra never reads one, and a write removes them.
+    public static func isConflictCopy(_ name: String) -> Bool {
+        guard name.hasSuffix(".json"), !name.contains("/") else { return false }
+        let core = name.dropLast(5)
+        for file in [manifestName] + fileNames {
+            let stem = file.dropLast(5)
+            guard core.hasPrefix(stem) else { continue }
+            let rest = core.dropFirst(stem.count)
+            // Something after the mark: `sidebar-.json` or `sidebars.json` is no copy.
+            for mark in ["-", ".sync-conflict-"] where rest.hasPrefix(mark) && rest.count > mark.count { return true }
+            // After a space only what providers write: ` 2`, ` (1)`, ` (… conflicted copy …)`. `settings backup.json`, a
+            // file of the user's in a folder they named Cra, stays.
+            if rest.hasPrefix(" ") {
+                let tail = rest.dropFirst()
+                if !tail.isEmpty, tail.allSatisfy(\.isNumber) { return true }
+                if tail.hasPrefix("("), tail.hasSuffix(")") {
+                    let inner = tail.dropFirst().dropLast()
+                    if !inner.isEmpty, inner.allSatisfy(\.isNumber) || inner.contains("conflicted copy") { return true }
+                }
+            }
+        }
+        return false
+    }
+
     /// The folder of easels, in the bundle as in the data folder: `<id>.json`, and its pictures in `<id>/`.
     public static let easelsName = "Easels"
 
@@ -344,6 +371,7 @@ public extension AppSettings {
         s.askedToShare = false
         s.downloadLocations = [:]
         s.hasSeenImportPrompt = false
+        s.introPlayed = false
         s.chromeEngine = AppSettings().chromeEngine
         s.perfRecording = AppSettings.perfRecordingDefault
         s.perfHidesSiteNames = false
@@ -351,6 +379,8 @@ public extension AppSettings {
         s.newTabButtonDefaultMigrated = true
         s.commandBarScopeMigrated = true
         s.splitStacksDefaultMigrated = true
+        s.backgroundTabsBelowCurrentDefaultMigrated = true
+        s.littleWindowOnOptionCommandClickDefaultMigrated = true
         return s
     }
 
@@ -363,6 +393,7 @@ public extension AppSettings {
         s.askedToShare = askedToShare
         s.downloadLocations = downloadLocations
         s.hasSeenImportPrompt = hasSeenImportPrompt
+        s.introPlayed = introPlayed
         s.chromeEngine = chromeEngine
         s.perfRecording = perfRecording
         s.perfHidesSiteNames = perfHidesSiteNames
@@ -375,6 +406,8 @@ public extension AppSettings {
         s.newTabButtonDefaultMigrated = true
         s.commandBarScopeMigrated = true
         s.splitStacksDefaultMigrated = true
+        s.backgroundTabsBelowCurrentDefaultMigrated = true
+        s.littleWindowOnOptionCommandClickDefaultMigrated = true
         return s
     }
 }
@@ -385,6 +418,16 @@ extension SettingsSync {
     /// How long after the last change here this Mac writes its bundle. The 30-second look stays, for
     /// the other Mac's bundles and as the fallback; a change made here no longer waits for it (#598).
     public static let writeSoonDelay: TimeInterval = 3
+
+    /// Whether a look writes what changed here since this Mac's last write (#1707). A look the folder watcher or
+    /// iCloud's metadata query asked for, which found this Mac's own bundle there, saw this Mac's own write (or iCloud
+    /// uploading it): writing again from it fed the watcher back, so a page that keeps changing its title rewrote the
+    /// whole bundle every 2 s and iCloud never finished uploading. What changed here goes up from the write soon after
+    /// a change, or from the 30-second look. A look that found another Mac's bundle writes, so a merge that kept a
+    /// change made here goes up with it.
+    public static func writesLocalChanges(afterFolderChange: Bool, folderHoldsOwnBundle: Bool) -> Bool {
+        !(afterFolderChange && folderHoldsOwnBundle)
+    }
 }
 
 extension SidebarDocument {
@@ -403,7 +446,9 @@ extension SidebarDocument {
                 s.timeLastActiveAt = nil
                 s.focusTabID = nil
                 doc.items[i].data = .split(s)
-            case .folder, .container: break
+            case .folder:
+                doc.items[i].liveFolder?.lastFetch = nil
+            case .container: break
             }
         }
         return doc

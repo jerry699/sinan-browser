@@ -40,7 +40,7 @@ Without it:
 
 Getting VMP costs about €10,000 up front (castLabs: a code audit of Cra's Chromium build, then a
 signing service at about a third of that per year), plus a Widevine licence agreement and a
-company. Re-signing every release and CEF build would also tie the release pipeline to a
+company. Re-signing every release and engine build would also tie the release pipeline to a
 third party.
 
 FairPlay needs none of that. The content provider pays for its FairPlay licence; the browser
@@ -162,7 +162,7 @@ request, a WebKit page stays in WebKit wherever it goes by itself, and its cooki
 - **The command bar** has it as **Open in Safari's Engine** on a Chromium page and **Open in Chromium**
   on a WebKit one (`SafariEngineCommand`, found by "safari", "webkit", "chromium" or "engine"). It
   presses the switch. It isn't in the page menu, which matches Arc's.
-- **Settings ▸ Advanced ▸ Sites with their own engine** lists the sites with a choice, each with its
+- **Settings ▸ System ▸ Environment ▸ Sites with their own engine** lists the sites with a choice, each with its
   engine (`ProtectedMediaChoices.siteEngines`; a host the switch kept under a service's entry, as
   www.netflix.com under netflix.com, is that entry's row). Removing one (`forgetting`) gives the site
   back the engine Cra picks: Safari's for a listed service, Chromium for the rest. Tabs already open
@@ -255,8 +255,8 @@ A player in a frame of the same site counts for its page here too. Known gaps: a
 from another site isn't seen (above), and Little Windows and Peeks don't prompt.
 
 `WebKitBrowser` (`Sources/Cra/Services/WebKit/`) is a `CraBrowser` subclass backed by a
-`WKWebView`. It hosts the way Alloy pages do: its view sits in `containerView`, which split view
-places in the pane, and it has no `hostWindow`. It sends the same delegate callbacks as CraCEF.
+`WKWebView`. It hosts the way Chromium pages do: its view sits in `containerView`, which split view
+places in the pane, and it has no `hostWindow`. It sends the same delegate callbacks as CraEngine.
 It also answers the DevTools Protocol methods Cra calls from WebKit's own API:
 
 | Cra calls | WebKit page |
@@ -273,7 +273,7 @@ PageScript's scripts run in WebKit as user scripts, in the page world and in a `
 world. With them come Cra's typed-text and long-task tracking, the sidebar player's media session
 buttons (through a wrapper around `setActionHandler` that only WebKit pages get; Chromium routes a
 page's handlers itself) and its volume. A small addition in the `cra` world reports what Chromium
-tells CraCEF natively: media playing, Picture in Picture and link hovers (the status bubble).
+tells CraEngine natively: media playing, Picture in Picture and link hovers (the status bubble).
 WebKit's `_isPlayingAudio` drives the speaker when this macOS has it.
 
 Cookies and storage live in WebKit, one persistent `WKWebsiteDataStore` per Cra profile and one
@@ -382,7 +382,7 @@ its own and never writes the daily Cra's. They are read at launch. A test instan
 `CRA_WEBKIT_HOSTS=<host,host>` (the scenarios list `localhost`) and `CRA_MIXED_HOSTS=<host,host>`
 (its own mixed sites; `protected-video-prompt` lists `127.0.0.1`).
 
-**Settings ▸ General ▸ Web engine** (not in Arc) is a menu with each engine's logo: Chromium, the
+**Settings ▸ System ▸ Environment ▸ Web engine** (not in Arc; in General until 11 Dec 2026) is a menu with each engine's logo: Chromium, the
 default, is everything above; WebKit opens every http(s) page in WebKit
 (`ProtectedMediaSites.defaultEngine`), streaming sites included, and leaves only what Chromium alone
 shows (`chrome://`, `file:`, `about:`) in Chromium. The Safari's Engine switch still keeps a site in

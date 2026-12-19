@@ -254,6 +254,11 @@ extension KeyBindingRegistry {
                       triggers: ["switch light mode", "light mode", "light websites"], symbol: "sun.max"),
             KeyAction(id: "appearanceDark", name: "Switch to Dark Mode", section: .none, shortcuts: [],
                       triggers: ["switch dark mode", "dark mode", "night mode", "dark websites"], symbol: "moon.stars.fill"),
+            // Settings ▸ General ▸ Pages ▸ Dark websites and the Site Control Center's Dark Website row (#1529), by their names.
+            KeyAction(id: "toggleDarkWebsites", name: "Dark Websites", section: .view, shortcuts: [],
+                      triggers: ["dark websites", "adaptive dark mode", "darken websites", "force dark"], symbol: "moon.fill"),
+            KeyAction(id: "toggleDarkWebsiteForSite", name: "Dark Website for This Site", section: .view, shortcuts: [],
+                      triggers: ["dark website for this site", "adaptive dark mode for this site", "keep site light"], symbol: "moon.circle"),
             // Arc: View ▸ Collapse Pinned Tabs / Expand Pinned Tabs.
             KeyAction(id: "collapsePinned", name: "Collapse Pinned Tabs", section: .view, shortcuts: [], triggers: ["collapse pinned", "expand pinned"]),
             // Not in Arc (#1202, Victor's call; Arc Search's Reader on the iPhone): the page's article alone, over the page.
@@ -299,6 +304,10 @@ extension KeyBindingRegistry {
             KeyAction(id: "pictureInPicture", name: "Picture in Picture", section: .view, shortcuts: [], triggers: ["pip", "picture in picture", "pop out", "popout", "video"]),
             // Arc: View ▸ Add Split View ⌃⇧=, Close this Split Pane ⌃⇧-, Separate Page from Split View, Expand Current Split.
             KeyAction(id: "addSplitView", name: "Add Split View", section: .view, shortcuts: [Shortcut("=", [.control, .shift])], triggers: ["split", "split view", "add split"]),
+            // Arc's command bar has both, with no keys; ⇧⌘↑ and ⇧⌘↓ are Cra's. A page gets them first (ShortcutPriority), so a
+            // text field keeps them for selecting to its start and end.
+            KeyAction(id: "addRightSplit", name: "Add Right Split", section: .view, shortcuts: [Shortcut(Shortcut.up, cmdShift)], triggers: ["right split", "split right", "split horizontally"]),
+            KeyAction(id: "addBottomSplit", name: "Add Bottom Split", section: .view, shortcuts: [Shortcut(Shortcut.down, cmdShift)], triggers: ["bottom split", "split down", "split vertically"]),
             KeyAction(id: "closeSplitPane", name: "Close this Split Pane", section: .view, shortcuts: [Shortcut("-", [.control, .shift])], triggers: ["close split", "close pane"]),
             KeyAction(id: "separateFromSplit", name: "Separate Page from Split View", section: .view, shortcuts: [], triggers: ["separate", "unsplit"]),
             // Arc 1.172: View ▸ Expand Current Split (expandSplitViewPane), no shortcut; the command bar
@@ -307,6 +316,11 @@ extension KeyBindingRegistry {
             KeyAction(id: "flipSplitOrientation", name: "Flip Split View Orientation", section: .view, shortcuts: [], triggers: ["vertical split", "horizontal split", "flip split"]),
             KeyAction(id: "nextSplitPane", name: "Switch to Next Split View", section: .view, shortcuts: [], inCommandBar: false),
             KeyAction(id: "previousSplitPane", name: "Switch to Previous Split View", section: .view, shortcuts: [], inCommandBar: false),
+            // Not in Arc: the focus by direction (SplitPaneFocus).
+            KeyAction(id: "focusPaneLeft", name: "Focus Pane Left", section: .view, shortcuts: [Shortcut(Shortcut.left, [.control, .command])], inCommandBar: false),
+            KeyAction(id: "focusPaneRight", name: "Focus Pane Right", section: .view, shortcuts: [Shortcut(Shortcut.right, [.control, .command])], inCommandBar: false),
+            KeyAction(id: "focusPaneUp", name: "Focus Pane Up", section: .view, shortcuts: [Shortcut(Shortcut.up, [.control, .command])], inCommandBar: false),
+            KeyAction(id: "focusPaneDown", name: "Focus Pane Down", section: .view, shortcuts: [Shortcut(Shortcut.down, [.control, .command])], inCommandBar: false),
             // Spaces
             KeyAction(id: "nextSpace", name: "Next Space", section: .spaces, shortcuts: [Shortcut(Shortcut.right, cmdOpt)], inCommandBar: false),
             KeyAction(id: "previousSpace", name: "Previous Space", section: .spaces, shortcuts: [Shortcut(Shortcut.left, cmdOpt)], inCommandBar: false),
@@ -388,12 +402,16 @@ extension KeyBindingRegistry {
             KeyAction(id: "closeLittleWindows", name: "Close Little Windows", section: .window, shortcuts: [], triggers: ["close little"]),
             // App
             KeyAction(id: "settings", name: "Settings…", section: .app, shortcuts: [Shortcut(",", cmd)], triggers: ["preferences", "settings"]),
-            // 司南（fork）：上游 12-11 给应用菜单和命令栏加的「Share Cra」入口不取（指向上游站点的推广，
-            // 评估单 C#5）；资料库的礼物按钮和分享卡片保持 fork 合并前的样子。
+            KeyAction(id: "quickActions", name: "Quick Actions…", section: .none, shortcuts: [],
+                      triggers: ["manage quick actions", "aliases", "url aliases"], symbol: "bolt.fill"),
+            // Arc's app menu: Share Arc, its "Share Arc with a friend" sheet (AppMenu, ShareCra).
+            KeyAction(id: "shareCra", name: ShareCra.menuTitle, section: .app, shortcuts: [],
+                      triggers: ["share cra", "invite", "invite a friend", "gift", "tell a friend", "refer a friend", "share with a friend"],
+                      symbol: "gift"),
             // Arc's app menu shows ⌘♡ beside it, a glyph no key types (see buildMenus).
             KeyAction(id: "setDefaultBrowser", name: "Set as Default Browser", section: .app, shortcuts: [], triggers: ["default browser"]),
             KeyAction(id: "importData", name: "Import from Arc or Dia…", section: .app, shortcuts: [], triggers: ["import", "arc", "dia"]),
-            // Not in Arc: Settings ▸ Agents, where Claude, Codex, Cursor and the others get Cra with one click (1 Dec 2026).
+            // Not in Arc: Settings ▸ AI ▸ Agents, where Claude, Codex, Cursor and the others get Cra with one click (1 Dec 2026).
             KeyAction(id: "connectAgent", name: "Connect an Agent…", section: .app, shortcuts: [],
                       triggers: ["agent", "agents", "mcp", "claude", "claude code", "codex", "cursor", "ai agent"],
                       symbol: "cursorarrow.motionlines"),

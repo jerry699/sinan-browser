@@ -4,109 +4,24 @@ import SwiftUI
 /// Arc's Max pane (Arc 1.171, Settings ▸ Max): one card, a row per feature with a picture in a
 /// white frame, its name, what it does and a switch, and a line under the card about where the
 /// data goes. Cra's features run on the Mac's own Apple Intelligence model, so that line says
-/// the model sends nothing (and, with Instant Links on, that its searches go to the search engine),
-/// or, while Apple Intelligence can't run, why and how to turn it on. The 中国版 cards below the
-/// feature card are the fork's: an own provider, the local model and the memory they learn.
+/// the model sends nothing (and, with Instant Links on, that its searches go to the search engine).
+/// While Apple Intelligence can't run, "Enable Max" says why and how to turn it on (#1964).
 struct MaxPane: View {
     @Environment(SidebarStore.self) private var store
     private var service: TidyTabsService { TidyTabsService.shared }
+    private var notifier: PageWatchNotifier { PageWatchNotifier.shared }
     /// Max's mark in Arc's tile: Apple's, or sparkles before macOS 15.1.
-    static var glyph: String { SettingsTab.max.symbol }
-    private var downloader: ModelDownloader { .shared }
-    @State private var pending: PendingModelAction?
-
-    /// A download or delete the user confirmed in an alert.
-    private struct PendingModelAction: Identifiable {
-        enum Kind { case download, delete }
-        let model: LocalModel
-        let kind: Kind
-        var id: String { "\(kind)-\(model.id)" }
-        var title: String {
-            kind == .download ? L10n.tr("Download %@?", model.name) : L10n.tr("Delete %@?", model.name)
-        }
-        func message(source: String) -> String {
-            switch kind {
-            case .download:
-                return L10n.tr("%@ from %@. It runs on this Mac; nothing is sent anywhere.", MaxPane.bytes(model.bytes), source)
-            case .delete:
-                return L10n.tr("The %@ file is removed. Tidy turns off until a model is downloaded again.", MaxPane.bytes(model.bytes))
-            }
-        }
-    }
-
-    /// P5 用户记忆: what the tidy learned, viewable and clearable (数据治理 — memory must
-    /// never silently accumulate). Extracted from the body: Swift 6.2 type-checks the
-    /// combined expression too slowly.
-    private func userMemoryRow() -> some View {
-        SettingsCardRow {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(L10n.tr("User memory")).font(.system(size: 13))
-                let entries = memoryEntries()
-                if entries.isEmpty {
-                    Text("还没有学到的规则——手动归组几次就会积累。")
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
-                } else {
-                    ForEach(entries) { entry in
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(entry.spaceName).font(.system(size: 11, weight: .medium))
-                            ForEach(entry.rules) { rule in
-                                Text("\(rule.domain) → \(rule.group)（\(rule.count) 次）")
-                                    .font(.system(size: 10)).foregroundStyle(.secondary)
-                                    .lineLimit(1).truncationMode(.middle)
-                            }
-                            if entry.rules.isEmpty {
-                                let pin = entry.pinned > 0 ? "（你亲手教的 \(entry.pinned) 条永久保留）" : ""
-                                Text("标题记忆 \(entry.entryCount) 条\(pin)，暂无域规则")
-                                    .font(.system(size: 10)).foregroundStyle(.tertiary)
-                            } else if entry.pinned > 0 {
-                                Text("你亲手教的 \(entry.pinned) 条永久保留")
-                                    .font(.system(size: 10)).foregroundStyle(.tertiary)
-                            }
-                        }
-                    }
-                }
-            }
-        } trailing: {
-            Button(L10n.tr("Clear memory")) {
-                store.clearAllMemory()
-            }
-            .controlSize(.small)
-        }
-    }
-
-    private struct MemoryEntryView: Identifiable {
-        let id: UUID
-        let spaceName: String
-        let rules: [TidyPreferences.DomainRule]
-        let entryCount: Int
-        let pinned: Int
-    }
-
-    private func memoryEntries() -> [MemoryEntryView] {
-        store.memoryOverview().map { entry in
-            MemoryEntryView(id: entry.space.id, spaceName: entry.space.title,
-                            rules: entry.domains, entryCount: entry.entries, pinned: entry.pinned)
-        }
-    }
+    static var glyph: String { SettingsTab.ai.symbol }
 
     var body: some View {
         @Bindable var store = store
-        // Fork: the local model and the member's own provider also run Tidy, not just Apple
-        // Intelligence — upstream's `available` alone would grey the rows out on our setups.
-        let ms = service.maxStatus
-        let available = ms == .available || ms == .remote
-        // The local model always runs Tidy Tab Titles; its Tabs need the 2B.
-        let titlesAvailable = available || ms == .local
-        let tabsAvailable = available || (ms == .local && MaxLocal.canTidyTabs)
-        // Downloads run locally on the 1.7B (the 0.8B can't): same gate as Tabs.
-        let downloadsAvailable = available || (ms == .local && MaxLocal.canTidyTabs)
-        let sourceLabel = ModelDownloader.preferredSource.label
-        let features = [store.settings.tidyTabs, store.settings.tidyTabTitles, store.settings.tidyDownloads, store.settings.fiveSecondPreviews, store.settings.askOnPage, store.settings.instantLinks, store.settings.chatGPTInCommandBar]
+        let available = service.status == .available
+        let features = [store.settings.tidyTabs, store.settings.tidyTabTitles, store.settings.tidyDownloads, store.settings.tidyGroupNames, store.settings.groupEmoji, store.settings.groupAutoColor, store.settings.fiveSecondPreviews, store.settings.askOnPage, store.settings.instantLinks, store.settings.chatGPTInCommandBar, store.settings.notifyMe]
         SettingsScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 MaxBanner()
                 VStack(alignment: .leading, spacing: 0) {
-                    SettingsBlurb(L10n.tr("Let Cra do more for you with Max, so you can do less. Power up your browsing with Apple Intelligence on this Mac and spend time on the things that matter — on or off screen."))
+                    SettingsBlurb("Let Cra do more for you with Max, so you can do less. Power up your browsing with Apple Intelligence on this Mac and spend time on the things that matter — on or off screen.")
                         .padding(.top, 20)
                     // Arc's "Enable Max" with its button: Turn On All / Turn On Max / Turn Off Max, by how many are on.
                     SettingsCard {
@@ -115,18 +30,37 @@ struct MaxPane: View {
                                 Image(systemName: MaxPane.glyph).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
                                     .frame(width: 24, height: 24)
                                     .background(RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(Color(.sRGB, red: 0.22, green: 0.24, blue: 1)))
-                                Text(L10n.tr("Enable Max")).font(.system(size: 13))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Enable Max").font(.system(size: 13))
+                                    // Why the button and the switches below stay greyed, where they are pressed (#1964).
+                                    if let reason = MaxMasterSwitch.reason(service.status) {
+                                        Text(reason)
+                                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                            .maxReasonProbe(reason)
+                                        if service.status.canOpenSettings {
+                                            Button { service.openSystemSettings() } label: {
+                                                Text("Turn on Apple Intelligence in System Settings").font(.system(size: 11)).underline()
+                                            }
+                                            .buttonStyle(.link)
+                                        }
+                                    }
+                                }
                             }
                         } trailing: {
                             let on = MaxMasterSwitch.pressTurnsOn(features)
-                            Button(L10n.tr(MaxMasterSwitch.title(features))) {
+                            Button(MaxMasterSwitch.title(features)) {
                                 store.settings.tidyTabs = on
                                 store.settings.tidyTabTitles = on
                                 store.settings.tidyDownloads = on
+                                store.settings.tidyGroupNames = on
+                                store.settings.groupEmoji = on
+                                store.settings.groupAutoColor = on
                                 store.settings.fiveSecondPreviews = on
                                 store.settings.askOnPage = on
                                 store.settings.instantLinks = on
                                 store.settings.chatGPTInCommandBar = on
+                                store.settings.notifyMe = on
                             }
                             .buttonStyle(.borderedProminent)
                             .tint(MaxMasterSwitch.isEmphasised(features) ? Color(.sRGB, red: 0.2, green: 0.22, blue: 0.98) : .gray)
@@ -136,324 +70,137 @@ struct MaxPane: View {
                     .padding(.top, 20)
                     SettingsFeatureCard {
                         // Arc's first Max row (MaxSettingsUnit.askOnPage), with its text.
-                        SettingsSwitchRow(L10n.tr("Ask on Page"),
-                                          detail: L10n.tr("Press Command + F on any page to ask a question and let Max answer it for you in seconds."),
-                                          isOn: $store.settings.askOnPage, enabled: available) {
-                            AskOnPagePicture()
-                        }
-                        SettingsCardDivider()
-                        SettingsSwitchRow(L10n.tr("Tidy Tabs"),
-                                          detail: Text("\(L10n.tr("Press the")) \(Image(nsImage: BroomGlyph.image).renderingMode(.template)) \(L10n.tr("icon to let your Sidebar organize itself whenever you have six or more Today Tabs."))"),
-                                          isOn: $store.settings.tidyTabs, enabled: tabsAvailable) {
-                            TidyTabsPicture()
-                        }
-                        SettingsCardDivider()
-                        // Arc 1.172's order: Instant Links comes right after Tidy Tabs.
-                        SettingsSwitchRow(L10n.tr(InstantLinks.settingsTitle), detail: L10n.tr(InstantLinks.settingsDetail),
-                                          isOn: $store.settings.instantLinks, enabled: available) {
-                            InstantLinksPicture()
-                        }
-                        SettingsCardDivider()
-                        SettingsSwitchRow(L10n.tr("Tidy Tab Titles"),
-                                          detail: L10n.tr("Have your tabs automatically renamed with tidier, shorter titles when you Pin them."),
-                                          isOn: $store.settings.tidyTabTitles, enabled: titlesAvailable) {
-                            TidyTabTitlesPicture()
-                        }
-                        SettingsCardDivider()
-                        SettingsSwitchRow(L10n.tr("Tidy Downloads"),
-                                          detail: L10n.tr("Keep your many files more organized with smartly renamed downloads — and make them a little easier to find later."),
-                                          isOn: $store.settings.tidyDownloads, enabled: downloadsAvailable) {
-                            TidyDownloadsPicture()
-                        }
-                        SettingsCardDivider()
-                        SettingsSwitchRow(L10n.tr("5-Second Previews"),
-                                          detail: L10n.tr("Instant summaries appear when you hover over links on certain websites (Google results, X and Hacker News). Or hold Shift while hovering to preview any link."),
-                                          isOn: $store.settings.fiveSecondPreviews, enabled: available) {
-                            FiveSecondPreviewsPicture()
-                        }
-                        SettingsCardDivider()
-                        // Arc's last Max row (gptSiteSearchEnabled, #828). It needs no Apple Intelligence: the message goes
-                        // to chatgpt.com as a page.
-                        SettingsSwitchRow(L10n.tr(ChatGPTCommandBar.settingsTitle),
-                                          detail: ChatGPTCommandBar.settingsDetail(shortcut: KeyBindingRegistry.shared.action(ChatGPTCommandBar.actionID)?.primary?.display),
-                                          isOn: $store.settings.chatGPTInCommandBar, enabled: true) {
-                            ChatGPTPicture()
-                        }
+                        SettingsSwitchRow("Ask on Page",
+                                  detail: "Press Command + F on any page to ask a question and let Max answer it for you in seconds.",
+                                  isOn: $store.settings.askOnPage, enabled: available) {
+                    AskOnPagePicture()
+                }
+                SettingsCardDivider()
+                        SettingsSwitchRow("Tidy Tabs",
+                                  detail: Text("Press the \(Image(nsImage: BroomGlyph.image).renderingMode(.template)) icon to let your Sidebar organize itself whenever you have six or more Today Tabs."),
+                                  isOn: $store.settings.tidyTabs, enabled: available) {
+                    TidyTabsPicture()
+                }
+                SettingsCardDivider()
+                // Arc 1.172's order: Instant Links comes right after Tidy Tabs.
+                SettingsSwitchRow(InstantLinks.settingsTitle, detail: InstantLinks.settingsDetail,
+                                  isOn: $store.settings.instantLinks, enabled: available) {
+                    InstantLinksPicture()
+                }
+                SettingsCardDivider()
+                SettingsSwitchRow("Tidy Tab Titles",
+                                  detail: "Have your tabs automatically renamed with tidier, shorter titles when you Pin them.",
+                                  isOn: $store.settings.tidyTabTitles, enabled: available) {
+                    TidyTabTitlesPicture()
+                }
+                SettingsCardDivider()
+                SettingsSwitchRow("Tidy Downloads",
+                                  detail: "Keep your many files more organized with smartly renamed downloads — and make them a little easier to find later.",
+                                  isOn: $store.settings.tidyDownloads, enabled: available) {
+                    TidyDownloadsPicture()
+                }
+                SettingsCardDivider()
+                // Cra's own: the folder ⌘-clicked links make (Settings ▸ Links ▸ "Group links you ⌘-click") named by Max.
+                SettingsSwitchRow("Tidy Group Names",
+                                  detail: "Folders from ⌘-clicked links are named after their tabs.",
+                                  isOn: $store.settings.tidyGroupNames, enabled: available) {
+                    TidyGroupNamesPicture()
+                }
+                SettingsCardDivider()
+                // Cra's own, after Dia, beside Tidy Group Names: a group in Today on Open folders on cards gets an emoji
+                // (GroupEmoji).
+                SettingsSwitchRow("Add emoji to new tab groups",
+                                  detail: "New tab groups get an emoji from their tab titles.",
+                                  isOn: $store.settings.groupEmoji, enabled: available) {
+                    GroupEmojiPicture()
+                }
+                SettingsCardDivider()
+                // Cra's own, beside Tidy Group Names: a new group on Open folders on cards gets one of Dia's colors from its
+                // pages (GroupAutoColor).
+                SettingsSwitchRow("Add color to new tab groups",
+                                  detail: "New tab groups get a color that fits their pages.",
+                                  isOn: $store.settings.groupAutoColor, enabled: available) {
+                    GroupAutoColorPicture()
+                }
+                SettingsCardDivider()
+                // Cra's own, after Safari's: pages checked in the background for what you described.
+                SettingsSwitchRow("Notify Me",
+                                  detail: "Cra watches a page for you and tells you when it changes.",
+                                  isOn: $store.settings.notifyMe, enabled: available) {
+                    NotifyMePicture()
+                } below: {
+                    if store.settings.notifyMe, notifier.permission == .denied {
+                        Text("Notifications for Cra are turned off in System Settings, so matches will show in Cra only.")
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                SettingsCardDivider()
+                SettingsSwitchRow("5-Second Previews",
+                                  detail: "Hover links on Google, X and Hacker News for a summary, or any link with Shift held.",
+                                  isOn: $store.settings.fiveSecondPreviews, enabled: available) {
+                    FiveSecondPreviewsPicture()
+                }
+                SettingsCardDivider()
+                // Arc's last Max row (gptSiteSearchEnabled, #828). It needs no Apple Intelligence: the message goes
+                // to chatgpt.com as a page.
+                SettingsSwitchRow(ChatGPTCommandBar.settingsTitle,
+                                  detail: ChatGPTCommandBar.settingsDetail(shortcut: KeyBindingRegistry.shared.action(ChatGPTCommandBar.actionID)?.primary?.display),
+                                  isOn: $store.settings.chatGPTInCommandBar, enabled: true) {
+                    ChatGPTPicture()
+                }
                     }
                     .padding(.top, 9)
-                    // ─────────────────────────────────────────────────────────────
-                    // 中国版（fork）内容区开始：下面到 "Download from" 行为止的两张卡片是
-                    // fork 的功能（provider/本地模型/自动整理/用户记忆/蒸馏笔记/数据治理），
-                    // 上游不存在。上游若重设计 MaxPane，恢复这段 + userMemoryRow() 调用即可。
-                    // 逻辑本体在 Sources/Cra/Services/{MaxLocal,MaxProvider,MediaDistill,
-                    // EmbeddingService}.swift 与 ChinaFeatures.swift。
-                    // ─────────────────────────────────────────────────────────────
-                    MaxCard {
-                        SettingsCardRow {
-                            Text(L10n.tr("Model provider")).font(.system(size: 13))
-                        } trailing: {
-                            Picker(L10n.tr("Model provider"), selection: Binding(get: { MaxRemote.provider },
-                                                                                 set: { MaxRemote.setProvider($0); service.refresh() })) {
-                                Text(L10n.tr("Apple Intelligence")).tag(MaxRemote.Provider.off)
-                                Text(L10n.tr("DeepSeek")).tag(MaxRemote.Provider.deepseek)
-                                Text(L10n.tr("Qwen")).tag(MaxRemote.Provider.qwen)
-                                Text(L10n.tr("GLM")).tag(MaxRemote.Provider.glm)
-                                Text(L10n.tr("Custom")).tag(MaxRemote.Provider.custom)
-                            }
-                            .labelsHidden().fixedSize()
-                        }
-                        if MaxRemote.provider != .off {
-                            SettingsCardDivider()
-                            SettingsCardRow {
-                                Text(L10n.tr("API address")).font(.system(size: 13))
-                            } trailing: {
-                                TextField("https://…", text: Binding(get: { MaxRemote.baseURL },
-                                                                     set: { MaxRemote.setBaseURL($0); service.refresh() }))
-                                    .textFieldStyle(.roundedBorder).frame(width: 230)
-                            }
-                            SettingsCardDivider()
-                            SettingsCardRow {
-                                Text(L10n.tr("API key")).font(.system(size: 13))
-                            } trailing: {
-                                SecureField("sk-…", text: Binding(get: { MaxRemote.key() ?? "" },
-                                                                  set: { MaxRemote.setKey($0); service.refresh() }))
-                                    .textFieldStyle(.roundedBorder).frame(width: 230)
-                            }
-                            SettingsCardDivider()
-                            SettingsCardRow {
-                                Text(L10n.tr("Model")).font(.system(size: 13))
-                            } trailing: {
-                                TextField("model", text: Binding(get: { MaxRemote.model },
-                                                                 set: { MaxRemote.setModel($0); service.refresh() }))
-                                    .textFieldStyle(.roundedBorder).frame(width: 230)
-                            }
-                        }
+                    if store.settings.notifyMe, available {
+                        NotifyMeWatchList().padding(.top, 14)
                     }
-                    .padding(.bottom, 14)
-                    MaxCard {
-                        SettingsCardRow {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(L10n.tr("Local model")).font(.system(size: 13))
-                                Text(MaxLocal.isInstalled
-                                     ? L10n.tr("Runs Tidy on this Mac; nothing is sent anywhere.")
-                                     : L10n.tr("Download one to run Tidy on this Mac; nothing is sent anywhere."))
-                                    .font(.system(size: 11)).foregroundStyle(.secondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        } trailing: {
-                            Toggle(L10n.tr("Local model"), isOn: Binding(get: { MaxLocal.isEnabled },
-                                                                set: { MaxLocal.setEnabled($0); service.refresh() }))
-                                .toggleStyle(.switch).labelsHidden().disabled(!MaxLocal.isInstalled)
-                        }
-                        SettingsCardDivider()
-                        SettingsCardRow {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(L10n.tr("Auto-tidy Today")).font(.system(size: 13))
-                                Text(L10n.tr("Runs Tidy on its own when Today fills up.")).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                            }
-                        } trailing: {
-                            Toggle(L10n.tr("Auto-tidy Today"), isOn: Binding(get: { TidyTabsService.autoTidyEnabled },
-                                                                    set: { TidyTabsService.setAutoTidyEnabled($0) }))
-                                .toggleStyle(.switch).labelsHidden()
-                        }
-                        SettingsCardDivider()
-                        userMemoryRow()
-                        SettingsCardDivider()
-                        SettingsCardRow {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(L10n.tr("Distill notes")).font(.system(size: 13))
-                                Text(L10n.tr("Notes from 蒸馏音视频 land here as Markdown."))
-                                    .font(.system(size: 11)).foregroundStyle(.secondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Text(MediaDistillService.notesDirectory.path)
-                                    .font(.system(size: 10)).foregroundStyle(.tertiary)
-                                    .lineLimit(1).truncationMode(.middle)
-                            }
-                        } trailing: {
-                            Button(L10n.tr("Choose…")) {
-                                let picker = NSOpenPanel()
-                                picker.canChooseDirectories = true
-                                picker.canChooseFiles = false
-                                picker.canCreateDirectories = true
-                                picker.directoryURL = MediaDistillService.notesDirectory
-                                picker.message = L10n.tr("Choose the folder distilled notes land in (e.g. an Obsidian vault)")
-                                if picker.runModal() == .OK, let url = picker.url {
-                                    UserDefaults.standard.set(url.path, forKey: "notesDirectory")
-                                }
-                            }
-                            .controlSize(.small)
-                        }
-                        SettingsCardDivider()
-                        SettingsCardRow {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(L10n.tr("Local AI data")).font(.system(size: 13))
-                                Text("语义索引是缓存：清除后从浏览历史自动重建（约 20 秒）。迁移电脑时备份历史与分类记忆即可，模型可重新下载。")
-                                    .font(.system(size: 11)).foregroundStyle(.secondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Text(String(format: "语义索引 %.1f MB（%d 页）", Double(EmbeddingService.shared.indexFileSize) / 1_048_576, EmbeddingService.shared.documentCount))
-                                    .font(.system(size: 10)).foregroundStyle(.tertiary)
-                            }
-                        } trailing: {
-                            Button("清除重建") {
-                                EmbeddingService.shared.clearIndex()
-                            }
-                            .controlSize(.small)
-                        }
-                        ForEach(ModelCatalog.all) { model in
-                            SettingsCardDivider()
-                            SettingsCardRow {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(model.name).font(.system(size: 13))
-                                    Text(localModelNote(model))
-                                        .font(.system(size: 11)).foregroundStyle(.secondary)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                            } trailing: {
-                                localModelAction(model)
-                            }
-                        }
-                        SettingsCardRow {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(L10n.tr("Download from")).font(.system(size: 13))
-                                Text(L10n.tr("Both sites serve the same file; Cra checks its SHA256 before using it."))
-                                    .font(.system(size: 11)).foregroundStyle(.secondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        } trailing: {
-                            Picker(L10n.tr("Download from"), selection: Binding(get: { ModelDownloader.preferredSource },
-                                                                                set: { ModelDownloader.preferredSource = $0 })) {
-                                ForEach(ModelSource.allCases) { Text(L10n.tr($0.label)).tag($0) }
-                            }
-                            .labelsHidden().fixedSize()
-                        }
-                    }
-                    MaxFooter(status: service.maxStatus, instantLinks: store.settings.instantLinks, chatGPT: store.settings.chatGPTInCommandBar) { service.openSystemSettings() }
-                        .padding(.top, 14)
+            MaxFooter(status: service.status, instantLinks: store.settings.instantLinks, chatGPT: store.settings.chatGPTInCommandBar)
+                .padding(.top, 14)
                 }
                 .padding(.horizontal, SettingsMetrics.paneInset)
                 .padding(.bottom, SettingsMetrics.paneBottom)
             }
         }
         .scrollIndicators(.automatic)
-        .alert(pending?.title ?? "", isPresented: Binding(get: { pending != nil },
-                                                          set: { if !$0 { pending = nil } }), presenting: pending) { action in
-            switch action.kind {
-            case .download:
-                Button(L10n.tr("Download")) { downloader.start(action.model) }
-            case .delete:
-                Button(L10n.tr("Delete"), role: .destructive) {
-                    downloader.delete(action.model)
-                    service.refresh()
-                }
-            }
-            Button(L10n.tr("Cancel"), role: .cancel) {}
-        } message: { action in
-            Text(action.message(source: sourceLabel))
-        }
         // Coming back from System Settings brings Cra to the front, which reads the status again;
         // a model still downloading gets there without that.
         .task {
-            CraLog.note(String(format: "Max pane: provider=%@, baseURL=%d chars, model=%d chars, key=%d chars, configured=%d",
-                               MaxRemote.provider.rawValue, MaxRemote.baseURL.count, MaxRemote.model.count,
-                               MaxRemote.key()?.count ?? 0, MaxRemote.isConfigured ? 1 : 0))
             while !Task.isCancelled {
                 service.refresh()
                 try? await Task.sleep(for: .seconds(3))
             }
         }
     }
-
-    private func localModelNote(_ model: LocalModel) -> String {
-        let features = model.capabilities.contains(.tabs)
-            ? L10n.tr("Tidy Tab Titles and Tidy Tabs") : L10n.tr("Tidy Tab Titles")
-        var note = "\(MaxPane.bytes(model.bytes)) · \(features)"
-        if model == MaxLocal.recommendedModel { note += " · \(L10n.tr("recommended for this Mac"))" }
-        if MaxLocal.isInstalled(model) { note += " · \(L10n.tr("installed"))" }
-        return note
-    }
-
-    @ViewBuilder
-    private func localModelAction(_ model: LocalModel) -> some View {
-        if downloader.isBusy && downloader.modelID == model.id {
-            HStack(spacing: 8) {
-                Text(downloader.phase == .verifying
-                     ? L10n.tr("Checking…")
-                     : L10n.tr("%d%% · %@ of %@", Int(downloader.fraction * 100), MaxPane.bytes(downloader.received), MaxPane.bytes(downloader.total)))
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
-                Button(L10n.tr("Cancel")) { downloader.cancel() }
-                    .buttonStyle(.link)
-            }
-        } else if MaxLocal.isInstalled(model) {
-            Button(L10n.tr("Delete…")) { pending = PendingModelAction(model: model, kind: .delete) }
-                .buttonStyle(.link)
-                .disabled(downloader.isBusy)
-        } else {
-            VStack(alignment: .trailing, spacing: 2) {
-                Button(L10n.tr("Download")) { pending = PendingModelAction(model: model, kind: .download) }
-                    .disabled(downloader.isBusy)
-                if case .failed(let message) = downloader.phase, downloader.modelID == model.id {
-                    Text(message)
-                        .font(.system(size: 10)).foregroundStyle(.red)
-                        .frame(maxWidth: 200, alignment: .trailing)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-    }
-
-    private static func bytes(_ count: Int64) -> String {
-        String(format: "%.1f GB", Double(count) / Double(1 << 30))
-    }
 }
 
-/// The card around the fork's Max rows: a hairline border on a lighter fill, rows split by hairlines.
-struct MaxCard<Content: View>: View {
-    @ViewBuilder let content: Content
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        VStack(spacing: 0) { content }
-            .frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: SettingsMetrics.cardCorner, style: .continuous)
-                .fill(scheme == .dark ? Color.white.opacity(0.04) : Color.white.opacity(0.6)))
-            .overlay(RoundedRectangle(cornerRadius: SettingsMetrics.cardCorner, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.1), lineWidth: 1))
-    }
-}
-
-/// Under the card, where Arc says Max sends data to its AI partners: what runs where, or why it
-/// can't and the way to System Settings ▸ Apple Intelligence & Siri.
+/// Under the card, where Arc says Max sends data to its AI partners: what runs where. Why Max can't run, and the way to
+/// System Settings ▸ Apple Intelligence & Siri, stand under "Enable Max" instead (#1964).
 private struct MaxFooter: View {
-    let status: TidyTabsService.MaxStatus
+    let status: TidyTabsService.Status
     let instantLinks: Bool
     let chatGPT: Bool
-    let openSettings: () -> Void
 
     var body: some View {
         VStack(spacing: 3) {
-            Text(L10n.tr(status.explanation))
-                .font(.system(size: 12)).foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+            if let footnote = MaxMasterSwitch.footnote(status) {
+                Text(footnote)
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             // The searches Instant Links makes are the one thing that leaves the Mac.
             if status == .available, instantLinks {
-                Text(L10n.tr("Instant Links sends what it searches for to your search engine, as a search would."))
+                Text("Instant Links sends what it searches for to your search engine, as a search would.")
                     .font(.system(size: 12)).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
             // Arc says Max sends data to its AI partners; here only what you ask ChatGPT leaves, to its site.
             if chatGPT {
-                Text(L10n.tr("ChatGPT in the Command Bar sends what you ask to chatgpt.com, as opening the page would."))
+                Text("ChatGPT in the Command Bar sends what you ask to chatgpt.com, as opening the page would.")
                     .font(.system(size: 12)).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-            }
-            if status.canOpenSettings {
-                Button(action: openSettings) {
-                    Text(L10n.tr("Turn on Apple Intelligence in System Settings")).font(.system(size: 12)).underline()
-                }
-                .buttonStyle(.link)
             }
         }
         .frame(maxWidth: .infinity)
@@ -684,4 +431,34 @@ private struct Flower: Shape {
         }
         return p
     }
+}
+
+/// Where the open Max page shows why its switches can't turn on, for `cra://debug?maxReason` (#1964): the reason sat under
+/// the card's eleven features, below the window's bottom edge, so the greyed switches looked broken.
+@MainActor
+enum MaxReasonProbe {
+    private(set) static var shown: (text: String, frame: CGRect)?
+    static func set(_ text: String, _ frame: CGRect) { shown = (text, frame) }
+    static func clear(_ text: String) { if shown?.text == text { shown = nil } }
+
+    /// "max reason <label>: in view|out of view|none, <text>", the reason's place in a page `height` points tall.
+    static func readout(_ label: String, height: CGFloat) -> String {
+        guard let shown else { return "max reason \(label): none" }
+        let place = shown.frame.minY >= 0 && shown.frame.maxY <= height ? "in view" : "out of view"
+        return "max reason \(label): \(place) at \(Int(shown.frame.minY))-\(Int(shown.frame.maxY)) of \(Int(height)), \(shown.text)"
+    }
+}
+
+private struct MaxReasonProbeModifier: ViewModifier {
+    let text: String
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { MaxReasonProbe.set(text, $0) }
+            .onDisappear { MaxReasonProbe.clear(text) }
+    }
+}
+
+extension View {
+    /// Records where this reason sits on the page for `MaxReasonProbe`.
+    func maxReasonProbe(_ text: String) -> some View { modifier(MaxReasonProbeModifier(text: text)) }
 }

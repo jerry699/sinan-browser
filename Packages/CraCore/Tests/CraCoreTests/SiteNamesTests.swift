@@ -7,7 +7,7 @@ struct SiteNamesTests {
     /// Lines as Cra and Chromium write them (cra.log, chromium.log, pages.txt), after the redaction.
     static let files = [
         "2026-11-02 10:00:01.000 tab 1A2B3C4D shown: mail.example.com, loading\n2026-11-02 10:00:02.000 tab 1A2B3C4D loaded www.news.example.org (HTTP 200)",
-        "[1102/100003.000:WARNING:CraCEF.mm(1173)] Cra: loading intranet failed: net::ERR_NAME_NOT_RESOLVED (-105)\nCra: renderer for 192.168.1.20 ended: crashed (code 11, )",
+        "[1102/100003.000:WARNING:CraEngine.mm(1173)] Cra: loading intranet failed: net::ERR_NAME_NOT_RESOLVED (-105)\nCra: renderer for 192.168.1.20 ended: crashed (code 11, )",
         "  on screen 1A2B3C4D: sidebar mail.example.com, page mail.example.com, loading=false\n  probe: https://unknown.example.net/… blank=0",
         "tab sleep keeps NEWS.EXAMPLE.ORG awake: typed",
     ]
@@ -24,7 +24,7 @@ struct SiteNamesTests {
         #expect(out.contains("https://site-5/…"))
         #expect(out.contains("keeps site-2 awake"))
         // What isn't a host stays: file names, versions, error names.
-        #expect(out.contains("CraCEF.mm(1173)"))
+        #expect(out.contains("CraEngine.mm(1173)"))
         #expect(out.contains("net::ERR_NAME_NOT_RESOLVED"))
     }
 

@@ -199,6 +199,41 @@ H3 用小艺系统 AI 先行，把选型风险隔离在 H4。
 - ArkTS 坑（本轮新增）：现行沉浸 API 是 `setSpecificSystemBarEnabled('status' | 'navigationIndicator', …)`（API 11+），旧的 `setFullScreen` 已废弃；`FullScreenExitHandler` 是回调事件里带来的，留着给系统返回用。
 - **待真机验收**（与 26abb17、bbdfea8 一起）：点 `target="_blank"` 链接开新标签且页面正常；无痕标签里开的仍是新无痕标签；第 13 个被挡住后原页面不卡死；视频全屏横屏、无黑边、返回手势退全屏且系统栏回来；返回手势让网页后退、收 sheet；重开会话后这些标签按普通标签恢复。
 
+### 7.8 H2 第四轮（2026-12-17）：视口与字号自适应（构建通过，待真机验收）
+背景是用户 12-15 的问题："手机的浏览器能不能自动适应手机的分辨率"。SDK 26 调研结论（12-15，web.d.ts 核实）分三层：
+渲染密度是内核自动的，不用做；手机版布局靠 **UA 含 Mobile 字段 → `<meta name=viewport>` 生效**（metaViewport 默认开）；
+桌面版网页任何手机浏览器都只能缩放与放大文字，做不成手机布局（Chrome/Safari 同）。
+
+本轮四件事（都在 `Index.ets` 的 Web 组件链与 `EntryAbility`）：
+- **metaViewport(true) / zoomAccess(true) 显式钉住**：默认值虽是开，写死自文档化，防默认漂移。
+- **forceEnableZoom(true)**：网站用 viewport 禁掉双指缩放也允许缩放（手机浏览器的"始终允许缩放"无障碍惯例）。
+- **字号跟随系统**（自动适应的正文部分）：EntryAbility 读 `config.fontSizeScale` 并在 `onConfigurationUpdate`
+  里持续跟进（经 AppStorage 的 `webTextZoom` 下发），Web 组件 `.textZoomRatio(scale×100)`——系统字号调大，
+  网页正文跟着变大；ArkUI 的界面本身已按 fp 自动缩放，这一步让页面不再例外。
+- **UA 探针**：`onControllerAttached` 打一次 `getUserAgent()` 进 hilog——真机验收时确认默认 UA 含 Mobile
+  （决定 viewport 是否生效的那个开关），也为后续"按站点电脑版 UA"开关拿基准串。
+
+ArkTS 坑（本轮新增）：`@StorageProp('webTextZoom')` 让 AppStorage 的变更自动重放属性；`getUserAgent()` 在
+controller 未附着时会抛，探针要 try/catch。
+
+**待真机验收**（与 7.6/7.7 的清单一起）：①UA 探针日志含 `Mobile`；②系统设置调大字号 → 网页正文变大（返回
+桌面再回来也保持）；③被 viewport 禁缩放的网站双指仍可缩放；④带 viewport 的手机版网站铺满屏宽不留白边；
+⑤无痕标签同样生效。后续（真机过后再做）：按站点"电脑版 UA"开关（preferences 存 host→UA 模式，长按菜单出
+口）。
+
+### 7.9 H2 第五轮（2026-12-17）：按站点"电脑版 UA"（构建通过，待真机验收）
+- **存储**：`UaModeStore`（preferences `sinan-ua`，host 集合 JSON，同历史/会话写法）；集合里没有的 host = 手机版。
+- **应用**：Web 组件 `.onLoadIntercept`——每个请求前按 host 应用一次（host 变了才 set，TabItem.uaHost 去重）；
+  默认 UA 串在首个标签 `onControllerAttached` 时捕获一次，电脑版串由它变形（Phone→PC、去 Mobile），SDK 换
+  UA 不用改代码。
+- **入口**：长按地址栏（`bindContextMenu` 长按触发，`contextMenu` 不在 TextInputAttribute 上——编译器实测），
+  菜单项文字按当前 host 状态显示"以电脑版打开此网站 / 切回手机版网页"，点击即以新 UA 重载本页。
+- ArkTS 坑（本轮新增）：`OnLoadInterceptEvent` 的字段是 **data**（不是 docs 里旧示例的 request）；通用属性
+  `bindContextMenu` 可以链在 TextInput 上，`contextMenu` 不行。
+- **待真机验收**（与 7.6–7.8 一起）：长按地址栏出菜单；切换后本页以电脑版重载（UA 探针可证）；收藏的
+  桌面后台站（网盘/门户）不再被丢到手机版；切回手机版同样立即生效；重启应用后按站点记忆仍在；无痕标签
+  同样可用。
+
 ### 7. 立即行动（H0，用户动作）
 1. 注册华为开发者账号（企业实名——浏览器类目资质 + Intents Kit 双门槛同批解决）
 2. 提交浏览器类目专项资质咨询（第一道 go/no-go）

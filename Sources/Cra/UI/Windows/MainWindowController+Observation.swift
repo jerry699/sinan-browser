@@ -1,5 +1,5 @@
 import AppKit
-import CraCEF
+import CraEngine
 import ObjectiveC
 import QuickLookThumbnailing
 import SwiftUI
@@ -23,6 +23,11 @@ extension MainWindowController {
             _ = TidyTabsService.shared.modelAvailable
             _ = PowerSource.shared.onBattery
             _ = PowerSource.shared.lowBattery
+            _ = BrowserHeadersService.shared.store
+            _ = BrowserHeadersService.shared.conflicts
+            _ = BrowserHeadersService.shared.pausedOwners
+            _ = BrowserHeadersService.shared.dismissedOwners
+            _ = BrowserHeadersService.shared.attachmentRevision
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.refresh()
@@ -34,17 +39,60 @@ extension MainWindowController {
     /// Advanced ▸ Power saving mode: a see-through window without the system shadow, always, on battery (#1068) or on a
     /// battery at 20% or lower (#1483).
     /// See-through is the window's own opacity, which also follows the window going inactive (ShellView.onOpacityChange).
+    /// A see-through window's shadow is drawn once under it (DrawnWindowShadow) instead of by macOS, which redraws it on
+    /// every change on screen; during a live resize and in full screen it is the system's, which follows every frame.
     func refreshShadow() {
         guard let w = window else { return }
         let saving = store.settings.powerSaving.isActive(onBattery: PowerSource.shared.onBattery,
                                                          batteryLevel: PowerSource.shared.batteryLevel)
-        let shadow = WindowShadow.casts(seeThrough: !w.isOpaque, powerSaving: saving)
-        if w.hasShadow != shadow { w.hasShadow = shadow }
+        let kind = WindowShadow.kind(seeThrough: !w.isOpaque, powerSaving: saving,
+                                     fullScreen: w.styleMask.contains(.fullScreen) || fullScreenTransitioning, liveResize: w.inLiveResize,
+                                     macOSMajor: DrawnWindowShadow.macOSMajor)
+        // A closed window's children are gone (teardown); a late call doesn't hang a shadow on it again.
+        if isTornDown { drawnShadow?.hide(); return }
+        // The new shadow goes on before the old one comes off, so no frame shows the window without one.
+        if kind == .system, !w.hasShadow { w.hasShadow = true }
+        if kind == .drawn {
+            let drawn = drawnShadow ?? DrawnWindowShadow(owner: w)
+            drawnShadow = drawn
+            drawn.show(active: shell.windowActive)
+        } else {
+            drawnShadow?.hide()
+        }
+        if kind != .system, w.hasShadow { w.hasShadow = false }
+        // The light line inside the edge comes with the system's shadow; without it the window draws its own (#1881).
+        let rim = windowRim ?? WindowRimLayer(window: w)
+        windowRim = rim
+        rim.show(WindowRim.drawn(kind: kind, fullScreen: w.styleMask.contains(.fullScreen) || fullScreenTransitioning),
+                 active: shell.windowActive)
         // The loading bar holds still in a window behind while power saving is active (LoadingIndicator.animates).
         shell.loadingIndicator.powerSaving = saving
     }
 
-    func refresh() {
+    /// Updates each visible pane card's scoped header override banner strictly for the rules affecting that tab.
+    func syncHeaderOverrideBanners() {
+        let svc = BrowserHeadersService.shared
+        for card in shell.paneCards {
+            let summary = isIncognito ? nil : svc.bannerSummary(forTab: card.tabID)
+            let dismissed = summary.map { svc.isBannerDismissed(for: $0.ownerIDs) } ?? false
+            if let owners = summary?.ownerIDs {
+                card.headerBannerView.onDismiss = { BrowserHeadersService.shared.dismissBanner(owners: owners) }
+                card.headerBannerView.onTogglePause = { BrowserHeadersService.shared.togglePause(owners: owners) }
+                card.headerBannerView.onAbort = { BrowserHeadersService.shared.abortFromBanner(owners: owners) }
+                card.headerStripView.onExpand = { BrowserHeadersService.shared.expandBanner(owners: owners) }
+            } else {
+                card.headerBannerView.onDismiss = nil
+                card.headerBannerView.onTogglePause = nil
+                card.headerBannerView.onAbort = nil
+                card.headerStripView.onExpand = nil
+            }
+            card.updateHeaderOverrideBanner(summary: summary, dismissed: dismissed)
+        }
+    }
+
+    func refresh() { refresh(focusPageOnSelectionChange: true) }
+
+    func refresh(focusPageOnSelectionChange: Bool) {
         LinkSummaryPreviewController.shared.validate(windowID: windowID)
         guard !isTornDown, !isPutAway else { return }
         let space = focusedSpace
@@ -68,13 +116,17 @@ extension MainWindowController {
             SidebarDensitySetting.current = store.settings.tabSize
             SpaceListView.densityChanged()
             FavoritesGridView.densityChanged()
+            SpaceHeaderView.densityChanged()
             SpaceDockView.densityChanged()
             NowPlayingIslandCardView.densityChanged()
+            SidebarURLPill.densityChanged()
         }
         // Its extensions belong to the space's profile.
         if siteControlCenter.isShown, siteControlCenterSpaceID != space.id { siteControlCenter.close() }
         // A space change under an open ⌘T bar lists that space's tabs, as Arc's bar does (#721).
         commandBar.follow(space: space.id)
+        // Before the theme: a switch to another tab shows its colour in the same frame, not the last tab's (#84).
+        syncPageTint()
         refreshSpaceAppearance(for: space)
 
         refreshShadow()
@@ -88,6 +140,8 @@ extension MainWindowController {
            !TabSwitcherRing.stays(on: ringed, isTab: store.item(ringed)?.isTab == true, selected: selected) {
             sidebarUI.keyboardFocusID = nil
         }
+        // ⌘T's new tab, a link or ⌃Tab opened another tab: the ⌘/⇧-click picks end, as in Arc, and its row is drawn selected.
+        sidebarUI.endPicks(ifAnotherTabOpened: selected)
         // Split view: the selected tab's split decides which panes are on screen.
         let panes = store.visiblePaneTabIDs(in: focusedSpaceID, window: windowID)
         let split = selected.flatMap { store.splitContaining($0) }
@@ -99,9 +153,11 @@ extension MainWindowController {
         // That bar floats over the page when the setting says so (ToolbarAutoHide); a split's bars never do.
         let hidesBar = store.settings.hidesToolbar(above: panes.count == 1 ? store.item(panes[0])?.tab?.url : nil)
         if shell.autoHideToolbar != hidesBar { shell.autoHideToolbar = hidesBar }
+        shell.revealToolbarAtOnce = store.settings.revealToolbarAtOnce
         if shell.edgeToEdge != store.settings.edgeToEdgeContent { shell.edgeToEdge = store.settings.edgeToEdgeContent }
         shell.edgeToEdgeRoundedCorners = store.settings.edgeToEdgeRoundedCorners
         shell.pageMargin = store.settings.pageMargin
+        shell.cornerRoundness = store.settings.tabSize.roundness
         shell.sidePanelLook = ExtensionSidePanelLook(headerAbove: store.settings.sidePanelHeaderAbove)
         if shell.sidebarSide != store.settings.sidebarSide { moveSidebar(to: store.settings.sidebarSide) }
         // Before setPanes: a pane whose page is not live yet gets its bar colour now, not white.
@@ -128,6 +184,8 @@ extension MainWindowController {
             c.elsewhereSnapshot = c.showsElsewhere || c.videoAway != nil ? app.runtime(for: c.tabID)?.snapshot : nil
         }
         syncVideoSpaceStandIns()
+        syncElsewhereStandIns()
+        askAboutContainerTabsSoon()
         sidebarUI.splitPaneIDs = panes.count > 1 ? panes : []
         // Arc keeps the find bar with the tab it was opened on: it goes when you switch away (before
         // browsers.show, so the old page stops finding) and comes back when you return.
@@ -139,7 +197,10 @@ extension MainWindowController {
             // Arc: a tab switch puts a playing video in Picture in Picture, a space switch doesn't (#703).
             let autoPiP = AutoPictureInPictureMoment.opensOnLeaving(from: pagesShownForSpace, to: focusedSpaceID,
                                                                     alsoOnSpaceSwitch: store.settings.autoPictureInPictureOnSpaceSwitch)
-            browsers.show(live, focused: liveFocus, focus: !commandBar.isOpen, autoPictureInPicture: autoPiP)
+            // A window not in use that gets its page back leaves the keys where they are (#1499).
+            browsers.show(live, focused: liveFocus,
+                          focus: PageElsewhere.focusesPage(requested: focusPageOnSelectionChange && !commandBar.isOpen, windowInUse: isActiveWindow),
+                          autoPictureInPicture: autoPiP)
         } else if pagesShownForSpace != focusedSpaceID {
             browsers.spaceChanged(to: focusedSpaceID)
         }
@@ -150,6 +211,7 @@ extension MainWindowController {
         sidePanel.followSelectedTab()
         // One pill per window (#579): the whole pill only over the agent's tab, from the moment it is in front.
         followAgentPill()
+        syncHeaderOverrideBanners()
         shell.layoutContentChildren()
         floatingSidebar?.finishMaterialHandoff(to: space.id)
         // A pill per page (#1123), after the layout: each agent tab's pill over its pane as the panes now lie, or away.
@@ -182,13 +244,29 @@ extension MainWindowController {
                                          (self.window as? CraWindow)?.trafficLightsHidden = !self.lastSidebarVisible
                                      })
             } else {
-                (window as? CraWindow)?.trafficLightsHidden = !lastSidebarVisible
-                // Anchoring while the sidebar floats: bring it home first so it slides from there.
-                if lastSidebarVisible { floatingSidebar?.prepareForAnchoring() }
                 // Hidden in a window with no tab, the sidebar is held open over it (#483): the shell lays
                 // out for a floating sidebar, so its flags match the panel the sidebar is about to be in.
                 let heldOpen = sidebarPresentation.mode == .heldOpen
-                shell.animateSidebar(visible: lastSidebarVisible, floating: heldOpen, fullscreen: shell.contentFullscreen, width: shell.sidebarWidth)
+                // ⌘S between docked and hidden: the window's buttons ride the slide in the sidebar's top row, as the
+                // icons under them do, instead of fading where they rest (#2022). Into the floating panel, or with a
+                // page in full screen, they fade as before.
+                let rides = TrafficLightLayout.windowButtonsRideSlide(sidebarFloats: heldOpen, pageFullScreen: shell.contentFullscreen)
+                let craWindow = window as? CraWindow
+                if !rides { craWindow?.trafficLightsHidden = !lastSidebarVisible }
+                // Anchoring while the sidebar floats: bring it home first so it slides from there.
+                if lastSidebarVisible { floatingSidebar?.prepareForAnchoring() }
+                // Sliding out they go once it has taken them out of the window; a slide back in before then keeps them.
+                let hideAfterSlide: (() -> Void)? = rides && !lastSidebarVisible ? { [weak self] in
+                    guard let self, !self.lastSidebarVisible else { return }
+                    (self.window as? CraWindow)?.setTrafficLightsHidden(true, fading: false)
+                } : nil
+                shell.animateSidebar(visible: lastSidebarVisible, floating: heldOpen, fullscreen: shell.contentFullscreen, width: shell.sidebarWidth,
+                                     completion: hideAfterSlide)
+                // Sliding in they show at once, now that the slide has them at the window's edge with the sidebar.
+                if rides, lastSidebarVisible {
+                    craWindow?.setTrafficLightsHidden(false, fading: false)
+                    craWindow?.positionTrafficLights()
+                }
             }
             floatingSidebar?.sidebarVisibilityChanged()
         }
@@ -201,22 +279,24 @@ extension MainWindowController {
 
     /// Apply the current Space material without rebuilding panes or waiting for the website repaint.
     func refreshSpaceAppearance(for space: Space) {
-        let palette = space.theme.palette
+        // The sidebar's theme: the space's, or its front page's colour (Settings ▸ Tabs ▸ Sidebar follows the page).
+        let theme = sidebarUI.shownTheme(of: space)
+        let palette = sidebarUI.shownPalette(of: space)
         // refresh runs on every store change (each page title, each window move). A new root
         // view rebuilds its whole SwiftUI tree, and a new window appearance or background redraws
         // every view, so all of these follow the theme only when it changes. What the root
         // views show beyond the palette they observe themselves.
         // The material too: View ▸ Appearance picks it for every space without changing the theme (#700).
-        if shownTheme != space.theme.shown || shownGlass != palette.glass || shownLightMaterial != palette.lightMaterial
+        if shownTheme != theme.shown || shownGlass != palette.glass || shownLightMaterial != palette.lightMaterial
             || shownMacOSDark != palette.macOSDark {
-            shownTheme = space.theme.shown
+            shownTheme = theme.shown
             shownGlass = palette.glass
             shownLightMaterial = palette.lightMaterial
             shownMacOSDark = palette.macOSDark
             // A swipe in the floating sidebar changes space under it (issue #12).
             floatingSidebar?.refreshBackdrop()
             shell.isDarkTheme = palette.isDark
-            shell.cardGround = space.theme.emptyCardGround
+            shell.cardGround = theme.emptyCardGround
             // The space's light or dark goes to the window's content (sidebar, toolbar, pages'
             // frame), not to the window: AppKit hands a window's appearance to every menu, sheet,
             // alert and popover it presents, and those follow macOS as Arc's do, whatever the
@@ -227,6 +307,26 @@ extension MainWindowController {
             commandBar.theme = space.theme.shown
             shell.setSpaceTheme(palette)
         }
+    }
+
+    /// Settings ▸ Tabs ▸ "Sidebar follows the page" (PageTint): the selected tab's toolbar colour (the focused pane in a
+    /// split), as ToolbarColor reads it but with no canvas stand-in, so a page whose colour isn't known yet leaves the
+    /// space's own. Returns whether it changed.
+    @discardableResult
+    func syncPageTint() -> Bool {
+        var fronts: [UUID: (reported: String?, remembered: String?)] = [:]
+        if store.settings.sidebarFollowsPage {
+            // The spaces a swipe pages through each show their own front page's colour, not only this one (#1850).
+            for space in store.pagedSpaces(window: windowID) {
+                let tab = space.id == focusedSpaceID ? selectedTabID : store.selectedTabID(in: space.id, window: windowID)
+                guard let tab else { continue }
+                fronts[space.id] = (browsers.runtime(for: tab)?.themeColor, store.item(tab)?.tab?.themeColor)
+            }
+        }
+        let tints = PageTint.colors(enabled: store.settings.sidebarFollowsPage, fronts: fronts)
+        guard sidebarUI.pageTints != tints else { return false }
+        sidebarUI.pageTints = tints
+        return true
     }
 
     /// The browser window the user is in (AppDelegate follows the key window).
@@ -379,6 +479,8 @@ extension MainWindowController {
         }
         let place = parent.isFolder ? (parent.title ?? "folder") : (store.isPinned(tab.id) ? "Pinned" : "Today")
         CraLog.note("dropLink: opened \(link.url) in \(place) at \(parent.children.firstIndex(of: tab.id) ?? -1)")
+        // The row's title before the page loads (#1800): "" leaves it to the page.
+        CraLog.note("dropLink: titled \"\(tab.tab?.savedTitle ?? "")\"")
     }
 
     /// `cra://debug?pickedMenu=<n>`: picks the focused space's first n listed tabs, as ⌘-click does,
@@ -390,11 +492,12 @@ extension MainWindowController {
         func rows(in v: NSView) -> [TabRowView] {
             (v as? TabRowView).map { [$0] } ?? v.subviews.flatMap { rows(in: $0) }
         }
-        let listed = store.listedTabIDs(in: focusedSpaceID)
+        let listed = store.listedTabIDs(in: focusedSpaceID, window: windowID)
         guard listed.count >= count, let first = listed.first,
               let row = window?.contentView.flatMap(rows(in:))?.first(where: { $0.model?.id == first })
         else { CraLog.note("picked menu \(label): no row"); return }
         sidebarUI.multiSelection = Set(listed.prefix(count))
+        sidebarUI.openWhenPicked = selectedTabID
         guard let menu = row.contextMenu(at: .zero) else { CraLog.note("picked menu \(label): no menu"); return }
         CraLog.note("picked menu \(label): \(Self.menuReadout(menu))")
         let rows = menu.items + menu.items.flatMap { $0.submenu?.items ?? [] }
@@ -404,14 +507,16 @@ extension MainWindowController {
     }
 
     /// For test hooks: a menu's rows, "|" between rows, "──" for a separator, "▸" after a submenu,
-    /// " (off)" after a dimmed row, " ⌥" after a row ⌥ shows in place of the one before it.
+    /// " (off)" after a dimmed row, " ⌥" after a row ⌥ shows in place of the one before it, a row's subtitle in “ ” after it.
     static func menuReadout(_ menu: NSMenu, icons: Bool = false) -> String {
         menu.items.map { item -> String in
             if item.isSeparatorItem { return "──" }
             if let swatches = item.view as? GroupColorSwatches { return swatches.debugReadout }
             let icon = icons && item.requestsVisibleImage ? "[icon]" : ""
             let title = icon + item.title + (item.submenu != nil ? " ▸" : "")
-            return title + (item.isEnabled ? "" : " (off)") + (item.isAlternate ? " ⌥" : "")
+            var subtitle = ""
+            if #available(macOS 14.4, *), let s = item.subtitle, !s.isEmpty { subtitle = " “\(s)”" }
+            return title + (item.isEnabled ? "" : " (off)") + (item.isAlternate ? " ⌥" : "") + subtitle
         }.joined(separator: "|")
     }
 
@@ -422,7 +527,8 @@ extension MainWindowController {
     /// name in edit if the row opened one. `group`: the n-th Tidy Tabs header's menu. `run=Color <name>` picks a color
     /// from a group's swatches (Open folders on cards), as a click on it does; `run=Color custom` presses the ring after
     /// them, which opens its picker beside the group.
-    func testTabMenu(_ n: Int, label: String, run: String?, icons: Bool = false, split: Bool = false, folder: Bool = false, group: Bool = false) {
+    func testTabMenu(_ n: Int, label: String, run: String?, icons: Bool = false, split: Bool = false, folder: Bool = false, group: Bool = false,
+                     show: TimeInterval? = nil, keepPicks: Bool = false) {
         let kind = group ? "group menu" : folder ? "folder menu" : split ? "split menu" : "tab menu"
         func rows(in v: NSView) -> [SidebarRowView] {
             if let r = v as? TabRowView, !split, !folder, !group { return [r] }
@@ -445,11 +551,12 @@ extension MainWindowController {
             let splits = found.compactMap { $0 as? SplitRowView }.sorted { $0.convert($0.bounds, to: nil).maxY > $1.convert($1.bounds, to: nil).maxY }
             row = splits.indices.contains(n - 1) ? splits[n - 1] : nil
         } else {
-            let listed = store.listedTabIDs(in: focusedSpaceID)
+            let listed = store.listedTabIDs(in: focusedSpaceID, window: windowID)
             row = listed.indices.contains(n - 1) ? found.first { ($0 as? TabRowView)?.model?.id == listed[n - 1] } : nil
         }
         guard let row else { CraLog.note("\(kind) \(label): no row \(n)"); return }
-        sidebarUI.clearPicks()
+        // keep=1: the menu of picked rows, as a right-click on one of them opens it (#1972).
+        if !keepPicks { sidebarUI.clearPicks() }
         // A folder's or a group's menu opens as a right-click at the row's middle opens it, so the row keeps where its
         // menu opened (SidebarRowView.menuPoint), which the ring's picker's Back opens it at again.
         let menu: NSMenu?
@@ -463,6 +570,16 @@ extension MainWindowController {
         }
         guard let menu else { CraLog.note("\(kind) \(label): no menu"); return }
         CraLog.note("\(kind) \(label): \(Self.menuReadout(menu))")
+        // show=<seconds>: the menu on screen at the row for that long, as a right-click opens it, for a picture of it.
+        if let show {
+            let close = Timer(timeInterval: show, repeats: false) { _ in menu.cancelTracking() }
+            RunLoop.main.add(close, forMode: .eventTracking)
+            DispatchQueue.main.async {
+                CraLog.note("\(kind) \(label) shown")
+                menu.popUp(positioning: nil, at: NSPoint(x: row.bounds.midX, y: row.bounds.midY), in: row)
+            }
+            return
+        }
         // Every row, submenus' rows too at any depth (a live folder's Pull Requests ▸ Single Sign-On ▸ Required, #1279).
         func flat(_ m: NSMenu) -> [NSMenuItem] { m.items.flatMap { [$0] + ($0.submenu.map(flat) ?? []) } }
         for item in flat(menu) where item.title == "Single Sign-On" {
@@ -524,7 +641,7 @@ extension MainWindowController {
             return
         }
         let anchor = shell.sidebarHost
-        guard let panel = side.panelWindow, anchor.window === panel,
+        guard let panel = side.panelWindow, anchor.floatingSidebarPanel === panel,
               let menu = SpaceMenu.make(spaceID: focusedSpaceID, store: store, ui: sidebarUI,
                                         actions: sidebarActions, anchor: anchor),
               let row = menu.items.firstIndex(where: { $0.title == "Edit Theme Color…" }) else {
@@ -554,7 +671,7 @@ extension MainWindowController {
         }
         window?.contentView.map(collect)
         // The floating sidebar's list is in its own panel (#1487).
-        floatingSidebar?.panelWindow?.contentView.map(collect)
+        floatingSidebar?.contentRoot.map(collect)
         guard let menu = lists.first?.listMenu() else { CraLog.note("list menu \(label): no list"); return }
         CraLog.note("list menu \(label): \(Self.menuReadout(menu))")
         guard let run, let index = menu.items.firstIndex(where: { $0.title == run }) else { return }
@@ -631,7 +748,7 @@ extension MainWindowController {
     /// picks nothing), then presses ⇧⌘C as a key event, so the menu's key equivalent runs as
     /// typed, and logs what reached the clipboard (#322). The clipboard gets its old contents back.
     func testPickedCopy(clicks: String, label: String) {
-        let listed = store.listedTabIDs(in: focusedSpaceID)
+        let listed = store.listedTabIDs(in: focusedSpaceID, window: windowID)
         sidebarUI.clearPicks()
         for click in clicks.split(separator: ",") {
             guard let n = Int(click.dropFirst()), listed.indices.contains(n - 1) else { CraLog.note("picked copy \(label): no row \(click)"); return }
@@ -668,6 +785,33 @@ extension MainWindowController {
         return "live=\(live.isEmpty ? "-" : live) blurred=\(blurred.isEmpty ? "-" : blurred)"
     }
 
+    /// Each card blurred because another window has its page says so, with Show Here; a full-screen video's card wins.
+    private func syncElsewhereStandIns() {
+        for c in shell.paneCards {
+            let wants = c.showsElsewhere && c.videoAway == nil
+            if wants, c.elsewhereCard == nil {
+                c.elsewhereCard = NSHostingView(rootView: ElsewhereStandIn(showHere: { [weak self] in self?.showPageHere() }))
+            } else if !wants, c.elsewhereCard != nil {
+                c.elsewhereCard = nil
+            }
+        }
+    }
+
+    /// Show Here: this becomes the window in use, as a click on it does, so its blurred pages come back to it.
+    func showPageHere() {
+        store.activeWindowID = windowID
+        showWindow(nil)
+        NSApp.activate()
+        refresh()
+    }
+
+    /// `cra://debug?elsewhereCard=` (Discord, Abid): the pages whose card says another window has them, "-" for none.
+    var debugElsewhereCards: String {
+        let name = { (id: UUID) in URL(string: self.store.item(id)?.tab?.url ?? "")?.query ?? id.uuidString.prefix(8).description }
+        let cards = shell.paneCards.filter { $0.elsewhereCard != nil }.map { name($0.tabID) }.joined(separator: ",")
+        return "cards=\(cards.isEmpty ? "-" : cards)"
+    }
+
     /// PageElsewhere (#1499): a window that holds the page but has switched away gives it back, so the blur goes.
     private func showsElsewhere(_ id: UUID) -> Bool {
         if isActiveWindow || browsers.runtime(for: id) != nil { return false }
@@ -700,74 +844,42 @@ extension MainWindowController {
             if soundPlaying != ui.soundPlayingTabIDs { ui.soundPlayingTabIDs = soundPlaying }
         }
         syncTabSharing()
+        MCPServer.shared.syncWindowMarks(self)
         let b = browsers.visibleRuntime?.browser
         let canGoBack = canNavigateBack(browsers.visibleTabID, b)
         if sidebarUI.canGoBack != canGoBack { sidebarUI.canGoBack = canGoBack }
         if sidebarUI.canGoForward != (b?.canGoForward ?? false) { sidebarUI.canGoForward = b?.canGoForward ?? false }
         let loading = b?.showsPageLoading ?? false
         if sidebarUI.isLoading != loading { sidebarUI.isLoading = loading }
-        shell.setLoading(LoadingIndicator.Phase(isLoading: loading, committed: b?.hasCommittedLoad ?? false),
-                         tab: browsers.visibleTabID)
+        syncLoadingBar()
         let themeColor = browsers.visibleRuntime?.themeColor ?? ""
         if sidebarUI.pageThemeColor != themeColor { sidebarUI.pageThemeColor = themeColor }
+        // A colour read while the page is up (its load ended, a reload) reaches the sidebar too.
+        if syncPageTint() { refreshSpaceAppearance(for: focusedSpace) }
         for (id, rt) in browsers.runtimes where sidebarUI.progress[id] != rt.progress { sidebarUI.progress[id] = rt.progress }
         syncNavStates(browsers.visibleTabIDs)
-        syncSlowResponse()
     }
 
-    /// The front tab still waiting for its first response after ten seconds says so in the toast,
-    /// with Stop Loading (SlowResponseNotice, GitHub #256). Runs on every page event and when the
-    /// front tab's notice falls due.
-    private func syncSlowResponse() {
+    /// The bar pulses its pill until a load has run LoadingIndicator.trackDelay, then widens into the sweeping track,
+    /// whether or not the page answered, as Arc's does (#942). Each tab keeps its own clock, so the window shows a tab it
+    /// comes to as far along as that tab's load; a check is due when the shown pill is to widen.
+    func syncLoadingBar() {
         let now = app.composition.clock.now
-        var next: [UUID: SlowResponseNotice] = [:]
+        var next: [UUID: LoadingIndicator.Clock] = [:]
+        var shown: LoadingIndicator.Clock.Update?
         for (id, rt) in browsers.runtimes {
-            var n = slowResponses[id] ?? SlowResponseNotice()
-            n.update(LoadingIndicator.Phase(isLoading: rt.browser.isLoading, committed: rt.browser.hasCommittedLoad),
-                     navigation: rt.browser.navigationStarts, now: now)
-            next[id] = n
+            var c = loadingClocks[id] ?? LoadingIndicator.Clock()
+            let u = c.update(isLoading: rt.browser.showsPageLoading, now: now)
+            next[id] = c
+            if id == browsers.visibleTabID { shown = u }
         }
-        slowResponses = next
-        let id = browsers.visibleTabID
-        let notice = id.flatMap { next[$0] }
-        slowResponseCheck?.cancel()
-        slowResponseCheck = nil
-        if let due = notice?.showsAt, due > now {
-            slowResponseCheck = app.composition.clock.after(due.timeIntervalSince(now)) { [weak self] in self?.syncSlowResponse() }
+        loadingClocks = next
+        loadingBarCheck?.cancel()
+        loadingBarCheck = nil
+        if let due = shown?.recheck {
+            loadingBarCheck = app.composition.clock.after(due) { [weak self] in self?.syncLoadingBar() }
         }
-        if let id, notice?.isShown(at: now) == true {
-            if slowResponseToastTab != id { showSlowResponse(id) }
-        } else if let shown = slowResponseToastTab {
-            slowResponseToastTab = nil
-            CraLog.note("page \(slowResponseLogHost(shown)) no longer waiting: notice gone (navigation \(browsers.runtime(for: shown)?.browser.navigationStarts ?? 0))")
-            toast.dismiss()
-        }
-    }
-
-    private func showSlowResponse(_ id: UUID) {
-        guard let window, let browser = browsers.runtime(for: id)?.browser else { return }
-        let url = browser.navigatingURL ?? store.item(id)?.tab?.url ?? ""
-        let page = shell.webContainer.convert(shell.webContainer.bounds, to: nil)
-        protectedVideoPromptUp = false
-        toast.show(SlowResponseNotice.message(for: url),
-                   action: ShinyToast.Action(title: L10n.tr("Stop Loading")) { [weak self] in
-                       CraLog.note("page \(self?.slowResponseLogHost(id) ?? "") stopped from the notice")
-                       self?.browsers.runtime(for: id)?.browser.stopLoading()
-                   },
-                   page: page, in: window, theme: focusedSpace.theme,
-                   onClose: { [weak self] in
-                       // ✕: the page goes on waiting, without the notice.
-                       self?.slowResponses[id]?.close()
-                       if self?.slowResponseToastTab == id { self?.slowResponseToastTab = nil }
-                   })
-        slowResponseToastTab = id
-        CraLog.note("page \(slowResponseLogHost(id)) still waiting for a response: notice shown (navigation \(browser.navigationStarts))")
-    }
-
-    /// The host for log lines, as CraLog writes pages.
-    private func slowResponseLogHost(_ id: UUID) -> String {
-        guard let browser = browsers.runtime(for: id)?.browser else { return "?" }
-        return browser.isIncognito ? "(incognito)" : CraLog.host(browser.navigatingURL ?? store.item(id)?.tab?.url ?? "")
+        shell.setLoading(shown?.phase ?? .hidden, tab: browsers.visibleTabID)
     }
 
     /// Each pane's toolbar state, for the panes whose page is live in this window.

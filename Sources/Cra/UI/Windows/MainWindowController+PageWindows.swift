@@ -1,5 +1,5 @@
 import AppKit
-import CraCEF
+import CraEngine
 import ObjectiveC
 import QuickLookThumbnailing
 import SwiftUI
@@ -13,6 +13,20 @@ extension MainWindowController {
 
     private func ensureOverlayPanel() {
         guard overlayPanel == nil, let window else { return }
+        if FloatingSidebarController.inWindow {
+            // In the window (CRA_FLAGS=sidebar=window): no overlay panel; the link preview stays in the window (ShellView.moveFindBar).
+            guard findPanel == nil else { return }
+            let find = FindBarPanel()
+            shell.moveFindBar(to: find)
+            let ask = askOnPage.view
+            ask.frame = find.contentView!.bounds
+            ask.autoresizingMask = [.width, .height]
+            ask.isHidden = true
+            find.contentView!.addSubview(ask)
+            findPanel = find
+            if overlay.findVisible { window.addChildWindow(find, ordered: .above) }
+            return
+        }
         func clearPanel() -> NSPanel {
             let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
                                 styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -88,6 +102,11 @@ extension MainWindowController {
     /// Overlay panel above the page windows (and the floating sidebar), the find bar above it.
     func raiseOverlayPanels() {
         guard let window else { return }
+        // Not while the window is on a Space not in front: ordering a child there takes macOS to that Space (#1774), nor
+        // while a web app's launch holds it back: ordering a child orders the window in first (#2072).
+        overlayRaiseWaits = !ChildWindowRaise.raisesNow(windowVisible: window.isVisible, onActiveSpace: window.isOnActiveSpace,
+                                                           heldBack: app.windowsHeldBack)
+        if overlayRaiseWaits { return }
         var panels: [NSPanel?] = [overlayPanel]
         if let ringPanel, ringPanel.parent != nil { panels.insert(ringPanel, at: 0) }
         if overlay.findVisible { panels.append(findPanel) }
@@ -123,9 +142,34 @@ extension MainWindowController {
         }
     }
 
-    /// The status bubble's screen frame: its strip at the focused page's bottom left.
+    /// The status bubble's screen frame: its strip at the bottom left of `page`, the page of the link (`linkPreviewPage`).
     private func overlayPanelFrame(page: NSRect) -> NSRect {
         StatusBubbleStrip.frame(inPage: page)
+    }
+
+    /// The page the link preview sits on, window coordinates: the pane whose page reported the link, which in a split
+    /// need not be the focused one (#1771), else the focused pane's (`focusPage`).
+    private func linkPreviewPage(frames: [UUID: NSRect], focusPage: NSRect) -> NSRect {
+        guard let id = linkPreviewTabID, let body = frames[id] else { return focusPage }
+        return pageRect(forBody: body, tab: id)
+    }
+
+    /// The link preview's panel over the page of the link, as the pointer goes from one pane's link to another's (#1771).
+    func placeLinkPreviewPanel() {
+        guard let window, let panel = overlayPanel, let id = linkPreviewTabID, let body = lastPaneFrames[id] else { return }
+        let frame = overlayPanelFrame(page: window.convertToScreen(pageRect(forBody: body, tab: id)))
+        if panel.frame != frame { panel.setFrame(frame, display: true) }
+    }
+
+    /// For `cra://debug?linkPreviewPlace=<label>`: which pane's page the link preview sits on, counted from the left, of
+    /// how many (#1771: in a split it sat on the focused pane, whichever pane had the link).
+    func linkPreviewPlaceReadout(_ label: String) -> String {
+        guard let bubble = statusBubble, let bw = bubble.window, let window else { return "Cra link preview place \(label): none" }
+        let corner = bw.convertToScreen(bubble.convert(bubble.bounds, to: nil)).origin
+        let pages = shell.paneCards.filter { $0.tabID != ShellView.noTabID }
+            .map { window.convertToScreen($0.webArea.convert($0.webArea.bounds, to: nil)) }.sorted { $0.minX < $1.minX }
+        let pane = pages.firstIndex { $0.insetBy(dx: -1, dy: -1).contains(corner) }
+        return "Cra link preview place \(label): pane=\(pane.map { String($0 + 1) } ?? "-") of \(pages.count)"
     }
 
     /// The find bar's screen frame: the top trailing corner of the focused page, of the part the
@@ -184,7 +228,7 @@ extension MainWindowController {
                 }
                 if w.isVisible {
                     w.orderOut(nil)
-                    // A new background page starts in CEF's 10 pt window. Let it lay out at
+                    // On CEF a new background page started in a 10 pt window. Let it lay out at
                     // the pane size before autofocus can scroll its player off the top.
                     let pane = shell.webContainer
                     if w.parent == nil, !pane.bounds.isEmpty {
@@ -263,7 +307,7 @@ extension MainWindowController {
         // Arc's band reaches 60 pt from the card's top with its bar (#363): 28 pt under the toolbar.
         grabber.barHeight = { [weak card] in
             // A floating bar takes nothing from the page, so the band starts at the card's top.
-            card?.barInset ?? 0
+            (card?.barInset ?? 0) + (card?.headerBannerInset ?? 0)
         }
         grabber.fillsWindow = { [weak self] in self?.shell.fillsWindow ?? false }
         grabber.titleDoubleClick = { [weak window] in (window as? CraWindow)?.performTitleDoubleClickAction() }
@@ -367,7 +411,8 @@ extension MainWindowController {
             if !rt.infoBars.isEmpty { card.needsLayout = true }
             guard card.infoBarStrip.height != before else { continue }
             card.needsLayout = true
-            // The line EmbeddedPages writes when Chromium's own bar moves the page down on CEF (#241).
+            // The line EmbeddedPages writes when Chromium's own bar moves a Chrome-style page down (#241),
+            // which the debugger-infobar scenario reads.
             CraLog.note("page view: Chromium insets top=\(Int(card.infoBarStrip.height)) left=0 bottom=0 right=0")
         }
     }
@@ -449,6 +494,28 @@ extension MainWindowController {
         if let host = rt.hostWindow { ChromiumPageFocus.focus(host) } else { rt.browser.setFocused(true) }
     }
 
+    /// Focuses an inactive browser window's or unfocused split pane's Chromium page before AppKit delivers a
+    /// context-menu press (`PageContextMenuActivation`, #1979).
+    func activatePageForContextMenu(_ event: NSEvent) {
+        guard PageContextMenuFocus.isContextMenuEvent(event), let window else { return }
+        // Never steal keys from a panel hanging from this window (the command bar, the find bar, a Peek).
+        if let key = NSApp.keyWindow, key !== window, !EmbeddedPages.isHost(key), key.parent === window { return }
+        let pages = browsers.visibleTabIDs.compactMap { id in
+            browsers.runtime(for: id).map { (id: id, view: $0.browser.containerView) }
+        }
+        let broughtForward = !TestGesture.posted(event) && PageFirstClickPatch.bringsCraForward(event)
+        guard let tabID = PageContextMenuFocus.targetPage(for: event, in: window,
+                                                          broughtCraForward: broughtForward,
+                                                          pages: pages),
+              !(window.isKeyWindow && tabID == browsers.visibleTabID),
+              let rt = browsers.runtime(for: tabID),
+              rt.hostWindow == nil, rt.browser.isMember(of: CraBrowser.self),
+              rt.browser.containerView.window === window else { return }
+        window.makeKey()
+        if let render = EmbeddedPages.renderView(in: rt.browser.containerView) { window.makeFirstResponder(render) }
+        rt.browser.setFocused(true)
+    }
+
     /// Diagnostic log shared with the bridge: `defaults write dk.kildahl.cra devToolsLog -bool YES`.
     private static let devToolsLogEnabled = UserDefaults.standard.bool(forKey: "devToolsLog")
     private func devToolsLog(_ message: @autoclosure () -> String) {
@@ -492,7 +559,8 @@ extension MainWindowController {
         let pr: NSRect? = shell.devToolsFrontendDocked ? focusPage : nil
         if shell.frontendPageRect != pr { shell.frontendPageRect = pr }
         let focusOnScreen = window.convertToScreen(focusPage)
-        if let panel = overlayPanel, panel.frame != overlayPanelFrame(page: focusOnScreen) { panel.setFrame(overlayPanelFrame(page: focusOnScreen), display: true) }
+        let statusOnScreen = window.convertToScreen(linkPreviewPage(frames: frames, focusPage: focusPage))
+        if let panel = overlayPanel, panel.frame != overlayPanelFrame(page: statusOnScreen) { panel.setFrame(overlayPanelFrame(page: statusOnScreen), display: true) }
         syncRingPanel()
         if let find = findPanel, find.frame != findPanelFrame(page: focusOnScreen) { find.setFrame(findPanelFrame(page: focusOnScreen), display: true) }
     }
@@ -530,7 +598,8 @@ extension MainWindowController {
                 guard browsers.runtime(for: id)?.hostWindow != nil, let body = frames[id] else { continue }
                 dev.animator().setFrame(window.convertToScreen(body), display: true)
             }
-            overlayPanel?.animator().setFrame(overlayPanelFrame(page: window.convertToScreen(focusPage)), display: true)
+            overlayPanel?.animator().setFrame(overlayPanelFrame(page: window.convertToScreen(linkPreviewPage(frames: frames, focusPage: focusPage))),
+                                              display: true)
             findPanel?.animator().setFrame(findPanelFrame(page: window.convertToScreen(focusPage)), display: true)
         }
     }
@@ -538,7 +607,8 @@ extension MainWindowController {
     /// Masks a page that just grew from `from` to `to` (screen rects) down to the part it
     /// covered before, then opens the mask to the full page over the card's animation.
     private func revealPage(_ view: NSView, from: NSRect, to: NSRect, duration: TimeInterval, timing: CAMediaTimingFunction) {
-        guard duration > 0, let layer = view.layer else { return }
+        // A page cut corner by corner (#1819) keeps its mask; it shows at its full size at once.
+        guard duration > 0, let layer = view.layer, !LayerCorners.hasMask(layer) else { return }
         let shown = from.intersection(to)
         guard !shown.isEmpty, shown.width < to.width - 0.5 || shown.height < to.height - 0.5 else { return }
         let start = NSRect(x: shown.minX - to.minX, y: view.isFlipped ? to.maxY - shown.maxY : shown.minY - to.minY,
@@ -580,7 +650,10 @@ extension MainWindowController {
               browsers.runtime(for: tab)?.hostWindow != nil || EmbeddedDevTools.applies(to: browsers.runtime(for: tab)?.browser),
               browsers.devToolsDockedState[tab] ?? true,
               let p = browsers.devToolsPlaceholders[tab] else { return body }
-        return p.pageRect(in: body)
+        let room = p.pageRect(in: body)
+        // Beside Arc's handle on the engine (#1762), as EmbeddedDevTools lays the page out.
+        guard EmbeddedDevTools.applies(to: browsers.runtime(for: tab)?.browser) else { return room }
+        return DevToolsHandle.split(room: room, frontend: body)?.page ?? room
     }
 
     /// For `cra://debug?windowState`: the visible page window's clip round, the window's own corner round, and
@@ -596,7 +669,12 @@ extension MainWindowController {
         let card = shell.contentContainer.frame
         let inset = min(shell.bounds.maxX - card.maxX, shell.bounds.maxY - card.maxY)
         let inside = layer.cornerRadius + inset >= windowRound - 0.5
-        return String(format: "pageRound=%.0f windowRound=%.0f inside=%d", layer.cornerRadius, windowRound, inside ? 1 : 0)
+        let base = String(format: "pageRound=%.0f windowRound=%.0f inside=%d", layer.cornerRadius, windowRound, inside ? 1 : 0)
+        // macOS 27 by a rounded screen corner (#1819): the corners one by one, top-left, top-right, bottom-left, bottom-right.
+        guard let c = shell.windowCorners, !c.isUniform else { return base }
+        let page = shell.cardRadii(for: card, uniform: layer.cornerRadius) ?? WindowCorners(uniform: Double(layer.cornerRadius))
+        func four(_ r: WindowCorners) -> String { String(format: "%.0f,%.0f,%.0f,%.0f", r.topLeft, r.topRight, r.bottomLeft, r.bottomRight) }
+        return base + " pageCorners=\(four(page)) windowCorners=\(four(c))"
     }
 
     /// Only the page corners that are card corners get rounded (a page docked beside
@@ -641,6 +719,12 @@ extension MainWindowController {
             if abs(page.maxX - body.maxX) < 0.5 { corners.insert(topRight) }
         }
         if layer.maskedCorners != corners { layer.maskedCorners = corners }
+        // On macOS 27 a card corner by a rounded screen corner rounds more, concentric with the window's (#1819).
+        if let radii = shell.cardRadii(for: body, uniform: radius) {
+            LayerCorners.apply(layer, radii: radii, corners: corners, flipped: cv.isFlipped)
+        } else if LayerCorners.hasMask(layer) {
+            layer.mask = nil
+        }
     }
 
     /// Edge to edge: a child window (page or DevTools) is not clipped by the main window, so
@@ -660,6 +744,12 @@ extension MainWindowController {
         }
         if layer.cornerRadius != radius { layer.cornerRadius = radius }
         if layer.maskedCorners != corners { layer.maskedCorners = corners }
+        // On macOS 27 each corner is the window's own there, rounder by a rounded screen corner (#1819).
+        if radius > 0, let windowCorners = shell.windowCorners, !windowCorners.isUniform {
+            LayerCorners.apply(layer, radii: windowCorners.meeting(rect, in: w, within: 0), corners: corners, flipped: flipped)
+        } else if LayerCorners.hasMask(layer) {
+            layer.mask = nil
+        }
     }
 
     /// Chromium lays its frameless window's content view out below a 22 pt title bar
@@ -671,10 +761,10 @@ extension MainWindowController {
     }
 
     /// Shows the visible tabs' DevTools windows (each split pane keeps its own) and hides
-    /// the other tabs'. Chrome-style pages get Chrome's dockable frontend (see CraCEF's
-    /// DevToolsClient): its window spans the pane's body under the page, which is laid
-    /// over the placeholder it reports. Alloy pages keep the shell's own split with CEF's
-    /// window on the right, for the focused tab only.
+    /// the other tabs'. Chrome-style pages get Chrome's dockable frontend: its window spans the
+    /// pane's body under the page, which is laid over the placeholder it reports. The engine's
+    /// pages dock it in their card (EmbeddedDevTools); other embedded pages keep the shell's own
+    /// split with the DevTools window on the right, for the focused tab only.
     /// Arc's "Share this tab instead": the call shares the tab and the tab shows, as when Arc's button is clicked.
     /// The page may live in another window (it was last shown there).
     func shareTabInstead(_ id: UUID) {
@@ -689,8 +779,43 @@ extension MainWindowController {
     /// readout waits for Chrome to switch.
     /// The shown tab row whose page's address holds `part`, for debug hooks.
     func debugTabRow(_ part: String) -> TabRowView? {
-        let rows = (window?.contentView.map { Self.views(TabRowView.self, in: $0) } ?? []).filter { !$0.isHiddenOrHasHiddenAncestor }
+        let rows = Self.views(TabRowView.self, in: shell.sidebarHost).filter { !$0.isHiddenOrHasHiddenAncestor && !$0.visibleRect.isEmpty }
         return rows.first { r in r.model.map { m in browsers.runtime(for: m.id)?.browser.currentURL.contains(part) ?? false } ?? false }
+    }
+
+    /// Material and selection state for the sidebar glass regression scenarios.
+    func readSidebarControlMaterials(_ label: String, row: String?, countTiles: Bool, onscreen: Bool) {
+        func material(_ host: NSView?) -> String {
+            guard let host else { return "hidden" }
+            #if compiler(>=6.2)
+            if #available(macOS 26, *), let glass = host.subviews.first(where: { $0 is NSGlassEffectView }) {
+                return "glass@\(Int((glass.alphaValue * 100).rounded()))"
+            }
+            #endif
+            return "flat"
+        }
+        let sidebarWindow = shell.sidebarHost.window
+        if countTiles {
+            let roots: [NSView]
+            if onscreen {
+                roots = Self.views(SpacePagerView.self, in: shell.sidebarHost).flatMap(\.debugOnscreenColumns)
+            } else {
+                roots = [shell.sidebarHost]
+            }
+            let tiles = roots.flatMap { Self.views(FavoriteTileView.self, in: $0) }
+            let count = tiles.filter { material($0).hasPrefix("glass@") }.count
+            let rims = tiles.filter { $0.rimReadout != nil }.count
+            CraLog.note("sidebar control materials \(label): glass tiles=\(count)/\(tiles.count) supported=\(SidebarControlGlass.isSupported) rims=\(rims)")
+        } else if let part = row {
+            let row = debugTabRow(part)
+            CraLog.note("sidebar control materials \(label): tab=\(material(row)) \(row?.debugDrawnLook ?? "missing") supported=\(SidebarControlGlass.isSupported)")
+        } else {
+            let favorite = ViewSnapshot.find("FavoriteTileView", in: sidebarWindow)
+            let address = ViewSnapshot.find("SidebarURLPill", in: sidebarWindow)
+            let split = ViewSnapshot.find("SplitRowView", in: sidebarWindow)
+            let newTab = ViewSnapshot.find("NewTabRowView", in: sidebarWindow)
+            CraLog.note("sidebar control materials \(label): favorite=\(material(favorite)) address=\(material(address)) supported=\(SidebarControlGlass.isSupported) split=\(material(split)) newTab=\(material(newTab))")
+        }
     }
 
     /// cra://debug?rowControls=<label>&row=<url part>[&hover=1]: that tab row's trailing controls, left to right (#944).
@@ -706,6 +831,17 @@ extension MainWindowController {
         }
     }
 
+    /// `cra://debug?rowTitle=<label>&row=<text in its tab's address>`: "row title <label>: 'title' away=1", what that tab's
+    /// row shows and whether it wears the slash of a pinned tab away from its page (#1560); "no row at <text>".
+    func rowTitleReadout(_ label: String, row part: String) -> String {
+        window?.contentView?.layoutSubtreeIfNeeded()
+        let rows = (window?.contentView.map { Self.views(TabRowView.self, in: $0) } ?? []).filter { !$0.isHiddenOrHasHiddenAncestor }
+        guard let m = rows.compactMap(\.model).first(where: { store.item($0.id)?.tab?.url.contains(part) == true }) else {
+            return "row title \(label): no row at \(part)"
+        }
+        return "row title \(label): '\(m.title)' away=\(m.navigatedAway ? 1 : 0)"
+    }
+
     /// `cra://debug?fadedRows=<label>`: each shown tab row by its tab's address, with 1 where its icon and title are drawn
     /// faded ("Fade pinned tabs that aren’t loaded", "Fade Today tabs that aren’t loaded", UnloadedTabFade), sorted.
     func fadedRowsReadout(_ label: String) -> String {
@@ -716,6 +852,18 @@ extension MainWindowController {
             return "\(url) \(row.drawsFaded ? 1 : 0)"
         }.sorted().joined(separator: " | ")
         return "faded rows \(label): \(shown)"
+    }
+
+    /// `cra://debug?fadedFavorites=<label>`: each shown favorite by its page's address, with 1 where its icon is drawn faded
+    /// ("Fade tabs that aren’t loaded" ▸ Favorites, UnloadedTabFade, #1715), sorted.
+    func fadedFavoritesReadout(_ label: String) -> String {
+        window?.contentView?.layoutSubtreeIfNeeded()
+        let tiles = (window?.contentView.map { Self.views(FavoriteTileView.self, in: $0) } ?? []).filter { !$0.isHiddenOrHasHiddenAncestor }
+        let shown = tiles.compactMap { tile -> String? in
+            guard let url = store.item(tile.itemID)?.tab?.url else { return nil }
+            return "\(url) \(tile.drawsFaded ? 1 : 0)"
+        }.sorted().joined(separator: " | ")
+        return "faded favorites \(label): \(shown)"
     }
 
     /// `cra://debug?rowCloses=<label>`: each shown tab row by its tab's address, with the button the pointer brings up at
@@ -731,7 +879,7 @@ extension MainWindowController {
     }
 
     /// Scenarios (cra://debug?rowAgentMark=<label>&row=<text in its address>): what marks that tab's row besides the agent's
-    /// face (Settings ▸ Agents ▸ Mark in the sidebar): "ring around=1", "tint" or "none".
+    /// face (Settings ▸ AI ▸ Agents ▸ Mark in the sidebar): "ring around=1", "tint" or "none".
     func rowAgentMarkReadout(_ label: String, row part: String) -> String {
         window?.contentView?.layoutSubtreeIfNeeded()
         let rows = (window?.contentView.map { Self.views(TabRowView.self, in: $0) } ?? []).filter { !$0.isHiddenOrHasHiddenAncestor }
@@ -740,6 +888,31 @@ extension MainWindowController {
             return "row agent mark \(label): no row at \(part)"
         }
         return "row agent mark \(label): \(row.agentMarkReadout)"
+    }
+
+    /// `cra://debug?rowContainer=<label>&row=<address part>` (#1535): "row container <label>: <container or none>
+    /// bar=<colour, none, or split for a pane of a split> folder=<the Chromium folder its page loads in>". With `move=<container name or none>` the tab
+    /// goes there first, as Move to Container ▸ does.
+    func rowContainerReadout(_ label: String, row part: String, move: String?) -> String {
+        func matches(_ id: UUID) -> Bool { (browsers.runtime(for: id)?.browser.currentURL ?? store.item(id)?.tab?.url ?? "").contains(part) }
+        if let move, let id = store.allTabs().map(\.id).first(where: matches) {
+            let offered = store.containersForMenu
+            store.moveTabs([id], to: offered.first { $0.name == move }, offered: offered)
+            refresh()
+        }
+        window?.contentView?.layoutSubtreeIfNeeded()
+        let rows = (window?.contentView.map { Self.views(TabRowView.self, in: $0) } ?? []).filter { !$0.isHiddenOrHasHiddenAncestor }
+        // A pane of a split sits in its split's row, which draws no bar: "bar=split" (#1752).
+        let row = rows.first(where: { r in r.model.map { matches($0.id) } ?? false })
+        let pane = row == nil ? (window?.contentView.map { Self.views(SplitRowView.self, in: $0) } ?? [])
+            .filter { !$0.isHiddenOrHasHiddenAncestor }.lazy.compactMap { $0.model?.cells.map(\.id).first(where: matches) }.first : nil
+        guard let id = row?.model?.id ?? pane else {
+            return "row container \(label): no row at \(part)"
+        }
+        let folder = browsers.runtime(for: id).map { $0.browser.profilePath.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "Default" } ?? "unloaded"
+        let folderName = folder.hasPrefix("Container ") ? store.tabContainers.first { $0.directoryName == folder }.map { "container " + $0.name } ?? folder : folder
+        let bar = row.map { $0.shownContainerColor ?? "none" } ?? "split"
+        return "row container \(label): \(store.container(ofItem: id)?.name ?? "none") bar=\(bar) folder=\(folderName)"
     }
 
     func tabSharingReadout(_ label: String, hover: String?, press: Bool, done: @escaping (String) -> Void) {
@@ -842,7 +1015,7 @@ extension MainWindowController {
             }
             attachDevToolsWindow(w, selfDock: chrome, tab: id)
             // Chrome's frontend spans its pane's body (positionPageWindows keeps it there);
-            // Alloy's sits in the shell's dock.
+            // an embedded page's sits in the shell's dock.
             if !chrome { positionDevToolsWindow((shell.devToolsHost.superview ?? shell.contentContainer).convert(shell.devToolsHost.frame, to: nil), tab: id) }
             w.orderFront(nil)
             attached = true
@@ -870,7 +1043,7 @@ extension MainWindowController {
                 held.removeFromSuperview()
             }
             if let w {
-                EmbeddedDevTools.embed(w, in: card.webArea)
+                EmbeddedDevTools.embed(w, in: card.webArea, browser: rt?.browser)
                 card.devToolsPlaceholder = browsers.devToolsPlaceholders[id]
             } else {
                 card.devToolsPlaceholder = nil
@@ -916,7 +1089,7 @@ extension MainWindowController {
     private func attachDevToolsWindow(_ w: NSWindow, selfDock: Bool, tab: UUID) {
         guard let window else { return }
         if w.parent !== window {
-            // CEF made a normal window; strip its chrome so only the DevTools content shows.
+            // Strip the window's chrome so only the DevTools content shows.
             DevToolsWindowChrome.dock(w)
             window.addChildWindow(w, ordered: .above)
             fillContentView(w)
@@ -938,7 +1111,7 @@ extension MainWindowController {
         layer.cornerRadius = shell.paneCornerRadius
         // Frontend-docked: the window spans the card body, so both bottom corners are
         // card corners, and the top ones too without the toolbar (else they showed past the
-        // page's rounded top corners). Shell-docked (Alloy): it sits right of the page.
+        // page's rounded top corners). Shell-docked (an embedded page): it sits right of the page.
         let selfDock = browsers.runtime(for: tab)?.hostWindow != nil
         let bottom: CACornerMask = cv.isFlipped ? [.layerMinXMaxYCorner, .layerMaxXMaxYCorner] : [.layerMinXMinYCorner, .layerMaxXMinYCorner]
         let all: CACornerMask = [.layerMinXMinYCorner, .layerMaxXMinYCorner, .layerMinXMaxYCorner, .layerMaxXMaxYCorner]
@@ -969,6 +1142,11 @@ extension MainWindowController {
     /// frontend docks), and the overlay panel above everything.
     private func raisePageWindows() {
         guard let window else { return }
+        guard ChildWindowRaise.raisesNow(windowVisible: window.isVisible, onActiveSpace: window.isOnActiveSpace,
+                                         heldBack: app.windowsHeldBack) else {
+            overlayRaiseWaits = true
+            return
+        }
         // Child windows ignore orderWindow:relativeTo:; re-adding a child puts it above its siblings.
         for id in browsers.visibleTabIDs {
             guard let w = browsers.runtime(for: id)?.hostWindow, w.parent === window else { continue }
@@ -1179,10 +1357,13 @@ extension MainWindowController {
 
     /// Arc's ⌥⌘-click (LittleWindowTrigger, decided by BrowserManager): the link opens in a Little Window and the
     /// tab stays put. After Chromium's call returns, as a split pane opens: the window makes a page of its own.
+    /// A container's tab passes itself, so the Little Window is in that container, as its ⌘-clicked links' tabs are (#1751);
+    /// any other tab's ⌥⌘-click opens one as before.
     func browserManagerOpensLittleWindow(url: String, fromTab tabID: UUID) -> Bool {
         guard !isIncognito else { return false }
         let space = focusedSpaceID
-        DispatchQueue.main.async { [weak self] in _ = self?.app.openLittleWindow(url: url, space: space) }
+        let fromTab = store.container(ofItem: tabID) != nil ? tabID : nil
+        DispatchQueue.main.async { [weak self] in _ = self?.app.openLittleWindow(url: url, space: space, fromTab: fromTab) }
         return true
     }
 
@@ -1198,10 +1379,18 @@ extension MainWindowController {
     func browserManagerOpenedInBackground(_ tabID: UUID) { toastBackgroundTab(tabID) }
 
     /// Open Link in Split View (#257): the link opens as a pane beside the page it was clicked in,
-    /// as ⌥Return does from the command bar; a split of four says so, as Add Split View does.
+    /// as ⌥Return does from the command bar; a split of four says so, as Add Split View does, and opens the link in a tab
+    /// behind the page, as Arc 1.178 does (SplitPaneLimit.link, #1771).
     func browserManagerOpenLinkInSplit(_ url: String, fromTab tabID: UUID) {
         // cra:// is Cra's scripting scheme; a page must not drive it.
         if url.isEmpty || url.lowercased().hasPrefix("cra:") || store.item(tabID) == nil { return }
+        if SplitPaneLimit.link(into: store.paneTabIDs(for: tabID).count, morePanes: store.settings.splitMorePanes) == .tabBehind {
+            CraLog.note("split full: link in a tab behind")
+            browsers.openLinkTab(url, from: tabID, inBackground: true, pagesNewTab: true)
+            // After the tab's own toast, so the split's is the one that shows.
+            showToast("Cannot Add New Pane")
+            return
+        }
         guard store.openLinkInSplit(url, from: tabID, window: windowID) != nil else {
             showToast(L10n.tr("Cannot Add New Pane"))
             return
@@ -1254,6 +1443,8 @@ extension MainWindowController {
     /// Whether the hidden sidebar, slid out over the page, is in front of the shown Peek's windows
     /// (#295): "above", "below", or "none" while it isn't out. Read from the window server's order.
     private func floatingSidebarOverPeek() -> String {
+        // Drawn in the browser window (FloatingSidebarController.inWindow), it is under the Peek's own windows.
+        if FloatingSidebarController.inWindow { return floatingSidebar?.isShown == true ? "below" : "none" }
         guard let sidebar = floatingSidebar?.attachedPanels.last, sidebar.isVisible else { return "none" }
         // The card's page is a Chromium window of its own, a child of the card's.
         let peekWindows = peeks.flatMap { $0.peekWindows + ($0.peekWindows.isEmpty ? [] : [$0.browser?.hostWindow].compactMap { $0 }) }
@@ -1283,13 +1474,12 @@ extension MainWindowController {
 
     /// The link a Peek opens from (GitHub #204): Arc grows the card out of it and closes it back in.
     /// The link under the pointer in `tabID`'s page, else the page's focused link, found by
-    /// PeekLayout's script in Cra's isolated world (inside open shadow roots too), with a picture of
-    /// it cut from Chromium's screenshot. Answers within `PeekSource.wait` whatever Chromium does.
+    /// PeekLayout's script in Cra's isolated world (inside open shadow roots too). Answers within
+    /// `PeekSource.wait` whatever Chromium does.
     /// When the page names no link but the Peek came from a click on it (a closed shadow root,
     /// another site's frame, a page too busy to answer), the card grows from the click instead
-    /// (GitHub #359); with neither, nil, and it grows from the whole area. No picture when the
-    /// screenshot is late. `pointer` (screen coordinates) and `sinceMouseDown` stand in for the
-    /// mouse's own for cra://debug?peekFrom.
+    /// (GitHub #359); with neither, nil, and it grows from the whole area.
+    /// `pointer` (screen coordinates) and `sinceMouseDown` stand in for the mouse's own for cra://debug?peekFrom.
     func peekSource(fromTab tabID: UUID?, pointer: NSPoint? = nil, sinceMouseDown: Double? = nil, reopenedAt: NSPoint? = nil,
                     completion: @escaping (PeekSource?) -> Void) {
         // ⇧⌘T brought it back: from the pointer, wherever it rests in the window, never a link (#944).
@@ -1298,7 +1488,7 @@ extension MainWindowController {
             let at = window.convertPoint(fromScreen: reopenedAt)
             if let origin = PeekLayout.reopenOrigin(pointer: at, in: bounds) {
                 CraLog.note("peek: from the pointer (reopened) at \(Int(origin.rect.minX)),\(Int(origin.rect.minY)) \(Int(origin.rect.width))×\(Int(origin.rect.height))")
-                completion(PeekSource(tabID: tabID ?? UUID(), rect: origin.rect, image: nil, fromLink: false))
+                completion(PeekSource(tabID: tabID ?? UUID(), rect: origin.rect, fromLink: false))
             } else {
                 CraLog.note("peek: from the whole area (reopened, the pointer is outside the window)")
                 completion(nil)
@@ -1312,7 +1502,7 @@ extension MainWindowController {
             return
         }
         let completion: (PeekSource?) -> Void = { source in
-            CraLog.note(source.map { "peek: from \($0.fromLink ? "a link" : "the click") at \(Int($0.rect.minX)),\(Int($0.rect.minY)) \(Int($0.rect.width))×\(Int($0.rect.height))\($0.fromLink && $0.image == nil ? ", no picture" : "")" }
+            CraLog.note(source.map { "peek: from \($0.fromLink ? "a link" : "the click") at \(Int($0.rect.minX)),\(Int($0.rect.minY)) \(Int($0.rect.width))×\(Int($0.rect.height))" }
                 ?? "peek: from the whole area (no link under the pointer or focused)")
             completion(source)
         }
@@ -1320,24 +1510,17 @@ extension MainWindowController {
         let clickAge = sinceMouseDown ?? CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown)
         let fractionPointer = pageFrame.contains(m)
             ? CGPoint(x: (m.x - pageFrame.minX) / pageFrame.width, y: (pageFrame.maxY - m.y) / pageFrame.height) : nil
-        var fraction: CGRect??
-        var picture: CGImage??
         var answered = false
-        let finish: (Bool) -> Void = { [weak window] timedOut in
+        let finish: (CGRect?) -> Void = { [weak window] found in
             guard !answered, let window else { return }
-            if fraction == nil, !timedOut { return }
-            // The picture is only for a link: without one, the click or the area needs none.
-            if picture == nil, !timedOut, (fraction ?? nil) != nil { return }
             answered = true
             let page = window.convertFromScreen(pageFrame)
-            let found = fraction ?? nil
             let link = found.flatMap { PeekLayout.source(fraction: $0, in: page) }
             switch PeekLayout.origin(link: link, pointer: window.convertPoint(fromScreen: m), sinceMouseDown: clickAge, page: page) {
             case .link(let rect)?:
-                let image = (found.flatMap { f in (picture ?? nil).flatMap { PeekSource.crop($0, to: f) } })
-                completion(PeekSource(tabID: tabID, rect: rect, image: image, fromLink: true))
+                completion(PeekSource(tabID: tabID, rect: rect, fromLink: true))
             case .click(let rect)?:
-                completion(PeekSource(tabID: tabID, rect: rect, image: nil, fromLink: false))
+                completion(PeekSource(tabID: tabID, rect: rect, fromLink: false))
             case nil:
                 completion(nil)
             }
@@ -1347,13 +1530,9 @@ extension MainWindowController {
             .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
         rt.browser.evaluate(inIsolatedWorld: PageScript.world, params: params) { result, _ in
             let found = PeekSource.value(result).flatMap(PeekLayout.fraction(fromScript:))
-            DispatchQueue.main.async { if fraction == nil { fraction = .some(found) }; finish(false) }
+            DispatchQueue.main.async { finish(found) }
         }
-        rt.browser.captureScreenshot(params: PeekLayout.screenshotParams) { shot, _ in
-            let image = PeekSource.image(fromScreenshot: shot)
-            DispatchQueue.main.async { if picture == nil { picture = .some(image) }; finish(false) }
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + PeekSource.wait) { finish(true) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + PeekSource.wait) { finish(nil) }
     }
 
     /// cra://debug?peekFrom: where a Peek from the selected tab would grow from with the pointer at
@@ -1402,61 +1581,94 @@ extension MainWindowController {
     /// `peek` is opening over this window, or back with its tab (`animated` false, #242).
     func showPeekVeil(for peek: UUID, animated: Bool = true) {
         guard peekVeil.show(for: peek) else { return }
-        if animated { applyPeekVeil(duration: PeekLayout.openVeilDuration, timing: PeekTransition.easeOutCubic) } else { applyPeekVeil(duration: 0) }
+        applyPeekVeil(animated: animated)
     }
 
     /// `peek` waits on its tab while another is on screen (#242): the page snaps back, and the
     /// Peek can veil it again.
     func parkPeekVeil(for peek: UUID) {
         guard peekVeil.hide(for: peek) else { return }
-        applyPeekVeil(duration: 0)
+        applyPeekVeil(animated: false)
     }
 
-    /// `peek` is closing: the page comes back over Arc's 0.2 s while the card lands.
+    /// `peek` is closing: the page comes back on Arc's spring while the card lands.
     func hidePeekVeil(for peek: UUID) {
         guard peekVeil.hide(for: peek) else { return }
-        applyPeekVeil(duration: PeekLayout.closeVeilDuration, timing: PeekTransition.easeOutCubic)
+        applyPeekVeil(animated: true)
     }
 
     /// `peek`'s window is gone (Expand and Add To Split don't animate): the page snaps back.
     func endPeekVeil(for peek: UUID) {
         guard peekVeil.end(for: peek) else { return }
-        applyPeekVeil(duration: 0)
+        applyPeekVeil(animated: false)
     }
 
-    /// cra://debug?peekShown: the page behind a Peek as it is set now (the peek-backdrop scenario).
+    /// cra://debug?peekShown: the page behind a Peek as it is set now (the peek-backdrop scenario): its fade, and how far
+    /// the card and its ground sit in at the sides and at the top and bottom ("inset=9.0,9.0", #1826).
     func peekBackdropShown() -> String {
-        func scale(_ v: NSView?) -> String {
-            String(format: "%.3f", v?.layer.map { CATransform3DGetAffineTransform($0.sublayerTransform).a } ?? 1)
+        func inset(_ v: NSView?) -> String {
+            let i = v?.layer.map(PeekTransition.inset(of:)) ?? .zero
+            return String(format: "%.1f,%.1f", i.width, i.height)
         }
         let content = shell.contentContainer
         // Pages in their own windows (DevTools docked, or CRA_EMBED_PAGES=0); embedded ones go with the content.
         let pages = browsers.runtimes.values.compactMap(\.hostWindow).filter { $0.parent === window && !EmbeddedPages.isHost($0) }
-        return String(format: "veiled=%d alpha=%.2f scale=%@ windows=%@", peekVeil.isOn ? 1 : 0, content.alphaValue, scale(content),
-                      pages.map { String(format: "%.2f@", $0.alphaValue) + scale($0.contentView) }.joined(separator: ","))
+        let ground = shell.peekGroundInset.map { String(format: "%.1f,%.1f", $0.width, $0.height) } ?? "none"
+        return String(format: "veiled=%d alpha=%.2f inset=%@ ground=%@ windows=%@", peekVeil.isOn ? 1 : 0, content.alphaValue, inset(content),
+                      ground, pages.map { String(format: "%.2f@", $0.alphaValue) + inset($0.contentView) }.joined(separator: ","))
     }
 
-    func applyPeekVeil(duration: TimeInterval, timing: CAMediaTimingFunction? = nil) {
-        let look = PeekLayout.backdrop(veiled: peekVeil.isOn, edgeToEdge: shell.fillsWindow)
+    /// Expand from a Peek (#1827): the page, now the tab's, swells a little in its card and settles, Arc's slight
+    /// bounce. The readout lines give the card's scale near the peak and once it has settled.
+    func popExpandedPage() {
         let content = shell.contentContainer
         let center = CGPoint(x: content.bounds.midX, y: content.bounds.midY)
-        PeekTransition.scaleBackdrop(content, around: center, to: look.scale, duration: duration, timing: timing)
+        PeekTransition.pop(content, around: center)
+        if let window {
+            let screenCenter = window.convertPoint(toScreen: content.convert(center, to: nil))
+            let pages = browsers.runtimes.values.compactMap(\.hostWindow).filter { $0.parent === window && !EmbeddedPages.isHost($0) }
+            for page in pages {
+                guard let view = page.contentView else { continue }
+                PeekTransition.pop(view, around: view.convert(page.convertPoint(fromScreen: screenCenter), from: nil))
+            }
+        }
+        func shown() -> CGFloat { content.layer.map { CATransform3DGetAffineTransform(($0.presentation() ?? $0).sublayerTransform).a } ?? 1 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + PeekLayout.expandPopPeak) {
+            CraLog.note(String(format: "Cra peek expand pop: peak=%.3f", shown()))
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + PeekLayout.expandPopDuration + 0.2) {
+            CraLog.note(String(format: "Cra peek expand pop: settled=%.3f", shown()))
+        }
+    }
+
+    /// The page behind, its card's ground and any page windows to the Peek's look: on Arc's springs (`animated`), else
+    /// at once (a Peek parked or ended, the window resized: the inset holds at 9 pt whatever the size).
+    func applyPeekVeil(animated: Bool) {
+        let look = PeekLayout.backdrop(veiled: peekVeil.isOn, edgeToEdge: shell.fillsWindow)
+        let spring = animated ? PeekLayout.backdropSpring(veiled: peekVeil.isOn) : nil
+        let content = shell.contentContainer
+        let scale = look.scale(of: content.bounds.size)
+        let ground = sidebarUI.shownPalette(of: focusedSpace).gradientColors.first ?? .gray
+        shell.setPeekGround(peekVeil.isOn ? NSColor(ground) : nil, scale: scale, spring: spring)
+        let center = CGPoint(x: content.bounds.midX, y: content.bounds.midY)
+        PeekTransition.scaleBackdrop(content, around: center, to: scale, spring: spring)
+        PeekTransition.fadeBackdrop(content, to: look.alpha, spring: spring)
         // Not a window drawing for releaseHiddenFrames: a child below this one, it stays transparent.
         let pages = browsers.runtimes.filter { !releasingFrames.contains($0.key) }.values.compactMap(\.hostWindow).filter { $0.parent === window }
         if let window {
-            // Each page window shrinks around the same point on screen as the page's card.
+            // Each page window shrinks around the same point on screen as the page's card, by the card's scale.
             let screenCenter = window.convertPoint(toScreen: content.convert(center, to: nil))
             for page in pages where !EmbeddedPages.isHost(page) {
                 guard let view = page.contentView else { continue }
                 let pageCenter = view.convert(page.convertPoint(fromScreen: screenCenter), from: nil)
-                PeekTransition.scaleBackdrop(view, around: pageCenter, to: look.scale, duration: duration, timing: timing)
+                PeekTransition.scaleBackdrop(view, around: pageCenter, to: scale, spring: spring)
             }
         }
+        // A window's own alpha takes no spring: it eases over the spring's response, about where it reaches 95 %.
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = duration
-            ctx.timingFunction = timing
-            content.animator().alphaValue = look.alpha
-            for w in pages { w.animator().alphaValue = look.alpha }
+            ctx.duration = spring?.response ?? 0
+            ctx.timingFunction = PeekTransition.easeOutCubic
+            for w in pages { (spring == nil ? w : w.animator()).alphaValue = look.alpha }
         }
     }
 

@@ -1,5 +1,5 @@
 import AppKit
-import CraCEF
+import CraEngine
 import ObjectiveC
 import QuickLookThumbnailing
 import SwiftUI
@@ -8,13 +8,22 @@ import UniformTypeIdentifiers
 /// Window with Arc's taller title row: the traffic lights sit 24pt from the top.
 /// They are AppKit's, drawn as in Apple's apps: in colour while the window is in use, grey while it isn't (Victor, 7 Dec
 /// 2026, GitHub #1321; Arc mutes them to grey discs until hovered). See WindowLights.
-final class CraWindow: NSWindow {
+final class CraWindow: NSWindow, FloatingLightsWindow {
     /// While Cra comes forward for a press on Picture in Picture's window (#741), a browser window takes neither the
     /// keyboard nor main, nor do Settings and Little Windows (#1411): the window's overlay has the keyboard, and Cra's
     /// windows stay behind the app in use (PictureInPictureChrome.pressed).
     static var stayBehindWhileComingForward = false
     override var canBecomeKey: Bool { !Self.stayBehindWhileComingForward && super.canBecomeKey }
     override var canBecomeMain: Bool { !Self.stayBehindWhileComingForward && super.canBecomeMain }
+
+    /// After every ordering of the window: orderFront, orderOut, makeKeyAndOrderFront and the rest all come through
+    /// order(_:relativeTo:). The drawn shadow, which isn't attached to the window, follows it from here (#1693).
+    var onOrdered: (() -> Void)?
+
+    override func order(_ place: NSWindow.OrderingMode, relativeTo otherWin: Int) {
+        super.order(place, relativeTo: otherWin)
+        onOrdered?()
+    }
 
     /// Esc that nothing in the window used comes here: AppKit sends cancelOperation: up from the first responder, and
     /// a rename, an Easel canvas or the Library's own views take it before the window (a field with no use for it
@@ -180,11 +189,16 @@ final class CraWindow: NSWindow {
         case .leftMouseUp: if stripPress.keeps(.release) { return }
         default: break
         }
+        // The key pressed, for the Esc Chrome makes of a page's ⌘. (CommandPeriodKey, #1955): a page's key comes
+        // here past the app's key monitors.
+        if event.type == .keyDown { BrowserManager.lastKeyDown = event }
         // ⌘. while an agent's pill is up here: Take Over (AgentPill). Here, because a key for the
         // page goes from Chrome's application straight to this window: no local key monitor
         // sees it, and the page would make it Escape before the menu's Stop Loading.
         if event.type == .keyDown, AgentPill.isTakeOverKey(event),
            (windowController as? MainWindowController)?.takeOverFromAgent() == true { return }
+        // The open tab switcher (⌃Tab held) has every key, a page's too, which reach here past the app's monitors (#1611).
+        if event.type == .keyDown, (windowController as? MainWindowController)?.tabSwitcher.takesKey(event) == true { return }
         // ⌥⌘⌫ in the home page's search deletes the selected visited page, as the ⌘T bar's panel does (#779): the field
         // editor never turns it into a command.
         if event.type == .keyDown, SuggestionDeletion.isShortcut(keyCode: event.keyCode, modifiers: event.modifierFlags.rawValue),
@@ -198,6 +212,9 @@ final class CraWindow: NSWindow {
         // ⌃Space's ring with the address in the sidebar has the keys; a press ends it and goes on (#1387).
         if [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type),
            (windowController as? MainWindowController)?.keyRingTakes(event) == true { return }
+        // ⌃⌘ and an arrow moves the focus between a split's panes. Here, before the page: with a text field of the page's
+        // focused its view asks macOS's text input about the key first, which knows no such command and beeps.
+        if event.type == .keyDown, (windowController as? MainWindowController)?.app.movesPaneFocusBeforePage(event) == true { return }
         if stripTakesPress {
             if event.clickCount == 2 { performTitleDoubleClickAction() } else { performDrag(with: event) }
             return
@@ -205,6 +222,7 @@ final class CraWindow: NSWindow {
         // A press on the page beside the open Library that leaves it, with its drags and release, before AppKit hands
         // them to the page (Settings ▸ Tabs ▸ "Click beside the Library closes it").
         if (windowController as? MainWindowController)?.keepsClickBesideLibrary(event) == true { return }
+        (windowController as? MainWindowController)?.activatePageForContextMenu(event)
         super.sendEvent(event)
     }
 
@@ -231,62 +249,115 @@ final class CraWindow: NSWindow {
     /// Arc hides the traffic lights with the sidebar; the floating sidebar carries its
     /// own set (FloatingSidebarController). Full screen keeps them in the revealed title bar.
     var trafficLightsHidden = false {
-        didSet { if trafficLightsHidden != oldValue { updateTrafficLights(animated: isVisible) } }
+        didSet { if trafficLightsHidden != oldValue { updateTrafficLights(animated: fadesTrafficLights && isVisible) } }
+    }
+    private var fadesTrafficLights = true
+
+    /// Shown or hidden at once, without the fade: riding the sidebar's slide (⌘S), they come in from the edge with it
+    /// and go once it has taken them out (TrafficLightLayout.windowButtonsRideSlide, #2022).
+    func setTrafficLightsHidden(_ hidden: Bool, fading: Bool) {
+        fadesTrafficLights = fading
+        defer { fadesTrafficLights = true }
+        trafficLightsHidden = hidden
     }
     private var appliedTrafficLightsHidden = false
-
-    /// 司南（fork，12-09 终版）：绿钮 = 全屏开关（Arc 式）。窗口化时点绿钮进全屏而不是缩放，全屏时退出；
-    /// 系统的 `zoom:` / `performZoom:` 两条路都汇到这里，标题条双击的“缩放”设置也走它。
-    /// 全屏本身是系统的 Space 全屏（toggleFullScreen），Esc、⌃⌘F、启动恢复全是系统路径。
-    func toggleAppFullscreen() {
-        toggleFullScreen(nil)
+    /// The floating sidebar is out inside the window (FloatingSidebarController.inWindow), and the window's own
+    /// lights show in its top row, this far right and down of their docked place.
+    var floatingLightsShift: CGSize? {
+        didSet {
+            guard floatingLightsShift != oldValue else { return }
+            updateTrafficLights(animated: false)
+            positionTrafficLights()
+        }
     }
 
-    override func zoom(_ sender: Any?) {
-        toggleAppFullscreen()
+    /// The frame's hover area for the lights (Option, and the ×, − and + on hover) is laid out once, where AppKit put the
+    /// buttons, and never follows them: moved buttons only lit for a pointer where they used to be.
+    ///
+    /// In the window (CRA_FLAGS=sidebar=window), where the window's own lights stand in for the floating sidebar's,
+    /// `_updateMouseTracking` rebuilds it from where the buttons are now. It runs once they have stopped moving, not on
+    /// every frame of the sidebar's slide.
+    private func refitLightsHoverOnceStill() {
+        lightsHoverRefit?.cancel()
+        let refit = DispatchWorkItem { [weak self] in
+            self?.lightsHoverRefit = nil
+            self?.refitLightsHover()
+        }
+        lightsHoverRefit = refit
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.lightsStillAfter, execute: refit)
     }
+    private var lightsHoverRefit: DispatchWorkItem?
+    /// Longer than a frame of the slide, so the slide's moves count as one.
+    private static let lightsStillAfter: TimeInterval = 0.1
 
-    override func performZoom(_ sender: Any?) {
-        toggleAppFullscreen()
-    }
-
-    /// 绿钮的动作改接全屏开关，窗口建好后调用一次；之后每次布局由 positionTrafficLights 再接一遍。
-    func rewireZoomButtonToFullscreen() {
-        guard let zoom = standardWindowButton(.zoomButton) else { return }
-        zoom.target = self
-        zoom.action = #selector(toggleAppFullscreenViaZoomButton(_:))
-    }
-
-    @objc func toggleAppFullscreenViaZoomButton(_ sender: Any?) {
-        toggleAppFullscreen()
-    }
-
-    /// 司南（fork）：浮动侧栏重摆之后，主窗这组灯按当前语义刷新一遍藏/显和位置——全屏 + 侧栏在外时
-    /// AppKit 会擅自把灯重新亮出来（#1177 一族，透过面板材质就是用户看到的“三个灰点”）。
-    func placeSidebarLights() {
-        updateTrafficLights(animated: false)
-        positionTrafficLights()
+    private func refitLightsHover() {
+        guard let frame = contentView?.superview else { return }
+        let sel = NSSelectorFromString("_updateMouseTracking")
+        guard frame.responds(to: sel) else { CraLog.note("lights hover: frame has no _updateMouseTracking"); return }
+        frame.perform(sel)
     }
 
     struct DockedLibraryControls: Equatable {
         var offset: CGFloat
         var opacity: CGFloat
+        var showsSpaceRow = false
     }
+
+    private var spaceLightImages: [NSImage]?
 
     var dockedLibraryControls: DockedLibraryControls? {
         didSet {
             guard dockedLibraryControls != oldValue else { return }
+            let sidebar = (contentView as? ShellView)?.sidebarHost as? SidebarView
+            guard !styleMask.contains(.fullScreen), !leavingFullScreen else {
+                sidebar?.showSpaceTitlePreview(nil)
+                return
+            }
+            if dockedLibraryControls?.showsSpaceRow == true {
+                if spaceLightImages == nil { spaceLightImages = captureSpaceLightImages() }
+                sidebar?.showSpaceTitlePreview(spaceLightImages)
+            } else {
+                sidebar?.showSpaceTitlePreview(nil)
+                if dockedLibraryControls == nil { spaceLightImages = nil }
+            }
             positionTrafficLights()
-            guard !styleMask.contains(.fullScreen), !leavingFullScreen else { return }
-            let opacity = dockedLibraryControls?.opacity ?? (appliedTrafficLightsHidden ? 0 : 1)
-            for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-                guard let button = standardWindowButton(type) else { continue }
-                // At zero, use AppKit's hidden state, not alpha zero: ⌘M still
-                // needs its native minimize button to have nonzero alpha.
+            let preview = dockedLibraryControls?.showsSpaceRow == true && sidebar?.hasSpaceTitlePreview == true
+            let opacity = preview ? 0 : libraryRail?.opacity ?? (appliedTrafficLightsHidden && floatingLightsShift == nil ? 0 : 1)
+            for button in nativeSpaceLights {
+                // AppKit still needs nonzero alpha on its hidden Minimize button.
                 button.alphaValue = opacity > 0 ? opacity : 1
                 button.isHidden = opacity == 0
             }
         }
+    }
+
+    /// The Library's rail that has the window's lights. With the floating sidebar's lights in its card (floatingLightsShift),
+    /// a Library swiping in under it takes them only once the rail shows its buttons: until then they stay in the card.
+    private var libraryRail: DockedLibraryControls? {
+        guard floatingLightsShift != nil else { return dockedLibraryControls }
+        return dockedLibraryControls.flatMap { $0.opacity > 0 ? $0 : nil }
+    }
+
+    private var nativeSpaceLights: [NSButton] {
+        let types: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
+        return types.compactMap { standardWindowButton($0) }
+    }
+
+    private func captureSpaceLightImages() -> [NSImage]? {
+        let buttons = nativeSpaceLights
+        guard buttons.count == 3 else { return nil }
+        let images = buttons.compactMap { button -> NSImage? in
+            let wasHidden = button.isHidden, alpha = button.alphaValue
+            defer { button.isHidden = wasHidden; button.alphaValue = alpha }
+            button.isHidden = false
+            button.alphaValue = 1
+            guard let rep = button.bitmapImageRepForCachingDisplay(in: button.bounds) else { return nil }
+            button.cacheDisplay(in: button.bounds, to: rep)
+            let image = NSImage(size: button.bounds.size)
+            image.addRepresentation(rep)
+            return image
+        }
+        return images.count == buttons.count ? images : nil
     }
 
     /// Entering or leaving full screen changes whether the lights show (#308), so they are
@@ -317,10 +388,7 @@ final class CraWindow: NSWindow {
     }
 
     private func updateTrafficLights(animated: Bool, fullScreenChanged: Bool = false) {
-        // 司南（fork，2026-12-10，Arc 对齐终版）：全屏语义反转见 TrafficLightLayout——
-        // 全屏时标题条实占一行（titlebarAppearsTransparent=false，见 fullScreenChanged），
-        // 侧栏藏着灯全彩常驻条里、侧栏在外灯随滑动淡出；窗口化原语义。
-        let hide = TrafficLightLayout.windowButtonsHidden(sidebarHidden: trafficLightsHidden, fullScreen: styleMask.contains(.fullScreen),
+        let hide = TrafficLightLayout.windowButtonsHidden(sidebarHidden: trafficLightsHidden && floatingLightsShift == nil, fullScreen: styleMask.contains(.fullScreen),
                                                           leavingFullScreen: leavingFullScreen)
         // The end of a way into or out of full screen sets them again: AppKit can show them as it puts the title bar
         // back, and hidden as the exit started they stayed over the toolbar in the window (#1177).
@@ -417,22 +485,30 @@ final class CraWindow: NSWindow {
         // and full screen's come back to the system's left-hand spot.
         // The docked Library fade can hide buttons while their row is still inside the
         // window. Park those buttons as well so AppKit cannot intercept a click (#449).
+        let library = libraryRail
         let parked = fullScreen || leavingFullScreen
             ? trafficLightsParked
-            : dockedLibraryControls.map { $0.opacity == 0 } ?? trafficLightsParked
+            : library.map { $0.opacity == 0 } ?? trafficLightsParked
+        // While ⌘S slides the docked sidebar they ride in its top row (#2022).
+        let shell = contentView as? ShellView
         let offset = parked || fullScreen ? 0
-            : Double(dockedLibraryControls?.offset ?? (contentView as? ShellView)?.trafficLightsOffset ?? 0)
+            : Double(library?.offset ?? ((shell?.trafficLightsOffset ?? 0) + (shell?.trafficLightsSlideShift ?? 0)))
+        let shift = fullScreen || parked || library != nil ? .zero : (floatingLightsShift ?? .zero)
+        var moved = false
         let xs = TrafficLightLayout.originsX(system: buttons.map { Double($0.frame.minX) }, leading: TrafficLightLayout.leading + offset)
         for (b, x) in zip(buttons, xs) {
             guard let sv = b.superview else { continue }
             if fullScreen, trafficLightsParked || b.frame.minX > -Self.parkedShift / 2 { continue }
-            let x = CGFloat(x) - (parked ? Self.parkedShift : 0)
-            let y = sv.bounds.height - CraMetrics.titleRowCenter - b.frame.height / 2
+            let x = CGFloat(x) + shift.width - (parked ? Self.parkedShift : 0)
+            let y = sv.bounds.height - CraMetrics.titleRowCenter - b.frame.height / 2 - shift.height
             let target = NSPoint(x: x, y: y)
             if abs(b.frame.origin.x - target.x) > 0.5 || abs(b.frame.origin.y - target.y) > 0.5 {
                 b.setFrameOrigin(target)
+                moved = true
             }
         }
+        // In the window: the hover goes with them once they stop (refitLightsHoverOnceStill).
+        if moved, FloatingSidebarController.inWindow { refitLightsHoverOnceStill() }
     }
 }
 

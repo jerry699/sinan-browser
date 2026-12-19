@@ -16,7 +16,9 @@ public enum DownloadRow {
     /// The line under the file name: how far it has got and how long it has left while it runs
     /// ("4.7/24.0 MB · 12s", Arc 1.174.3), Arc's failure text, or how long ago it finished ("54
     /// seconds ago"). Cra showed the speed instead of the time left (#898).
-    public static func subtitle(_ state: State, now: Date) -> String {
+    /// `host`: where the download came from. A cancelled one names its site after the word, as Arc's
+    /// downloads list does ("Cancelled · from httpcan.org", #1747); an address or localhost names none.
+    public static func subtitle(_ state: State, now: Date, host: String? = nil) -> String {
         switch state {
         case let .downloading(received, total, speed):
             // zh: 总大小未知时只显示已接收的大小
@@ -36,7 +38,7 @@ public enum DownloadRow {
         // zh: 下载失败
         case .failed: return "Failed to Download"
         // zh: 已取消
-        case .cancelled: return "Cancelled"
+        case .cancelled: return host.flatMap(site(ofHost:)).map { "Cancelled · from " + $0 } ?? "Cancelled"
         // At least a second: a row read just as it finished said "in 0 seconds".
         case let .finished(at): return age.localizedString(fromTimeInterval: -max(1, now.timeIntervalSince(at)))
         }

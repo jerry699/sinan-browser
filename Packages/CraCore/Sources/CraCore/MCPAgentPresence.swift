@@ -8,7 +8,7 @@ import CoreGraphics
 /// clicked. These are the decisions; the app draws them.
 public enum MCPAgentPresence {
     /// How long the agent stays on screen after its last step: the pill, the cursor over a watched
-    /// tab and the face on its tab's row (Settings ▸ Agents, discussion #862). Agents
+    /// tab and the face on its tab's row (Settings ▸ AI ▸ Agents, discussion #862). Agents
     /// often think 5–15 s between steps, and a pill or cursor that went in each pause came back on
     /// the next step, over and over. The three go together, so the cursor never vanishes while
     /// the tab's face says the agent is still there (18 Nov 2026).
@@ -66,7 +66,7 @@ public enum MCPAgentPresence {
         return full
     }
 
-    /// How the pill looks while an agent acts, with Settings ▸ Agents ▸ "Show the pill only on pages the agent works in"
+    /// How the pill looks while an agent acts, with Settings ▸ AI ▸ Agents ▸ "Show the pill only on pages the agent works in"
     /// off (discussion #579). In the tab the user is looking at, the whole pill: what the agent does, each step, and
     /// Take Over. In a tab out of sight, only the agent's face, still, where the pill would be: an agent that works in
     /// the background for minutes doesn't move words over the page the user reads. A click on the face opens the whole
@@ -152,6 +152,18 @@ public enum MCPAgentPresence {
         /// The step's tab is in front, and the step is within the linger.
         static func inFront(_ step: Step, watched: Set<UUID>, at now: Date, linger: TimeInterval) -> Bool {
             step.tab.map(watched.contains) == true && now.timeIntervalSince(step.at) < linger
+        }
+
+        /// Drops all recorded steps for `session` when that session is explicitly stopped.
+        public mutating func clear(session: UUID) {
+            latest = latest.filter { $0.value.session != session }
+            if shown?.session == session { shown = nil }
+        }
+
+        /// Drops recorded steps for closed or profile-revoked `removedTabs`.
+        public mutating func removeTabs(_ removedTabs: Set<UUID>) {
+            latest = latest.filter { !removedTabs.contains($0.key) }
+            if let tab = shown?.tab, removedTabs.contains(tab) { shown = nil }
         }
     }
     /// With the setting on (Discussion #1123, in place of #579's face over every other tab): each tab an agent
@@ -294,6 +306,12 @@ public enum MCPAgentPresence {
             case "clear": what = "is clearing mocks\(on)"
             default: what = "is mocking requests\(on)"
             }
+        case "browser_headers":
+            switch arguments["action"] as? String {
+            case "list": what = "is checking browser header rules"
+            case "clear": what = "is clearing browser header rules"
+            default: what = "is modifying browser HTTP headers"
+            }
         case "page_download": what = site.map { "is downloading from \($0)" } ?? "is downloading a file"
         case "download_cancel": what = "is cancelling a download"
         case "page_pdf": what = site.map { "is saving \($0) as a PDF" } ?? "is saving a PDF"
@@ -378,7 +396,7 @@ public enum MCPAgentPresence {
         return CGVector(dx: dx / length * reach, dy: dy / length * reach)
     }
 
-    /// A soft glow from the four edges of the page an agent controls, in Dia's gradient (Settings ▸ Agents ▸
+    /// A soft glow from the four edges of the page an agent controls, in Dia's gradient (Settings ▸ AI ▸ Agents ▸
     /// Glow on the page an agent controls, off by default), as Comet, Claude in Chrome and Chrome mark the page
     /// their agent drives. It comes and goes with the pill, brightens a little at each step and stays still
     /// between steps, so it adds no motion while the agent thinks (the complaint of discussion #579).

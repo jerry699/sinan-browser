@@ -1,6 +1,6 @@
 import Foundation
 
-/// Settings ▸ Agents ▸ Command line and `cra install`: writes `~/.local/bin/cra` and the skill into each agent's
+/// Settings ▸ AI ▸ Agents ▸ Command line and `cra install`: writes `~/.local/bin/cra` and the skill into each agent's
 /// skills folder (MCPCommandLineInstall decides what and where). Foundation only: `Cra --cli install` runs it before
 /// AppKit starts.
 enum MCPCommandLineSetup {
@@ -53,7 +53,8 @@ enum MCPCommandLineSetup {
     }
 
     /// Writes what is missing or outdated, leaving files that aren't Cra's alone, and says what it did.
-    static func install() -> Report {
+    /// Pass `agentsEnabled: false` from `cra install` to remind the user to turn on local agents without changing the setting.
+    static func install(agentsEnabled: Bool? = nil) -> Report {
         var done: [String] = [], left: [String] = []
         let shown = { (url: URL) in url.path.replacingOccurrences(of: home.path, with: "~") }
         switch MCPCommandLineInstall.scriptState(contents(scriptURL), executable: executable) {
@@ -92,7 +93,12 @@ enum MCPCommandLineSetup {
         if !done.isEmpty, !path.split(separator: ":").contains(Substring(bin)) {
             message += " If your shell can’t find \(command), add ~/\(MCPCommandLineInstall.binFolder) to your PATH."
         }
-        return Report(ok: left.isEmpty, message: message)
+        let ok = left.isEmpty
+        if ok, agentsEnabled == false {
+            message += (message.isEmpty ? "" : "\n")
+                + "Local agents are off in Cra. Turn on Settings ▸ AI ▸ Agents ▸ Allow local agents to control Cra before using \(command)."
+        }
+        return Report(ok: ok, message: message)
     }
 
     /// A file's bytes, nil when it doesn't exist. A link counts as someone else's file: it is read as itself.

@@ -50,7 +50,7 @@ struct ShortcutsPane: View {
                 Label(L10n.tr("Learn the Essential Shortcuts"), systemImage: "command.circle.fill")
                     .font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
                     .padding(.horizontal, 10).frame(height: 24)
-                    .background(RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(Color.settingsBlue))
+                    .background(RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(Color.settingsAccent))
             }
             .buttonStyle(.plain)
         }
@@ -250,11 +250,11 @@ struct ShortcutRecorder: View {
         } label: {
             Text(L10n.tr(recording ? "Press keys…" : (action.shortcuts.isEmpty ? "Record Shortcut" : "Change Shortcut")))
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(recording ? Color.settingsBlue : Color.primary)
+                .foregroundStyle(recording ? Color.settingsAccent : Color.primary)
                 .frame(maxWidth: .infinity)
                 .frame(height: SettingsMetrics.controlHeight)
                 .background(RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(Color.primary.opacity(0.1)))
-                .overlay(RoundedRectangle(cornerRadius: 5.5, style: .continuous).strokeBorder(recording ? Color.settingsBlue : Color.clear))
+                .overlay(RoundedRectangle(cornerRadius: 5.5, style: .continuous).strokeBorder(recording ? Color.settingsAccent : Color.clear))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -326,6 +326,8 @@ enum ShortcutDescriptions {
         "toggleSidebar": "Show or hide the sidebar.",
         "toggleToolbar": "Show or hide the toolbar above the page.",
         "readerMode": "Show the page’s article alone as clean text, or go back to the page.",
+        "toggleDarkWebsites": "Turn Dark websites on or off: light sites drawn dark while websites are in dark mode.",
+        "toggleDarkWebsiteForSite": "Draw the current site dark, or keep it light as it draws itself.",
         "stop": "Stop loading the page.",
         ExitShortcut.id: ExitShortcut.summary,
         "reload": "Reload the page.",
@@ -344,12 +346,18 @@ enum ShortcutDescriptions {
         "jsConsole": "Open the developer tools on the Console panel.",
         "pictureInPicture": "Pop the playing video out into a floating window.",
         "addSplitView": "Open another page beside this one.",
+        "addRightSplit": "Open another page to the right of the focused pane.",
+        "addBottomSplit": "Open another page below the focused pane.",
         "closeSplitPane": "Close the focused split pane.",
         "separateFromSplit": "Move the page out of the split view into its own tab.",
         "expandSplitPane": "Give the focused split pane the window, leaving the other panes narrow.",
         "flipSplitOrientation": "Switch the split view between side by side and stacked.",
         "nextSplitPane": "Focus the next split pane.",
         "previousSplitPane": "Focus the previous split pane.",
+        "focusPaneLeft": "Focus the pane to the left in the split view.",
+        "focusPaneRight": "Focus the pane to the right in the split view.",
+        "focusPaneUp": "Focus the pane above in the split view.",
+        "focusPaneDown": "Focus the pane below in the split view.",
         "nextSpace": "Switch to the next space, or out of the Library to the first one.",
         "previousSpace": "Switch to the previous space. On the first space, go to the last one.",
         "editTheme": "Open the space’s theme editor: its colours, grain and light or dark.",
@@ -364,7 +372,7 @@ enum ShortcutDescriptions {
         "recentTabBackward": "Cycle backwards through recent tabs in the tab switcher.",
         "recentTabAllSpaces": "Open the tab switcher on recent tabs from every space. Picking one goes to its space; a quick tap goes back.",
         "recentTabAllSpacesBackward": "Cycle backwards through recent tabs from every space.",
-        "clearToday": "Archive today’s tabs, except the one on screen and any playing sound.",
+        "clearToday": "Archive background Today tabs. Clear again to archive the last tab if it isn’t playing.",
         "favoriteTab": "Add the tab to the favorites grid.",
         "renameTab": "Give the tab a name of your own.",
         "duplicateTab": "Open a copy of the tab.",

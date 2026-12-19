@@ -1,5 +1,5 @@
 import AppKit
-import CraCEF
+import CraEngine
 
 /// The selection's translation, shown as Arc's find bubble: a light popover above the
 /// selected text with a tail pointing at it, and the selection itself repainted yellow.

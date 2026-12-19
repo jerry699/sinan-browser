@@ -57,7 +57,7 @@ struct MCPAgentsTests {
         #expect(MCPAgents.displayName(String(repeating: "x", count: 200)).count == 60)
     }
 
-    /// Settings ▸ Agents' status card showed "Claude Code" three times (one per launcher: Terminal, VS Code, node) and
+    /// Settings ▸ AI ▸ Agents' status card showed "Claude Code" three times (one per launcher: Terminal, VS Code, node) and
     /// squeezed the pills until their names broke over two lines (Victor, 7 Dec).
     @Test func theStatusCardNamesEachAllowedAgentOnceNewestFirst() {
         func agent(_ id: String, _ name: String, _ minutes: Double, _ allowed: Bool = true) -> MCPAgent {
@@ -261,7 +261,7 @@ struct MCPAgentsTests {
             signingID: "com.example.ignored",
             homeDirectory: "/Users/alex"
         )
-        #expect(withPath == "While it runs, it can open tabs, read your pages and act in them, signed in as you. It's asking from Terminal. Started by ~/.local/bin/python3. You can take this back in Settings ▸ Agents.")
+        #expect(withPath == "While it runs, it can open tabs, read your pages and act in them, signed in as you. It's asking from Terminal. Started by ~/.local/bin/python3. You can take this back in Settings ▸ AI ▸ Agents.")
 
         let withSigningID = MCPAgents.approvalMessage(
             via: "",
@@ -269,7 +269,7 @@ struct MCPAgentsTests {
             signingID: "com.example.tool",
             homeDirectory: "/Users/alex"
         )
-        #expect(withSigningID == "While it runs, it can open tabs, read your pages and act in them, signed in as you. Signed as com.example.tool. You can take this back in Settings ▸ Agents.")
+        #expect(withSigningID == "While it runs, it can open tabs, read your pages and act in them, signed in as you. Signed as com.example.tool. You can take this back in Settings ▸ AI ▸ Agents.")
 
         let withDashOnly = MCPAgents.approvalMessage(
             via: "Cursor",
@@ -277,7 +277,7 @@ struct MCPAgentsTests {
             signingID: "-",
             homeDirectory: "/Users/alex"
         )
-        #expect(withDashOnly == "While it runs, it can open tabs, read your pages and act in them, signed in as you. It's asking from Cursor. You can take this back in Settings ▸ Agents.")
+        #expect(withDashOnly == "While it runs, it can open tabs, read your pages and act in them, signed in as you. It's asking from Cursor. You can take this back in Settings ▸ AI ▸ Agents.")
     }
 
     @Test func settingsWriterFlushesPendingWriteBeforeReturning() throws {
@@ -320,7 +320,7 @@ struct MCPAgentsTests {
         #expect(saved == latest)
     }
 
-    /// Discussion #1123's marks, each a setting in Settings ▸ Agents (Victor, 3 Dec 2026): off in a new profile and in an
+    /// Discussion #1123's marks, each a setting in Settings ▸ AI ▸ Agents (Victor, 3 Dec 2026): off in a new profile and in an
     /// mcp.json from before them, so Cra is as it was; turned on, kept; a value that isn't one is off.
     @Test(.bug("https://github.com/VictorKildahl/cra/discussions/1123"))
     func theAgentMarksAreOffUntilTurnedOnAndKeptInMCPJSON() throws {
@@ -340,19 +340,9 @@ struct MCPAgentsTests {
     }
 
     @Test func pageMockFollowsAllowsScriptsInDisabledTools() {
-        // 司南（fork）：设置里多一个 allowsUploads 开关，关着时 page_upload 也在关闭清单里。前四条把它打开，
-        // 断言和上游一样；最后一条是 fork 自己的。
-        func settings(_ scripts: Bool, _ history: Bool) -> MCPSettings {
-            var s = MCPSettings(allowsScripts: scripts, allowsHistory: history)
-            s.allowsUploads = true
-            return s
-        }
-        #expect(settings(false, false).disabledTools == ["page_evaluate", "page_mock", "history_search"])
-        #expect(settings(false, true).disabledTools == ["page_evaluate", "page_mock"])
-        #expect(settings(true, false).disabledTools == ["history_search"])
-        #expect(settings(true, true).disabledTools.isEmpty)
-        var noUploads = settings(true, true)
-        noUploads.allowsUploads = false
-        #expect(noUploads.disabledTools == ["page_upload"])
+        #expect(MCPSettings(allowsScripts: false, allowsHistory: false).disabledTools == ["page_evaluate", "page_mock", "browser_headers", "history_search"])
+        #expect(MCPSettings(allowsScripts: false, allowsHistory: true).disabledTools == ["page_evaluate", "page_mock", "browser_headers"])
+        #expect(MCPSettings(allowsScripts: true, allowsHistory: false).disabledTools == ["history_search"])
+        #expect(MCPSettings(allowsScripts: true, allowsHistory: true).disabledTools.isEmpty)
     }
 }

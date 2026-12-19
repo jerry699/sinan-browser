@@ -24,6 +24,39 @@ struct MCPSessionTests {
         }
     }
 
+    @Test func payloadNegotiatesOnlyAvailableFeaturesWithoutAListing() throws {
+        let plain = try #require(try initialize(MCPSession())["result"] as? [String: Any])
+        #expect((plain["capabilities"] as? [String: Any])?["experimental"] == nil)
+        let session = MCPSession()
+        session.disabledTools = { ["page_batch"] }
+        let reply = try request(session, "initialize", params: [
+            "protocolVersion": MCPProtocol.version,
+            "capabilities": ["experimental": ["cra.payload": [:] as [String: Any]]],
+            "clientInfo": ["name": "test", "version": "1"]
+        ])
+        let result = try #require(reply["result"] as? [String: Any])
+        let capabilities = try #require(result["capabilities"] as? [String: Any])
+        let extensions = try #require(capabilities["experimental"] as? [String: [String: [String]]])
+        #expect(extensions["cra.payload"]?["features"] == ["page_read.links", "page_read.maxChars"])
+    }
+
+    @Test func disabledInputReportsNoDispatch() throws {
+        let session = MCPSession()
+        session.disabledTools = { ["page_fill", "page_read"] }
+        _ = try initialize(session)
+        notify(session, method: "notifications/initialized")
+        let response = try request(session, "tools/call", params: ["name": "page_fill", "arguments": ["text": "private draft"]])
+        let result = try #require(response["result"] as? [String: Any])
+        #expect(result["isError"] as? Bool == true)
+        let structured = try #require(result["structuredContent"] as? [String: Any])
+        let input = try #require(structured["input"] as? [String: Any])
+        #expect(input["status"] as? String == "not_dispatched")
+        #expect(input["dispatchAttempted"] as? Bool == false)
+        #expect(input["code"] as? String == "tool_disabled")
+        let read = try request(session, "tools/call", params: ["name": "page_read"])
+        #expect((read["result"] as? [String: Any])?["structuredContent"] == nil)
+    }
+
     @Test func clientNameAndTurnedOffTools() throws {
         let session = MCPSession()
         session.disabledTools = { ["page_evaluate"] }
@@ -87,6 +120,26 @@ struct MCPSessionTests {
         #expect(try request(MCPSession(), "ping", id: "string-id")["id"] as? String == "string-id")
     }
 
+    @Test func batchMetadataDoesNotCrowdOutContent() throws {
+        let session = MCPSession()
+        _ = try initialize(session)
+        notify(session, method: "notifications/initialized")
+        let args: [String: Any] = ["tabId": UUID().uuidString, "steps": [["tool": "page_screenshot"]]]
+        let params: [String: Any] = ["name": "page_batch", "arguments": args]
+        let request = try JSONSerialization.data(withJSONObject: ["jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": params])
+        let image = String(repeating: "A", count: MCPProtocol.messageLimit - 210)
+        var response: Data?
+        session.receive(request, perform: { _, _, done in
+            done(["content": [["type": "image", "mimeType": "image/png", "data": image]], "isError": false,
+                  "structuredContent": ["other": true, "steps": [["step": 1, "tool": "page_screenshot", "status": "succeeded", "contentStart": 0, "contentCount": 1]]]])
+        }) { response = $0 }
+        let bytes = try #require(response)
+        let reply = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        let result = try #require(reply["result"] as? [String: Any])
+        #expect(result["structuredContent"] as? [String: Bool] == ["other": true])
+        #expect((result["content"] as? [[String: String]])?.first?["data"]?.count == image.count)
+    }
+
     @Test func oversizedResultsStayValid() throws {
         #expect(MCPProtocol.content(String(repeating: "🦊", count: 60_000))["isError"] as? Bool == true)
         let session = MCPSession()
@@ -98,5 +151,34 @@ struct MCPSessionTests {
         let bytes = try #require(response)
         #expect(bytes.count < MCPProtocol.messageLimit)
         #expect(try (JSONSerialization.jsonObject(with: bytes) as? [String: Any])?["error"] != nil)
+    }
+
+    @Test func initializeInstructionsMentionReadOnlyNativeBlocker() throws {
+        let result = try #require(try initialize(MCPSession())["result"] as? [String: Any])
+        let instructions = try #require(result["instructions"] as? String)
+        #expect(instructions.contains("blocker"))
+        #expect(instructions.contains("read-only"))
+        #expect(instructions.contains("cannot be answered with page_dialog"))
+    }
+
+    @Test func preParsedObjectAvoidsReparsingRawData() throws {
+        let session = MCPSession()
+        let parsed: [String: Any] = ["jsonrpc": "2.0", "id": 42, "method": "ping"]
+        var response: Data?
+        // Pass invalid raw bytes to prove `parsedObject` is consumed directly without re-parsing `data`.
+        session.receive(Data("not json".utf8), parsedObject: parsed, perform: { _, _, _ in
+            Issue.record("Ping should not execute a tool")
+        }) { response = $0 }
+        let bytes = try #require(response)
+        let reply = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        #expect(reply["id"] as? Int == 42)
+        #expect(reply["result"] != nil)
+
+        // When `parsedObject` is nil, raw invalid JSON still produces a JSON-RPC Parse error (-32700).
+        var errResponse: Data?
+        session.receive(Data("not json".utf8), parsedObject: nil, perform: { _, _, _ in }) { errResponse = $0 }
+        let errBytes = try #require(errResponse)
+        let errReply = try #require(JSONSerialization.jsonObject(with: errBytes) as? [String: Any])
+        #expect((errReply["error"] as? [String: Any])?["code"] as? Int == -32700)
     }
 }

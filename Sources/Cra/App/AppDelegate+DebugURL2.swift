@@ -1,6 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
-import CraCEF
+import CraEngine
 import SwiftUI
 
 /// cra://debug, part 2 of 6 (AppDelegate.handleInternalURL runs them in order). One long case,
@@ -21,6 +21,18 @@ extension AppDelegate {
         }
         // boostHeader=<name>: the boost renamed, then where the header's Done and Undo sit in the panel.
         if let n = dict["boostHeader"] { BoostEditorController.shared.debugHeader(name: n); return true }
+        // boostsOn=1|0: every boost of the user's switched on or off, as Library ▸ Boosts' switch does.
+        if let on = dict["boostsOn"] {
+            for var b in BoostStore.shared.boosts where !BuiltInBoosts.isBuiltIn(b.id) { b.enabled = on == "1"; BoostStore.shared.update(b) }
+            CraLog.note("boosts on: \(on)"); return true
+        }
+        // boostsRead=1: the user's Boosts and their switches, "boosts: My Boost@example.com=on|…" (#1857).
+        if dict["boostsRead"] != nil {
+            let rows = BoostStore.shared.boosts.filter { !BuiltInBoosts.isBuiltIn($0.id) }.map { "\($0.name)@\($0.host)=\($0.enabled ? "on" : "off")" }
+            CraLog.note("boosts: \(rows.joined(separator: "|"))"); return true
+        }
+        // boostClose=1: the editor closed, as its close button does (#1857).
+        if dict["boostClose"] != nil { BoostEditorController.shared.close(); CraLog.note("boost editor closed"); return true }
         // boostFonts=1: how far each font cell's "Aa" sits from the cell's middle (#478).
         if dict["boostFonts"] != nil { BoostFontCell.debugMeasure(); return true }
         // portraitCapture=<label>: "portrait capture <label>: shown=… background=… watermark=… image=WxH", Capture in
@@ -92,6 +104,20 @@ extension AppDelegate {
         if let wait = dict["easelLive"].flatMap(Double.init), let canvas = (main.currentBrowser as? EaselBrowser)?.canvasView {
             canvas.debugLive(after: wait); return true
         }
+        // easelLiveEval=<label>&js=<expression>: the expression's value in an open easel's live page, run as from a click on
+        // its card (the user's own click reaches that page): "easel live eval <label>: <value>" (#1659).
+        if let label = dict["easelLiveEval"], let js = dict["js"] {
+            guard let page = EaselLivePage.anyLive else { CraLog.note("easel live eval \(label): no page"); return true }
+            let params = (try? JSONSerialization.data(withJSONObject: ["expression": js, "returnByValue": true, "userGesture": true]))
+                .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+            page.sendDevToolsMethod("Runtime.evaluate", params: params) { result, error in
+                let value = result.flatMap { $0.data(using: .utf8) }
+                    .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+                    .flatMap { ($0["result"] as? [String: Any])?["value"] }
+                CraLog.note("easel live eval \(label): \(value.map { "\($0)" } ?? error ?? "none")")
+            }
+            return true
+        }
         // easelCaptureButton=<showLive|showScreenshot|->: a click on that button of the open easel's first capture's hover
         // bar, through the canvas's mouse handling; cra.log says the bar's buttons and whether the card is live (#1168).
         if let name = dict["easelCaptureButton"], let canvas = (main.currentBrowser as? EaselBrowser)?.canvasView {
@@ -124,6 +150,24 @@ extension AppDelegate {
         if let at = dict["libraryButtonClick"] {
             let done = (main.sidebarUI.libraryAnchor as? LibraryButtonView)?.debugClick(onBin: at == "bin") ?? false
             CraLog.note("library button click \(at): \(done ? "clicked" : "nothing there")")
+            return true
+        }
+        // libraryBinHover=<label> (#1718): the hover checks see the pointer on the download bin's top right, outside the
+        // Library button (as hoverPointer), and half a second later "library bin hover <label>: hovered=<0|1> list=<open|closed>"
+        // says whether the button took it and the downloads list opened. The real pointer comes back after.
+        if let label = dict["libraryBinHover"] {
+            guard let library = main.sidebarUI.libraryAnchor as? LibraryButtonView, let w = library.window,
+                  let p = library.debugBinCornerInWindow() else { CraLog.note("library bin hover \(label): no bin"); return true }
+            PointerHover.pointer = { win in win === w ? p : win.convertPoint(fromScreen: w.convertPoint(toScreen: p)) }
+            PointerHover.sweep(window: w)
+            let ui = main.sidebarUI
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                MainActor.assumeIsolated {
+                    CraLog.note("library bin hover \(label): hovered=\(ui.libraryHovered ? 1 : 0) list=\(ui.downloadsListOpen ? "open" : "closed")")
+                    PointerHover.useRealPointer()
+                    PointerHover.sweep(window: w)
+                }
+            }
             return true
         }
         // libraryHover=1|0: the pointer on the sidebar's Library button, or gone; cra.log says where its
@@ -186,7 +230,7 @@ extension AppDelegate {
         }
         // mcpAnswer=allow|deny: answers MCP's open "Let … use Cra?" prompt (test copies).
         if let answer = dict["mcpAnswer"] { MCPServer.shared.answerPrompt(allow: answer == "allow"); return true }
-        // mcpEnabled=on|off: Settings ▸ Agents ▸ Allow local agents to control Cra, through the switch's own call. Only
+        // mcpEnabled=on|off: Settings ▸ AI ▸ Agents ▸ Allow local agents to control Cra, through the switch's own call. Only
         // in a copy that keeps it to its own run (-mcpEnabled or CRA_DATA_DIR), so the installed Cra's setting is kept;
         // cra.log says whether the saved setting changed all the same.
         if let on = dict["mcpEnabled"] {
@@ -200,7 +244,7 @@ extension AppDelegate {
                 + "run=\(UserDefaults.standard.bool(forKey: "mcpEnabled") ? 1 : 0) saved setting \(savedSetting() == before ? "kept" : "changed")")
             return true
         }
-        // mcpConnectAgent=<id>: a click on that agent's tile in Settings ▸ Agents (MCPAgentInstaller.connect), in a
+        // mcpConnectAgent=<id>: a click on that agent's tile in Settings ▸ AI ▸ Agents (MCPAgentInstaller.connect), in a
         // copy that keeps the switch to its own run (-mcpEnabled or CRA_DATA_DIR) and a throwaway home (`home`), so
         // the real agents' settings are never touched. cra.log says what the click left.
         if let id = dict["mcpConnectAgent"] {
@@ -215,11 +259,11 @@ extension AppDelegate {
             CraLog.note("mcp connect agent \(id): state=\(installer.state(agent)) enabled=\(MCPServer.shared.enabled ? 1 : 0) error=\(installer.messageIsError ? 1 : 0)")
             return true
         }
-        // mcpScripts=on|off: Settings ▸ Agents ▸ Let agents run JavaScript in pages.
+        // mcpScripts=on|off: Settings ▸ AI ▸ Agents ▸ Let agents run JavaScript in pages.
         if let scripts = dict["mcpScripts"] { MCPServer.shared.allowsScripts = scripts == "on"; return true }
-        // mcpApprovesAgents=on|off: Settings ▸ Agents ▸ Approve local agents without asking.
+        // mcpApprovesAgents=on|off: Settings ▸ AI ▸ Agents ▸ Approve local agents without asking.
         if let approve = dict["mcpApprovesAgents"] { MCPServer.shared.approvesAgents = approve == "on"; return true }
-        // mcpHistory=on|off: Settings ▸ Agents ▸ Let agents read your history.
+        // mcpHistory=on|off: Settings ▸ AI ▸ Agents ▸ Let agents read your history.
         // historyHas=<text>: how many of Cra's history entries have that text in their address (an incognito Peek's
         // page must leave none, #907).
         if let text = dict["historyHas"] {
@@ -237,14 +281,14 @@ extension AppDelegate {
         // chromiumHistory=<word>: what the Default profile's Chromium history (HistoryTabHelper's) holds for the
         // pages whose address has that word, as "address ⟨title⟩ visits=n", newest first.
         if let word = dict["chromiumHistory"] {
-            CraCEFRuntime.searchHistory(word, profilePath: nil, maxCount: 20) { rows in
+            CraEngineRuntime.searchHistory(word, profilePath: nil, maxCount: 20) { rows in
                 let pages = rows.map { "\($0["url"] as? String ?? "?") ⟨\($0["title"] as? String ?? "")⟩ visits=\($0["visitCount"] as? Int ?? -1)" }
                 CraLog.note("chromium history \(word): \(pages.isEmpty ? "none" : pages.joined(separator: " | "))")
             }
             return true
         }
         if let history = dict["mcpHistory"] { MCPServer.shared.allowsHistory = history == "on"; return true }
-        // mcpProfile=on|off&profile=all|default|<profile id>: Settings ▸ Agents ▸ Profiles agents can access (#1183).
+        // mcpProfile=on|off&profile=all|default|<profile id>: Settings ▸ AI ▸ Agents ▸ Profiles agents can access (#1183).
         if let on = dict["mcpProfile"], let profile = dict["profile"] {
             if profile == "all" { MCPServer.shared.setAllProfiles(on == "on") }
             else if profile == "default" { MCPServer.shared.setProfile(nil, allowed: on == "on") }
@@ -261,10 +305,10 @@ extension AppDelegate {
                         + "approves=\(s.approvesAgents ? 1 : 0) agents=\(agents.isEmpty ? "none" : agents)")
             return true
         }
-        // mcpPageGlow=on|off: Settings ▸ Agents ▸ Glow on the page an agent controls.
+        // mcpPageGlow=on|off: Settings ▸ AI ▸ Agents ▸ Glow on the page an agent controls.
         if let glow = dict["mcpPageGlow"] { MCPServer.shared.pageGlow = glow == "on"; return true }
         // agentCards=<label>: the agent cards at the bottom of the sidebar, front first, "agent cards <label>: 'words', …" or
-        // "none" (Settings ▸ Agents ▸ Agent card in the sidebar).
+        // "none" (Settings ▸ AI ▸ Agents ▸ Agent card in the sidebar).
         if let label = dict["agentCards"] {
             let cards = (main.shell.sidebarHost as? SidebarView)?.debugAgentCards ?? []
             CraLog.note("agent cards \(label): \(cards.isEmpty ? "none" : cards.joined(separator: ", "))")
@@ -291,7 +335,7 @@ extension AppDelegate {
             CraLog.note("agent card hits \(label): \((main.shell.sidebarHost as? SidebarView)?.debugAgentCardHits ?? "none")")
             return true
         }
-        // mcpPillPerPage=on|off, mcpAgentCard=on|off, mcpSidebarMark=none|glow|tint|spaceFace (ring: a saved ring, which is the glow now): Settings ▸ Agents' marks of
+        // mcpPillPerPage=on|off, mcpAgentCard=on|off, mcpSidebarMark=none|glow|tint|spaceFace (ring: a saved ring, which is the glow now): Settings ▸ AI ▸ Agents' marks of
         // Discussion #1123 ("Show the pill only on pages the agent works in", "Agent card in the sidebar", "Mark in the
         // sidebar").
         if let v = dict["mcpPillPerPage"] { MCPServer.shared.pillPerPage = v == "on"; CraLog.note("mcp pill per page: \(v)"); return true }
@@ -306,8 +350,27 @@ extension AppDelegate {
         if let label = dict["mcpGlow"] { CraLog.note("mcp glow \(label): \(main.agentGlowState)"); return true }
         // mcpStop=1: the latest pill's Stop (that agent disconnects, MCP stays on).
         if dict["mcpStop"] != nil { MCPServer.shared.stopLatestPill(); return true }
+        // mcpForget=<name|id>: Settings ▸ AI ▸ Agents ▸ Forget on a remembered agent.
+        if let agent = dict["mcpForget"] {
+            CraLog.note(MCPServer.shared.debugForget(agent))
+            return true
+        }
+        if let action = dict["handoffAction"] {
+            let tab = dict["tab"].flatMap(UUID.init(uuidString:))
+            CraLog.note(MCPServer.shared.debugHandoff(action: action, tab: tab))
+            return true
+        }
         // mcpPill=close|takeover: a click on the × of the pill over the focused tab, or ⌘. there.
         if let part = dict["mcpPill"] { main.pressAgentPill(part); return true }
+        // mcpShowsWork=on|off: Settings ▸ AI ▸ Agents ▸ Show what agents do (#1557). mcpOpen=<url>[&windowless=1][&select=1]:
+        // tab_open from a test agent, its reply logged (MCPServer.debugOpenTab).
+        if let v = dict["mcpShowsWork"] {
+            MCPServer.shared.showsWork = v == "on"
+            CraLog.note("mcp shows work: \(MCPServer.shared.showsWork ? "on" : "off")"); return true
+        }
+        if let url = dict["mcpOpen"] {
+            MCPServer.shared.debugOpenTab(url: url, windowless: dict["windowless"] == "1", select: dict["select"] == "1"); return true
+        }
         // mcpStep=<tool>&tab=<id, or text in its address>[&agent=<name>]: a step of a test agent in that tab, noted as
         // an MCP call is (the pill, the face on its row), with no agent connected; each agent name is its own session.
         // Without tab=, a step that names no tab (tab_open).
@@ -335,6 +398,7 @@ extension AppDelegate {
         if let watched = dict["mcpWatched"] {
             MainWindowController.agentTabsWatchedUnseen = watched == "on"
             MainWindowController.agentTabsNeverWatched = watched == "never"
+            CraLog.note("mcp watched: \(watched)")
             return true
         }
         // agentWorking=<url part>|none: the tab whose address holds it counts as worked in by an agent, as an MCP call that
@@ -348,14 +412,24 @@ extension AppDelegate {
             return true
         }
         // settingsPane=max: Settings opened on that tab (the old pane names open the tab that holds them).
-        if let p = dict["settingsPane"].flatMap(SettingsTab.init(pane:)) {
+        if let p = dict["settingsPane"].flatMap(SettingsPlace.init(pane:)) {
             showSettingsWindow(on: p)
+            return true
+        }
+        // settingsHeight=<pt>: the Settings window that tall, its top where it was, so a capture holds a whole page
+        // (it can't be resized by hand); "settings height <pt>" in cra.log.
+        if let h = dict["settingsHeight"].flatMap(Double.init), let w = settingsWindow {
+            var frame = w.frame
+            frame.origin.y += frame.height - h
+            frame.size.height = h
+            w.setFrame(frame, display: true)
+            CraLog.note("settings height \(Int(w.frame.height))")
             return true
         }
         // shareCra=1: Settings' first tab with its Share Cra with a Friend sheet up, as the card's button opens it;
         // shareTicket=<label>: how many lines that sheet's ticket shows of the message and the link, and which are cut.
         if dict["shareCra"] != nil {
-            showSettingsWindow(on: .sync)
+            showSettingsWindow(on: SettingsPlace(.sync))
             settingsController?.showShareCra()
             return true
         }
@@ -368,6 +442,23 @@ extension AppDelegate {
         // memberCardReduceMotion=1|0|off: Reduce Motion on, off, or the system's, for that card only.
         if let v = dict["memberCardReduceMotion"] { MemberCardHover.shared.reduceMotion = v == "off" ? nil : v == "1"; return true }
         if let label = dict["memberCard"] { CraLog.note(MemberCardHover.readout(label)); return true }
+        // memberCardName=<label>: the name on the card last drawn, for the custom-name scenario.
+        if let label = dict["memberCardName"] { CraLog.note("member card name \(label): \(MemberCardHover.shared.name)"); return true }
+        // settingsTitle=<label>: the Settings window's title as macOS has it (Window menu, Mission Control), which
+        // names the tab in front: "settings title <label>: <title>" (Discussion #1585).
+        // keyWindow=<label>: which of Cra's windows has the keyboard: settings, main, pip (Chromium's Picture in Picture
+        // window) or its class (#1051).
+        if let label = dict["keyWindow"] {
+            let key = NSApp.keyWindow
+            let name = key == nil ? "none" : key === settingsWindow ? "settings" : mainWindows.contains { $0.window === key } ? "main"
+                : key?.title == "Picture in Picture" ? "pip" : NSStringFromClass(type(of: key!))
+            // in=w<n> (#1802): the browser window (oldest first) the keys are in, the key window itself or the one its page's
+            // window hangs from, "-" for none.
+            let owner = mainWindows.firstIndex { m in m.window != nil && (key === m.window || key?.parent === m.window) }
+            CraLog.note("key window \(label): \(name) active=\(NSApp.isActive ? 1 : 0) in=\(owner.map { "w\($0)" } ?? "-")")
+            return true
+        }
+        if let label = dict["settingsTitle"] { CraLog.note("settings title \(label): \(settingsWindow?.title ?? "none")"); return true }
         if let v = dict["memberCardPoint"] {
             CraLog.note(MemberCardHover.screenPoint(v, in: debugSettingsPane == SettingsTab.sync.rawValue ? settingsWindow : nil))
             return true
@@ -458,7 +549,7 @@ extension AppDelegate {
             let profile = dict["profile"] ?? store.profileDirectoryName(space: main.focusedSpace.id)
             if let e = ExtensionStore.shared.entries.first(where: { $0.extensionID == id }) { ExtensionsMenu.remove(e, profile: profile) }
             // Chromium's own record of the profile's extensions, and Cra's list.
-            let chromium = CraCEFRuntime.extensionSettings(forProfile: ExtensionStore.profilePath(profile))?.contains(id) == true
+            let chromium = CraEngineRuntime.extensionSettings(forProfile: ExtensionStore.profilePath(profile))?.contains(id) == true
             let cra = ExtensionStore.shared.entries.contains { $0.extensionID == id }
             CraLog.note("extension remove \(id.prefix(8)): in chromium=\(chromium ? 1 : 0) in cra=\(cra ? 1 : 0)")
             return true
@@ -467,36 +558,49 @@ extension AppDelegate {
         // or not the profile has it (crash-extension-remove-other-profile).
         if let id = dict["engineUninstall"] {
             let profile = dict["profile"] ?? "Default"
-            let removed = CraCEFRuntime.responds(to: #selector(CraCEFRuntime.uninstallExtension(_:profilePath:)))
-                && CraCEFRuntime.uninstallExtension(id, profilePath: ExtensionStore.profilePath(profile))
+            let removed = CraEngineRuntime.responds(to: #selector(CraEngineRuntime.uninstallExtension(_:profilePath:)))
+                && CraEngineRuntime.uninstallExtension(id, profilePath: ExtensionStore.profilePath(profile))
             CraLog.note("engine uninstall \(id.prefix(8)) from \(profile): removed=\(removed ? 1 : 0)")
             return true
         }
         // freeWhileZoneMoves=1: a system block freed while the system zone is out of the zone table, as at load
         // (crash-allocator-zone-swap-race).
         if dict["freeWhileZoneMoves"] != nil {
-            let result = CraCEFRuntime.responds(to: #selector(CraCEFRuntime.debugFreeWhileDefaultZoneMoves)) ? CraCEFRuntime.debugFreeWhileDefaultZoneMoves() : "unknown"
+            let result = CraEngineRuntime.responds(to: #selector(CraEngineRuntime.debugFreeWhileDefaultZoneMoves)) ? CraEngineRuntime.debugFreeWhileDefaultZoneMoves() : "unknown"
             CraLog.note("free while zone moves: \(result)")
             return true
         }
         // fileStreamCloseDropped=1: a file stream's close task deleted unrun, as at quit (crash-quit-file-guard).
         if dict["fileStreamCloseDropped"] != nil {
-            let result = CraCEFRuntime.responds(to: #selector(CraCEFRuntime.debugFileStreamCloseDropped)) ? CraCEFRuntime.debugFileStreamCloseDropped() : "unknown"
+            let result = CraEngineRuntime.responds(to: #selector(CraEngineRuntime.debugFileStreamCloseDropped)) ? CraEngineRuntime.debugFileStreamCloseDropped() : "unknown"
             CraLog.note("file stream close dropped: \(result)")
             return true
         }
         // pageHostTabAnimations=<label>: tab animations started in Chrome's (never shown) page-host windows since launch
         // (crash-tab-close-animation).
         if let label = dict["pageHostTabAnimations"] {
-            let count = CraCEFRuntime.responds(to: #selector(CraCEFRuntime.pageHostTabAnimations)) ? "\(CraCEFRuntime.pageHostTabAnimations())" : "unknown"
+            let count = CraEngineRuntime.responds(to: #selector(CraEngineRuntime.pageHostTabAnimations)) ? "\(CraEngineRuntime.pageHostTabAnimations())" : "unknown"
             CraLog.note("page host tab animations \(label): \(count)")
+            return true
+        }
+        // spaceList=<label> (#1944): "space list <label>: <titles in order>", what Delete Space left.
+        if let label = dict["spaceList"] {
+            CraLog.note("space list \(label): \(store.spaceOrder.compactMap { store.space($0)?.title }.joined(separator: ","))")
+            return true
+        }
+        // spaceColumns=<label>: mounted count and readiness of columns on screen or crossed by the current transition.
+        if let label = dict["spaceColumns"] {
+            let readout = (main.shell.sidebarHost as? SidebarView)?.debugSpaceColumns ?? "none"
+            CraLog.note("space columns \(label): \(readout)")
             return true
         }
         // currentSpace=<label>: the window's space and the profile its pages use, so a scenario set up with spaces on
         // other profiles shows it really ran there (#621's scenarios ran on Default while their seed didn't load).
         if let label = dict["currentSpace"] {
             let space = main.focusedSpace
-            CraLog.note("current space \(label): \(space.title) profile=\(main.store.profileName(space.profileID))")
+            // Focus changes before the sidebar finishes moving. Report both when a scenario asks.
+            let motion = dict["settled"] == "1" ? " settled=\(!main.sidebarUI.spaceSettling)" : ""
+            CraLog.note("current space \(label): \(space.title) profile=\(main.store.profileName(space.profileID))\(motion)")
             return true
         }
         // extensionMenu=<id>: the toolbar's right-click menu for that pinned extension (#695); press=<row> chooses one,
@@ -529,6 +633,9 @@ extension AppDelegate {
                 }
                 CraLog.note("space backdrop window \(label): material=\(main.shell.drawnBackdrop == nil ? 0 : 1)"
                             + " opaque=\(main.window?.isOpaque == true ? 1 : 0)")
+                if dict["favoritesTint"] == "1", let sidebar = main.shell.sidebarHost as? SidebarView {
+                    CraLog.note("shared favorites tint \(label): \(sidebar.debugSharedFavoriteTint)")
+                }
                 if progress != nil, dict["hold"] != "1" {
                     main.sidebarUI.spaceSwipe = swipe
                     main.sidebarUI.spaceSwipeTracking = wasTracking
@@ -558,8 +665,25 @@ extension AppDelegate {
                 }
                 return true
             }
+            // swipeTop=<progress> (#1850): the window gradient's first and last colours with the fingers that far
+            // toward a neighbouring Space, as 0-255 sRGB: "space gradient <label>: top=R/G/B bottom=R/G/B".
+            if let progress = dict["swipeTop"].flatMap(Double.init) {
+                guard let gradient else { CraLog.note("space gradient \(label): none"); return true }
+                let swipe = main.sidebarUI.spaceSwipe, wasTracking = main.sidebarUI.spaceSwipeTracking
+                main.sidebarUI.spaceSwipeTracking = true
+                main.sidebarUI.spaceSwipe = CGFloat(progress)
+                gradient.layoutSubtreeIfNeeded()
+                func rgb(_ c: CGColor?) -> String {
+                    guard let c = c.flatMap({ NSColor(cgColor: $0)?.usingColorSpace(.sRGB) }) else { return "-" }
+                    return [c.redComponent, c.greenComponent, c.blueComponent].map { String(Int(($0 * 255).rounded())) }.joined(separator: "/")
+                }
+                CraLog.note("space gradient \(label): top=\(rgb(gradient.debugColors.first)) bottom=\(rgb(gradient.debugColors.last))")
+                main.sidebarUI.spaceSwipe = swipe
+                main.sidebarUI.spaceSwipeTracking = wasTracking
+                return true
+            }
             if dict["floatingPalette"] == "1" {
-                guard let panel = main.floatingSidebar?.panelWindow?.contentView,
+                guard let panel = main.floatingSidebar?.contentRoot,
                       let floating = find(panel) else {
                     CraLog.note("space gradient \(label): no floating gradient")
                     return true
@@ -570,7 +694,7 @@ extension AppDelegate {
                 return true
             }
             if let progress = dict["floatingProgress"].flatMap(Double.init) {
-                guard let gradient, let panel = main.floatingSidebar?.panelWindow?.contentView,
+                guard let gradient, let panel = main.floatingSidebar?.contentRoot,
                       let floating = find(panel) else {
                     CraLog.note("space gradient \(label): no floating gradient")
                     return true
@@ -708,6 +832,45 @@ extension AppDelegate {
         // ⌘N's window from a window in full screen ("full screen: failed to enter, trying once more").
         if let v = dict["failFullScreenEntry"], let n = Int(v) { MainWindowController.failFullScreenEntryForTests = max(0, n); return true }
         if let spec = dict["snapshot"], let out = dict["out"] { ViewSnapshot.write(spec, in: main.window, to: out); return true }
+        // The visible Library empty message's presentation animation for the scenario.
+        if let label = dict["libraryEmptyAppearance"] {
+            let view = ViewSnapshot.find("LibraryEmptyView", in: main.window)
+            let active = view?.layer?.animation(forKey: "libraryEmptyAppearance") != nil
+            let look = view == nil ? "hidden" : active ? "animating" : "resting"
+            CraLog.note("library empty appearance \(label): \(look)")
+            return true
+        }
+        // mediaTileScale=<label>: the first Media tile's drawn scale (library-media-hover).
+        if let label = dict["mediaTileScale"], let tile = ViewSnapshot.find("MediaTile", in: main.window), let layer = tile.layer {
+            let scale = (layer.presentation() ?? layer).transform.m11
+            CraLog.note(String(format: "media tile %@: scale=%.2f", label, scale))
+            return true
+        }
+        // windowPicture=<png path>: the front window as the window server shows it, sidebar and page included, for
+        // before and after pictures (snapshot= draws layers alone and leaves out text, icons and glass). A process may
+        // read its own windows without Screen Recording access.
+        // target=import: the import window instead (#1917); target=settings: the Settings window; target=find: the find
+        // bar's own panel (#1812).
+        if let out = dict["windowPicture"] {
+            let w = switch dict["target"] {
+            case "import": main.debugImportWindow
+            case "settings": settingsWindow
+            case "find": main.findPanel
+            default: main.window
+            }
+            CraLog.note("window picture: \(WindowPicture.write(w, to: out))")
+            return true
+        }
+        // importList=<label> (#1917): the import window goes to its browser step and logs the cards in order, "*" after
+        // the ones that can be imported.
+        if let label = dict["importList"] { CraLog.note("import list \(label): \(main.debugImportList())"); return true }
+        // importDefaultBrowser=show|continue|read (#1962): the onboarding's default browser step, its Continue with
+        // nothing ticked that asks macOS (the press that restarted the Dock before), then
+        // "import default browser <action>: step=… applying=… error=…".
+        if let action = dict["importDefaultBrowser"] {
+            CraLog.note("import default browser \(action): \(main.debugImportDefaultBrowserStep(action))")
+            return true
+        }
         // newTabRow=<label> (#788): "new tab row <label>: fill=… ink=… lifted=… hovered=…", how the sidebar's New Tab
         // row draws now (NewTabRowView.debugLook).
         if let label = dict["newTabRow"] {
@@ -717,15 +880,36 @@ extension AppDelegate {
         }
         // hover=TabRowView,1: that sidebar row hovered as if the pointer were on it (snapshots of
         // hover-only controls, #243) until the pointer moves or the sidebar changes. The URL pill
-        // and favorite tiles take it too (#293), and the space dock's cells (#252).
+        // and favorite tiles take it too (#293), and the space dock's cells (#252). hoverOff leaves the view.
+        // within=<View[,n]> limits the search to that view's subtree. hoverFade=<label> reports the actual layer animations.
         if let spec = dict["hover"] {
-            switch ViewSnapshot.find(spec, in: main.window) {
+            let view: NSView?
+            if let parent = dict["within"] {
+                view = ViewSnapshot.find(parent, in: main.window).flatMap { ViewSnapshot.find(spec, in: main.window, within: $0) }
+            } else {
+                view = ViewSnapshot.find(spec, in: main.window)
+            }
+            let on = dict["hoverOff"] != "1"
+            switch view {
             case let row as SidebarRowView: row.list?.debugHover(row)
-            case let pill as SidebarURLPill: pill.debugHover()
-            case let tile as FavoriteTileView: tile.debugHover()
-            case let cell as SpaceCellView: (cell.superview as? SpaceDockView)?.debugHover(cell)
+            case let pill as SidebarURLPill: pill.debugHover(on)
+            case let tile as FavoriteTileView: tile.debugHover(on)
+            case let cell as SpaceCellView: (cell.superview as? SpaceDockView)?.debugHover(on ? cell : nil)
+            case let button as SidebarGlyphButton: button.pointerHoverChecked(on)
+            case let library as LibraryButtonView: library.pointerHoverChecked(on)
             case let header as SpaceHeaderView: header.debugHover()
             default: CraLog.note("hover: no visible \(spec)")
+            }
+            if let label = dict["hoverFade"] {
+                func fades(_ layer: CALayer) -> [String] {
+                    let current: [String] = layer.animation(forKey: SidebarHoverFade.key).map { animation in
+                        let property = animation is CAAnimationGroup ? "ink" : "fill"
+                        return ["\(property)=\(Int((animation.duration * 1000).rounded()))"]
+                    } ?? []
+                    return current + (layer.sublayers ?? []).flatMap(fades)
+                }
+                let result = view?.layer.map(fades)?.sorted().joined(separator: " ") ?? ""
+                CraLog.note("sidebar hover fade \(label): \(result.isEmpty ? "none" : result)")
             }
             return true
         }
@@ -756,6 +940,12 @@ extension AppDelegate {
             let inWindow = window.contentView.map { $0.bounds.contains($0.convert(p, from: nil)) } ?? false
             let time = ProcessInfo.processInfo.systemUptime
             for view in all(host) {
+                // A background test copy can lack tracking areas even after layout (#527). Only prepare them
+                // when the scenario ignores the real pointer, so a real hover still needs AppKit to install them.
+                if HitchMonitor.background, PointerHover.ignoresPointer, view is SpaceListDocument || view is FavoriteTileView,
+                   !view.trackingAreas.contains(where: { $0.owner === view }) {
+                    view.updateTrackingAreas()
+                }
                 for area in view.trackingAreas {
                     let rect = area.options.contains(.inVisibleRect) ? view.visibleRect : area.rect
                     guard view.convert(rect, to: nil).contains(p), let owner = area.owner as? NSResponder else { continue }
@@ -803,42 +993,74 @@ extension AppDelegate {
         }
         // favoriteRims=<label>: the open favorite tiles' rims (colours and opacity), in grid order (#1048).
         if let label = dict["favoriteRims"] {
-            var tiles: [FavoriteTileView] = []
-            func collect(_ v: NSView) {
-                if let t = v as? FavoriteTileView, !t.isHiddenOrHasHiddenAncestor { tiles.append(t) }
-                v.subviews.forEach(collect)
-            }
-            main.window?.contentView.map(collect)
-            tiles.sort { ($0.frame.minY, $0.frame.minX) < ($1.frame.minY, $1.frame.minX) }
+            let tiles = visibleFavoriteTiles()
             let rims = tiles.enumerated().compactMap { i, t in t.rimReadout.map { "tile\(i + 1) \($0)" } }
             NSLog("Cra favorite rims %@: %@", label, rims.isEmpty ? "none" : rims.joined(separator: ", "))
             return true
         }
+        // favoriteSlot=<n>|none: the focused space's tiles open drop slot n, as a tab dragged over them does, or close it.
+        if let slot = dict["favoriteSlot"] {
+            let space = store.focusedSpaceID(window: main.windowID)
+            FavoritesGridView.debugOpenSlot(space: space, slot: Int(slot))
+            NSLog("Cra favorite slot %@", slot)
+            return true
+        }
+        // favoriteLayers=<label>: each favorite tile's size and any view or layer in it at another size, in grid order.
+        if let label = dict["favoriteLayers"] {
+            let tiles = visibleFavoriteTiles()
+            NSLog("Cra favorite layers %@: %@", label, tiles.enumerated().map { "tile\($0 + 1) \($1.debugOddFrames)" }.joined(separator: ", "))
+            return true
+        }
+        // favoriteClear=<label>: under Glass style ▸ Clear, each open favorite tile's ring and wash, "tile1 ring=<icon|soft|none>
+        // wash=<alpha|none>", in grid order (ClearGlass, TileIcon).
+        if let label = dict["favoriteClear"] {
+            let tiles = visibleFavoriteTiles()
+            let open = tiles.enumerated().compactMap { i, t in t.debugClearSelection.map { "tile\(i + 1) \($0)" } }
+            NSLog("Cra favorite clear %@: %@", label, open.isEmpty ? "none" : open.joined(separator: ", "))
+            return true
+        }
         // favoriteFills=<label>: the open favorite tiles' fills (colour and opacity), in grid order (#1396).
         if let label = dict["favoriteFills"] {
-            var tiles: [FavoriteTileView] = []
-            func collect(_ v: NSView) {
-                if let t = v as? FavoriteTileView, !t.isHiddenOrHasHiddenAncestor { tiles.append(t) }
-                v.subviews.forEach(collect)
-            }
-            main.window?.contentView.map(collect)
-            tiles.sort { ($0.frame.minY, $0.frame.minX) < ($1.frame.minY, $1.frame.minX) }
+            let tiles = visibleFavoriteTiles()
             let fills = tiles.enumerated().compactMap { i, t in t.fillReadout.map { "tile\(i + 1) \($0)" } }
             NSLog("Cra favorite fills %@: %@", label, fills.isEmpty ? "none" : fills.joined(separator: ", "))
             return true
         }
         // favoriteShadows=<label>: the shadow each favorite tile casts, in grid order (#1237).
         if let label = dict["favoriteShadows"] {
-            var tiles: [FavoriteTileView] = []
-            func collect(_ v: NSView) {
-                if let t = v as? FavoriteTileView, !t.isHiddenOrHasHiddenAncestor { tiles.append(t) }
-                v.subviews.forEach(collect)
-            }
-            main.window?.contentView.map(collect)
-            tiles.sort { ($0.frame.minY, $0.frame.minX) < ($1.frame.minY, $1.frame.minX) }
+            let tiles = visibleFavoriteTiles()
             NSLog("Cra favorite shadows %@: %@", label, tiles.enumerated().map { "tile\($0 + 1) \($1.shadowReadout)" }.joined(separator: ", "))
             return true
         }
         return false
+    }
+
+    private func visibleFavoriteTiles() -> [FavoriteTileView] {
+        var tiles: [FavoriteTileView] = []
+        func collect(_ view: NSView) {
+            if let tile = view as? FavoriteTileView, !tile.isHiddenOrHasHiddenAncestor { tiles.append(tile) }
+            view.subviews.forEach(collect)
+        }
+        if let root = main.window?.contentView { collect(root) }
+        tiles.sort { ($0.frame.minY, $0.frame.minX) < ($1.frame.minY, $1.frame.minX) }
+        return tiles
+    }
+}
+
+/// cra://debug?windowPicture= (#1919): a window as the window server shows it, written as a PNG.
+@MainActor
+private enum WindowPicture {
+    private typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+
+    /// "<width>x<height>" in pixels, or "failed".
+    static func write(_ window: NSWindow?, to path: String) -> String {
+        // The Swift name is marked unavailable; the window server still serves a process its own windows.
+        guard let window, let cg = dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_NOW),
+              let fn = dlsym(cg, "CGWindowListCreateImage"),
+              // Just this window (kCGWindowListOptionIncludingWindow), at its best resolution without its shadow.
+              let image = unsafeBitCast(fn, to: Capture.self)(.null, 8, UInt32(window.windowNumber), 1 | 8)?.takeRetainedValue(),
+              let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]),
+              (try? png.write(to: URL(fileURLWithPath: path))) != nil else { return "failed" }
+        return "\(image.width)x\(image.height)"
     }
 }
