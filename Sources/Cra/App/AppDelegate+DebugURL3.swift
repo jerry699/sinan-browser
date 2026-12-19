@@ -56,17 +56,7 @@ extension AppDelegate {
             NSLog("Cra favorite badges %@: %@", label, badges.isEmpty ? "none" : badges.joined(separator: ", "))
             return true
         }
-        // favoriteBadgeSlow=<n>: the Peek badges move n times slower, and favoriteBadges= tells where one is on its way (#1767).
-        if let n = dict["favoriteBadgeSlow"].flatMap(Float.init) {
-            FavoritePeekBadge.debugSlow = n
-            func slow(_ v: NSView) {
-                if let b = v as? FavoritePeekBadge { b.layer?.speed = 1 / max(n, 1) }
-                v.subviews.forEach(slow)
-            }
-            main.window?.contentView.map(slow)
-            CraLog.note("favorite badges slowed \(n)x")
-            return true
-        }
+        // 司南：favoriteBadgeSlow 读数基于上游的 FavoritePeekBadge Peek 徽章动画——fork 收藏瓦片无此徽章，不提供。
         // peekBadgeKeys=<label>: the icon each Peek badge shows, by the site's key (#1767).
         if let label = dict["peekBadgeKeys"] {
             let keys = main.sidebarUI.peekBadges.values.map { $0.iconKey ?? "-" }.sorted()

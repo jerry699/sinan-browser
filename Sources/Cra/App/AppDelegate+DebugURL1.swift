@@ -901,7 +901,7 @@ extension AppDelegate {
             let rows = SpaceListView.debugRowMetrics(ui: main.sidebarUI)
             let row = rows?.split(separator: " ").first { $0.hasPrefix("corner=") }.map { "row=" + $0.dropFirst("corner=".count) } ?? "row=none"
                 let pill = (ViewSnapshot.find("SidebarURLPill", in: main.window)?.layer?.cornerRadius).map { String(format: "pill=%.0f", $0) } ?? "pill=none"
-            CraLog.note("corners \(label): \(row) \(tile) \(pill) " + String(format: "page=%.0f", main.shell.paneCornerRadius))
+            CraLog.note("corners \(label): \(row) \(pill) " + String(format: "page=%.0f", main.shell.paneCornerRadius))
             return true
         }
         // libraryClickBesideOn=1|0: Settings ▸ Tabs ▸ "Click beside the Library closes it" switched (LibraryClickBeside).
