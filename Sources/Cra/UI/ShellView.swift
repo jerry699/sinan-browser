@@ -680,10 +680,12 @@ final class ShellView: NSView {
         vibrancy.isHidden = true
         addSubview(vibrancy)
         if #available(macOS 27.0, *) {
+#if canImport(FoundationModels)
             let probe = WindowCornerProbe()
             probe.onChange = { [weak self] in self?.needsLayout = true }
             addSubview(probe, positioned: .below, relativeTo: nil)
             cornerProbe = probe
+#endif
         }
         addSubview(activeAppearance)
         backdropHost.wantsLayer = true
@@ -1544,7 +1546,9 @@ final class ShellView: NSView {
 
     /// The window's corners one by one on macOS 27, nil before it, where a window has one radius (#1819).
     var windowCorners: WindowCorners? {
+#if canImport(FoundationModels)
         if #available(macOS 27.0, *) { return (cornerProbe as? WindowCornerProbe)?.corners }
+#endif
         return nil
     }
     private var cornerProbe: NSView?

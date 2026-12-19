@@ -125,15 +125,16 @@ final class SuggestionEngine {
         // typed 行永远第一（回车归属见 CommandBarController.target），补全不出幽灵字；历史/归档的
         // 长前缀记忆行只作为下面的可选项。全量历史模糊评分对它纯属浪费（每键 75-90ms 的元凶）。
         let addressLike = q.contains(".") && !q.contains(" ")
+        let address = Self.looksLikeURL(q)
+        let index = searchIndex
+        let scoreQuery = CommandBarScore.Query(q)
+        let learned = store.ranking.queriesToSelected[q]
+        let sourceCap = max(CommandBarRowWindow.rows(store.settings) * 3, 64)
         if addressLike {
-            let index = searchIndex
-            let scoreQuery = CommandBarScore.Query(q)
-            let learned = store.ranking.queriesToSelected[q]
-            let sourceCap = max(CommandBarRowWindow.rows(store.settings) * 3, 64)
-            items.append(contentsOf: tabSuggestions(q, query: scoreQuery, index: index, excluding: currentTabID, learned: learned, sourceCap: sourceCap))
+            items.append(contentsOf: tabSuggestions(q, query: scoreQuery, index: index, excluding: currentTabID, learned: learned))
             if !incognito { items.append(contentsOf: topDomainSuggestions(q, learned: learned)) }
             items.append(contentsOf: commandSuggestions(q, currentTabID: currentTabID, spaceShown: spaceShown))
-            items = dedupe(items)
+            items = dedupe(items, index: index)
             // typedCompletion 只留下它的行（记忆里更长的地址作为可选项列在下面）；
             // 地址形态不出内联补全的幽灵字（12-15 机制：输入什么，回车就去什么）
             if !incognito {
@@ -374,6 +375,9 @@ final class SuggestionEngine {
         /// The visited pages whose address was entered in the bar, for TypedCompletion (#667), with their entries.
         let typedPages: [TypedCompletion.Page]
         let typedEntries: [String: HistoryEntry]
+        // 司南（fork）：语义/关键词搜索的预过滤数据（干草 = 标题+url 小写；正文片段按网址索引、小写）
+        let historyHaystack: [String]
+        let snippetLower: [String: String]
     }
 
     private struct SearchIndex {
@@ -385,6 +389,9 @@ final class SuggestionEngine {
         var historyURLSet: Set<String> { history.urlSet }
         var typedPages: [TypedCompletion.Page] { history.typedPages }
         var typedEntries: [String: HistoryEntry] { history.typedEntries }
+        // 司南（fork）：语义/关键词搜索的预过滤数据
+        var historyHaystack: [String] { history.historyHaystack }
+        var snippetLower: [String: String] { history.snippetLower }
 
         func dedupeKeys(for id: String) -> [String]? {
             tabs.dedupeKeys[id] ?? archive.dedupeKeys[id] ?? history.dedupeKeys[id]
@@ -516,14 +523,21 @@ final class SuggestionEngine {
         var typedEntries: [String: HistoryEntry] = [:]
         var urlSet = Set<String>()
         urlSet.reserveCapacity(items.count)
+        // 司南（fork）：语义/关键词搜索的预过滤数据（干草 = 标题+url 小写；正文片段按网址索引、小写）
+        var historyHaystack: [String] = []
+        historyHaystack.reserveCapacity(items.count)
+        var snippetLower: [String: String] = [:]
         for h in items {
             urlSet.insert(h.url)
+            historyHaystack.append((h.title + " " + h.url).lowercased())
+            if let snippet = h.contentSnippet { snippetLower[h.url] = snippet.lowercased() }
             guard let n = h.typedCount, n > 0, let page = TypedCompletion.Page(url: h.url, typedCount: n) else { continue }
             typedPages.append(page)
             typedEntries[h.url] = h
         }
         return HistorySlice(stamp: stamp, rows: Array(zip(items, keys.keys)), ids: ids,
-                            dedupeKeys: keys.dedupe, urlSet: urlSet, typedPages: typedPages, typedEntries: typedEntries)
+                            dedupeKeys: keys.dedupe, urlSet: urlSet, typedPages: typedPages, typedEntries: typedEntries,
+                            historyHaystack: historyHaystack, snippetLower: snippetLower)
     }
 
     /// An archived tab is suggested on the profile of the space it was closed in (#609).
@@ -1035,7 +1049,7 @@ final class SuggestionEngine {
         var candidates: [(n: Int, h: HistoryEntry, key: Searchable, text: Double, score: Double, snippetHit: Bool)] = []
         let index = searchIndex
         let termLower = term.lowercased()
-        for (n, (h, key)) in index.history.enumerated() where !openURLs.contains(h.url) {
+        for (n, (h, key)) in index.history.rows.enumerated() where !openURLs.contains(h.url) {
             if let window, h.lastVisit < window.from || (window.to != nil && h.lastVisit > window.to!) { continue }
             // 廉价预过滤：小写干草（标题+url，构建时算好）不含查询词的行，除非正文片段
             // 能单独命中（48 分档），否则必然过不了 30 分门限——直接跳过，精评分只跑候选。
@@ -1067,7 +1081,7 @@ final class SuggestionEngine {
         candidates.sort { $0.score > $1.score }
         var keyword: [Suggestion] = []
         for c in candidates.prefix(24) {
-            keyword.append(Suggestion(id: index.historyIDs[c.n], kind: .history,
+            keyword.append(Suggestion(id: index.history.ids[c.n], kind: .history,
                                       title: c.h.title.isEmpty ? Self.humanURL(c.h.url) : c.h.title,
                                       subtitle: Self.humanURL(c.h.url), url: c.h.url,
                                       faviconKey: FaviconKey.key(for: c.h.url),

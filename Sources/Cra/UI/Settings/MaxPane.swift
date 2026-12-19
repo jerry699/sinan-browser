@@ -462,3 +462,79 @@ extension View {
     /// Records where this reason sits on the page for `MaxReasonProbe`.
     func maxReasonProbe(_ text: String) -> some View { modifier(MaxReasonProbeModifier(text: text)) }
 }
+
+private struct TidyGroupNamesPicture: View {
+    private let ink = Color(red: 0.20, green: 0.42, blue: 0.33)
+    var body: some View {
+        ZStack {
+            Color(red: 0.70, green: 0.86, blue: 0.78)
+            HStack(spacing: 4) {
+                Image(systemName: "folder.fill").font(.system(size: 6.5)).foregroundStyle(ink)
+                Text("Group 1").font(.system(size: 5.5)).strikethrough().foregroundStyle(ink.opacity(0.55)).fixedSize()
+                Text("Lisbon Trip").font(.system(size: 6, weight: .medium)).foregroundStyle(ink).fixedSize()
+            }
+            .padding(.horizontal, 5).padding(.vertical, 3)
+            .background(Capsule().fill(Color.white))
+            ForEach(0..<7, id: \.self) { i in
+                Circle().fill(Color.white.opacity(i % 2 == 0 ? 0.9 : 0.6))
+                    .frame(width: i % 3 == 0 ? 1.6 : 1.1, height: i % 3 == 0 ? 1.6 : 1.1)
+                    .offset(x: [-32, -18, -4, 11, 25, 34, -26][i], y: [-12, 13, -14, 12, -13, 9, 9][i])
+            }
+        }
+    }
+}
+
+private struct GroupAutoColorPicture: View {
+    private let blue = Color(.displayP3, red: 0x32 / 255, green: 0x77 / 255, blue: 0xAC / 255)
+    var body: some View {
+        ZStack {
+            Color(red: 0.72, green: 0.84, blue: 0.95)
+            HStack(spacing: 4) {
+                HStack(spacing: 1.5) {
+                    ForEach(Array([blue, Color(red: 0.89, green: 0.67, blue: 0.22), blue].enumerated()), id: \.offset) { _, c in
+                        Circle().fill(c).frame(width: 4, height: 4)
+                    }
+                }
+                Text("Lisbon Trip").font(.system(size: 6, weight: .semibold)).foregroundStyle(blue).lineLimit(1).fixedSize()
+                Image(systemName: "chevron.down").font(.system(size: 4, weight: .black)).foregroundStyle(blue)
+            }
+            .padding(.horizontal, 5).padding(.vertical, 3)
+            .background(RoundedRectangle(cornerRadius: 3.5, style: .continuous).fill(Color.white))
+        }
+    }
+}
+
+private struct GroupEmojiPicture: View {
+    var body: some View {
+        ZStack {
+            Color(red: 0.96, green: 0.76, blue: 0.42)
+            HStack(spacing: 3) {
+                Text("✈️").font(.system(size: 7))
+                Text("Weekend in Rome").font(.system(size: 6, weight: .semibold)).foregroundStyle(Color.black.opacity(0.8))
+                    .lineLimit(1).fixedSize()
+                Image(systemName: "chevron.down").font(.system(size: 4, weight: .black)).foregroundStyle(Color.black.opacity(0.35))
+            }
+            .padding(.horizontal, 5).padding(.vertical, 3)
+            .background(RoundedRectangle(cornerRadius: 3.5, style: .continuous).fill(Color.white))
+        }
+    }
+}
+
+private struct NotifyMePicture: View {
+    private let ink = Color(red: 0.55, green: 0.36, blue: 0.10)
+    var body: some View {
+        ZStack {
+            Color(red: 0.99, green: 0.80, blue: 0.45)
+            HStack(spacing: 4) {
+                Image(systemName: "bell.badge.fill").font(.system(size: 8)).foregroundStyle(ink)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Price dropped").font(.system(size: 5.5, weight: .semibold)).foregroundStyle(.black).lineLimit(1).fixedSize()
+                    RoundedRectangle(cornerRadius: 1).fill(Color(white: 0.8)).frame(width: 30, height: 2)
+                }
+            }
+            .padding(.horizontal, 5).padding(.vertical, 4)
+            .frame(width: 70)
+            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color.white))
+        }
+    }
+}

@@ -14,14 +14,18 @@ public struct SettingsEntry: Hashable, Sendable {
     /// The row marks itself in its pane, so picking it scrolls to it and lights it. A plain button or switch
     /// doesn't: picking it goes to its section's header instead.
     public let marked: Bool
+    /// 司南（fork）：行的中文（译名、译注、节名与标签页名的并置），中文查询按它命中；无译文为空串。
+    public let local: String
 
-    public init(tab: SettingsTab, page: SettingsPage? = nil, section: String, title: String, detail: String, marked: Bool) {
+    public init(tab: SettingsTab, page: SettingsPage? = nil, section: String, title: String, detail: String,
+                marked: Bool, local: String = "") {
         self.tab = tab
         self.page = page
         self.section = section
         self.title = title
         self.detail = detail
         self.marked = marked
+        self.local = local
     }
 
     /// Where picking it goes: its tab, on its page.

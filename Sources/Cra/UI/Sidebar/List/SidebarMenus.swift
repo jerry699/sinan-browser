@@ -187,9 +187,8 @@ enum SidebarMenus {
         if store.settings.folderCards { groupItems(menu, id, list: list) }
         moveToItems(menu, [id], list: list)
         containerItems(menu, [id], list: list)
-        // On cards every folder is a group, and Move to Group ▸ lists each folder Move to Folder ▸ does, Today's groups
-        // too, so the menu has only Dia's Move to Group ▸.
-        if !store.settings.folderCards { moveToFolderItems(menu, id, list: list) }
+        // 司南：不用上游的 moveToFolderItems（C#7，12-12 定）——非卡片模式走上面 fork 的
+        // 单一「Move to ▸」，卡片模式的分组入口已在 groupItems 里。
         menu.addItem(.separator())
         // Not in Arc (Zen's Unload Tab; asked on X, Victor 5 Dec 2026): dimmed while the tab has no live page (TabUnload).
         add(menu, action: "unloadTab", "Unload Tab", enabled: TabUnload.isEnabled(awake: ui.awakeTabIDs.contains(id))) {

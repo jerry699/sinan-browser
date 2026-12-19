@@ -4034,7 +4034,7 @@ final class DividerRowView: SidebarRowView {
         line.alphaValue = hasToday && !squiggle.isShowing ? 1 : 0
         let inSidebar = list?.ui.pointerInSidebar == true, onCard = list?.showsNewTab == false
         let show = TodayClear.buttonShown(todayHasRows: hasToday, pointerInSidebar: inSidebar, pointerOnLine: isHovered,
-                                          tidying: tidy == .running, onSpacesCard: onCard)
+                                          tidying: tidy.isRunning, onSpacesCard: onCard)
         if show, clearButton == nil, let list {
             let b = ClearButton(colors: colors) { [weak list] in
                 guard let list else { return }
@@ -4051,7 +4051,7 @@ final class DividerRowView: SidebarRowView {
         }
         // A Spaces card shows Clear whenever its Today has tabs, and Tidy only while it sorts (Arc).
         let showTidy = tidy != .none && TodayClear.buttonShown(todayHasRows: hasToday, pointerInSidebar: inSidebar,
-                                                               pointerOnLine: isHovered, tidying: tidy == .running,
+                                                               pointerOnLine: isHovered, tidying: tidy.isRunning,
                                                                onSpacesCard: onCard, forTidy: true)
         if showTidy, tidyButton == nil, let list {
             let b = TidyButton(colors: colors) { [weak list] in
@@ -4064,7 +4064,7 @@ final class DividerRowView: SidebarRowView {
         }
         if let b = tidyButton {
             // Its state follows Tidy Tabs while the button is kept: sweeping only while it works and shows.
-            b.setSweeping(showTidy && tidy == .running)
+            b.setSweeping(showTidy && tidy.isRunning)
             if showTidy != tidyReveal.buttonsOpaque {
                 tidyReveal.show(showTidy)
                 fadeKept(b, in: showTidy, stillShown: { [weak self] in self?.tidyReveal.buttonsOpaque == true },

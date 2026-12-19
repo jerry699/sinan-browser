@@ -147,7 +147,38 @@ enum Dock {
         CFPreferencesCopyAppValue("persistent-apps" as CFString, "com.apple.dock" as CFString) as? [[String: Any]] ?? []
     }
 
+    static func inserting(app: URL, bundleID id: String, into apps: [[String: Any]], after neighbour: String?) -> [[String: Any]] {
+        let tile: [String: Any] = [
+            "tile-type": "file-tile",
+            "tile-data": [
+                "bundle-identifier": id,
+                "file-label": FileManager.default.displayName(atPath: app.path).replacingOccurrences(of: ".app", with: ""),
+                "file-type": 41,
+                "file-data": ["_CFURLString": app.absoluteString, "_CFURLStringType": 15] as [String: Any],
+            ] as [String: Any],
+        ]
+        var out = apps
+        let index = neighbour.flatMap { n in apps.firstIndex { bundleID(of: $0) == n } }.map { $0 + 1 } ?? apps.count
+        out.insert(tile, at: index)
+        return out
+    }
+
     static func contains(bundleID id: String, in apps: [[String: Any]]) -> Bool {
         DockTiles.contains(bundleID: id, in: apps)
+    }
+
+    static func bundleID(of tile: [String: Any]) -> String? {
+        (tile["tile-data"] as? [String: Any])?["bundle-identifier"] as? String
+    }
+
+    /// 司南（fork）：BundleMigration 迁移程序坞图标用——写回并重启 Dock（12-19 合并丢失，移植回）。
+    static func write(_ apps: [[String: Any]]) -> Bool {
+        CFPreferencesSetAppValue("persistent-apps" as CFString, apps as CFArray, "com.apple.dock" as CFString)
+        guard CFPreferencesAppSynchronize("com.apple.dock" as CFString) else { return false }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/killall")
+        p.arguments = ["Dock"]
+        do { try p.run() } catch { return false }
+        return true
     }
 }

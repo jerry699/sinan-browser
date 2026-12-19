@@ -9,7 +9,8 @@ extension NSMenuItem {
         self.image = image
         objc_setAssociatedObject(self, &Self.visibleImageKey, image == nil ? nil : true, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         if #available(macOS 27, *) {
-            preferredImageVisibility = image == nil ? .automatic : .visible
+            // 司南（fork）：SDK 15.5 里没有这个属性的类型——经 KVC 字符串键设值（运行时属性存在）
+            setValue(image == nil ? true : NSNumber(value: true), forKey: "preferredImageVisibility")
         }
     }
 
@@ -17,7 +18,10 @@ extension NSMenuItem {
     /// picture, so there it reads the request itself, and a test there still sees a row that forgot to ask.
     var requestsVisibleImage: Bool {
         guard image != nil else { return false }
-        if #available(macOS 27, *) { return preferredImageVisibility == .visible }
+        if #available(macOS 27, *) {
+            // 司南（fork）：SDK 15.5 无类型——关联对象是唯一在两代系统上都可靠的读取源
+            return objc_getAssociatedObject(self, &Self.visibleImageKey) != nil
+        }
         return objc_getAssociatedObject(self, &Self.visibleImageKey) != nil
     }
 }

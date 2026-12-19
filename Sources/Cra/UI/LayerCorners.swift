@@ -60,6 +60,11 @@ enum LayerCorners {
 /// The window's corners on macOS 27, one by one (#1819): a view over the whole window whose corners are concentric with
 /// the window's, so at no inset each comes out as the window's own corner there, the rounder one by a rounded screen
 /// corner included. It draws nothing and takes no clicks; the shell lays the pages out again when the corners change.
+// 司南（fork）：本类引用 macOS 27 SDK 才有的 NSViewCornerConfiguration 类型——编译期用
+// canImport(FoundationModels)（macOS 26 SDK 起有的模块）隔离；SDK 15.5 上整个探针不参与编译
+// （运行时 v0.3.10 的 Intel/Apple Silicon 用户都在 macOS 14/15，分支本来就不会走到）。
+// 上游 CI 的 Xcode 27 SDK 上照常编译。
+#if canImport(FoundationModels)
 @available(macOS 27.0, *)
 final class WindowCornerProbe: NSView {
     var onChange: (() -> Void)?
@@ -81,3 +86,4 @@ final class WindowCornerProbe: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
     override func isAccessibilityElement() -> Bool { false }
 }
+#endif

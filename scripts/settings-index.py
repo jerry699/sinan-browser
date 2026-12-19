@@ -70,6 +70,36 @@ def text(literal: str) -> str:
 def joined(literals: str) -> str:
     return text("".join(re.findall(LIT, literals)))
 
+# 司南（fork）：各行带出中文（local），中文查询按它命中——英文仍是键，中文只是附着。
+def translations() -> dict:
+    table = {}
+    try:
+        src = open(STRINGS, encoding="utf-8").read()
+    except OSError:
+        return table
+    for m in re.finditer(r'^"((?:[^"\\\n]|\\.)*)"\s*=\s*"((?:[^"\\\n]|\\.)*)";', src, re.M):
+        table[text(m.group(1))] = text(m.group(2))
+    return table
+
+
+ZH = translations()
+TAB_TITLES = dict(re.findall(r'case \.([\w]+): return "([^"]+)"',
+                             open(os.path.join(ROOT, "Packages/CraCore/Sources/CraCore/SettingsTab.swift"), encoding="utf-8").read()))
+
+
+def zh(literal: str, wrapped: bool) -> str:
+    """The Chinese a literal shows in the panes: its translation when it is wrapped, else itself when it is Chinese."""
+    key = text(literal)
+    if wrapped:
+        return ZH.get(key, "")
+    return key if re.search(r"[\u3400-\u9fff]", key) else ""
+
+
+def zh_chain(literals: str) -> str:
+    return "".join(zh(m.group(2), bool(m.group(1))) for m in PIECE.finditer(literals))
+
+
+
 
 def entries():
     seen = set()
@@ -86,40 +116,46 @@ def entries():
                 start = src.index(only[0])
                 nxt = re.search(r"\n(?:private |fileprivate )?(?:struct|enum|extension|final class|class) ", src[start + 1:])
                 src = src[start:start + 1 + nxt.start()] if nxt else src[start:]
+            # 司南（fork）：每个 mark 同时带出它的中文（title_zh），行再带 detail_zh
             marks = []
             for m in HEADER.finditer(src):
-                marks.append((m.start(), "header", text(m.group(1)), m.end()))
+                marks.append((m.start(), "header", text(m.group(1)), m.end(), zh(m.group(1), bool(m.group(1)))))
             for m in ROW.finditer(src):
-                marks.append((m.start(), "row", text(m.group(1)), m.end()))
+                marks.append((m.start(), "row", text(m.group(1)), m.end(), zh(m.group(1), bool(m.group(1)))))
             for m in TARGET.finditer(src):
-                marks.append((m.start(), "row", text(m.group(1)), m.end()))
+                marks.append((m.start(), "row", text(m.group(1)), m.end(), zh(m.group(1), bool(m.group(1)))))
             for m in LABEL.finditer(src):
-                marks.append((m.start(), "label", text(m.group(1)), m.end()))
+                marks.append((m.start(), "label", text(m.group(1)), m.end(), zh(m.group(1), bool(m.group(1)))))
             marks.sort()
-            for i, (start, kind, title, end) in enumerate(marks):
+            section_zh = ""
+            for i, (start, kind, title, end, title_zh) in enumerate(marks):
                 if not title or "…" == title:
                     continue
                 if kind == "header":
-                    section = title
+                    section, section_zh = title, title_zh
                     key = (tab, title, "")
                     if key not in seen:
                         seen.add(key)
-                        out.append((tab, "", title, "", True))
+                        out.append((tab, "", title, "", True, title_zh))
                     continue
                 if kind == "label" and title.lower() in PLAIN:
                     continue
                 detail = ""
+                detail_zh = ""
                 if kind == "row":
                     stop = marks[i + 1][0] if i + 1 < len(marks) else len(src)
                     d = DETAIL.search(src, end, min(stop, end + 1200))
                     if d:
                         detail = joined(d.group(1))
+                        detail_zh = text(zh_chain(d.group(1)))
                 key = (tab, title, section)
                 if key in seen:
                     continue
                 seen.add(key)
                 # A kit row marks itself; a plain button or switch is found through its section's header.
-                out.append((tab, section, title, detail, kind == "row"))
+                # 司南（fork）：中文附着在行上（local），供中文查询命中
+                local = " ".join(x for x in (title_zh, detail_zh, section_zh, ZH.get(TAB_TITLES.get(tab, "")), "")) if (title_zh or detail_zh or section_zh) else ""
+                out.append((tab, section, title, detail, kind == "row", local))
     return out
 
 
@@ -135,10 +171,11 @@ def render(rows) -> str:
         "extension SettingsIndex {",
         "    public static let entries: [SettingsEntry] = [",
     ]
-    for place, section, title, detail, marked in rows:
+    for place, section, title, detail, marked, local in rows:
         tab, _, page = place.partition("/")
         where = f"tab: .{tab}, page: .{page}" if page else f"tab: .{tab}"
-        lines.append(f"        SettingsEntry({where}, section: {swift(section)}, title: {swift(title)}, "
+        local_arg = f", local: {swift(local)}" if local else ""
+        lines.append(f"        SettingsEntry({where}{local_arg}, section: {swift(section)}, title: {swift(title)}, "
                      f"detail: {swift(detail)}, marked: {'true' if marked else 'false'}),")
     lines += ["    ]", "}", ""]
     return "\n".join(lines)

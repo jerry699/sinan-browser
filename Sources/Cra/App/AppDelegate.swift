@@ -3,6 +3,10 @@ import Carbon.HIToolbox
 import CraEngine
 import SwiftUI
 
+private func sinanAtExitLog() {
+    CraLog.note("quit: process exiting")
+}
+
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// The store, clock and flags; built the same way by the test hosts.

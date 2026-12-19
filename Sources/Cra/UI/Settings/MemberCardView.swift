@@ -674,3 +674,12 @@ private struct TicketEdges: Shape {
         return p
     }
 }
+
+/// 司南（fork）：会员卡「分享」发出去的文字和链接。上游的 ShareCra 指向它自己的“从 Arc 迁移”指南；
+/// 这里指向司南的发布页（SoftwareUpdater.downloadURL），文字在显示时翻译。
+private enum SinanShare {
+    static var message: String { L10n.tr("Here’s a link to download 司南, the browser I was telling you about!") }
+    static var link: String { SoftwareUpdater.downloadURL }
+    /// What the system share menu and the member card's Share… send.
+    static var text: String { "\(message)\n\n\(link)" }
+}
