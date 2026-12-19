@@ -880,13 +880,6 @@ extension AppDelegate {
         // space's header as drawn (SpaceHeaderView.debugLook).
         // favoritesScale=<label> (#1919): "favorites scale <label>: tile=<height> icon=<side> name=<points>", the shown
         // space's first favorite tile, its icon and the space's name, which a Text size past Arc's grows.
-        if let label = dict["favoritesScale"] {
-            let tile = ViewSnapshot.find("FavoriteTileView", in: main.window) as? FavoriteTileView
-            let header = ViewSnapshot.find("SpaceHeaderView", in: main.window) as? SpaceHeaderView
-            CraLog.note(String(format: "favorites scale %@: tile=%g icon=%g name=%g", label, tile?.frame.height ?? 0,
-                               tile?.debugIconSide ?? 0, header?.debugNameSize ?? 0))
-            return true
-        }
         if let label = dict["spaceHeaderLook"] {
             let look = (ViewSnapshot.find("SpaceHeaderView", in: main.window) as? SpaceHeaderView)?.debugLook ?? "none"
             CraLog.note("space header look \(label): \(look)")
@@ -907,8 +900,7 @@ extension AppDelegate {
         if let label = dict["corners"] {
             let rows = SpaceListView.debugRowMetrics(ui: main.sidebarUI)
             let row = rows?.split(separator: " ").first { $0.hasPrefix("corner=") }.map { "row=" + $0.dropFirst("corner=".count) } ?? "row=none"
-            let tile = FavoritesGridView.debugTileCorner(ui: main.sidebarUI) ?? "tile=none"
-            let pill = (ViewSnapshot.find("SidebarURLPill", in: main.window)?.layer?.cornerRadius).map { String(format: "pill=%.0f", $0) } ?? "pill=none"
+                let pill = (ViewSnapshot.find("SidebarURLPill", in: main.window)?.layer?.cornerRadius).map { String(format: "pill=%.0f", $0) } ?? "pill=none"
             CraLog.note("corners \(label): \(row) \(tile) \(pill) " + String(format: "page=%.0f", main.shell.paneCornerRadius))
             return true
         }
@@ -951,10 +943,6 @@ extension AppDelegate {
         }
         // favoritesIcons=<label>: "favorites icons <label>: pixels=<on>/<n> off=<px>", whether the shown favorites' icons sit
         // on whole device pixels at their cells' middles (#1763).
-        if let label = dict["favoritesIcons"] {
-            CraLog.note("favorites icons \(label): \(FavoritesGridView.debugIcons(ui: main.sidebarUI) ?? "none")")
-            return true
-        }
         // stretchLastFavoritesRowOn=1|0: Settings ▸ Tabs ▸ "Stretch the last row of favorites" switched (Discussions #1456).
         if let v = dict["stretchLastFavoritesRowOn"] { store.settings.stretchLastFavoritesRow = v == "1"; return true }
         // favoritesLastRow=<label>: "favorites last row <label>: tiles=<n> tile=<w>x<h>", the shown favorites' last row.
