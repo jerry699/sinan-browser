@@ -1073,6 +1073,22 @@ final class FavoritesGridView: NSView {
     private let strip = FavoritesDropStrip()
     private let card = FavoritesEmptyCard()
     private var extensionButtons: [String: ToolbarGlyphButton] = [:]
+    // ✨ 智能整理的常驻入口（2026-12-03 定案）：图标+文字的 ghost 药丸，常驻网格上方右缘。
+    private lazy var organizeEntry = OrganizeEntryButton(action: { [weak self] in
+        guard let self else { return }
+        self.actions.organizeFavorites(self.spaceID)
+    }, colors: SidebarColors())
+    /// 整理入口行是否显示（sync 里随内容判定；layout 里占 22 pt 行高）。
+    private var showsOrganizeRow = false
+    /// W5 文件夹展开：展开状态的文件夹 id（nil = 全收起），子书签作为普通瓦片内联插进网格。
+    private var expandedFolderID: UUID?
+
+    /// 点击文件夹瓦片：展开/收起。网格自己加行，高度经 onHeightChange 自适应。
+    func toggleFolderExpand(_ folderID: UUID) {
+        expandedFolderID = expandedFolderID == folderID ? nil : folderID
+        sync()
+    }
+
     private var extensionPins: [Pin] = []
     private var extensionAppearance: PinAppearance?
     private var extensionsStale = false
@@ -1218,6 +1234,7 @@ final class FavoritesGridView: NSView {
         debugPinUpdate?.syncs += 1
         if window != nil, window?.isVisible != true { Self.hiddenSyncCount += 1 }
         var models: [(UUID, FavoriteTileModel)] = []
+        var folderIDs = Set<UUID>()
         var palette: SpacePalette?
         var standalone = true
         var closed = true
@@ -1247,9 +1264,44 @@ final class FavoritesGridView: NSView {
             let fadeFavorites = store.settings.fadeUnloadedFavorites
             let awake = fadeFavorites ? ui.awakeTabIDs : []
             // A favorite split is one tile with a cell per pane (Arc: AppItem.childItems).
-            for item in store.children(of: space.favoritesContainerID) where item.isTab || item.isSplit {
+            // 司南（W5）：文件夹也进网格——文件夹瓦片 + 内联展开的子书签（见下方 isFolder 分支）。
+            for item in store.children(of: space.favoritesContainerID) where item.isTab || item.isSplit || item.isFolder {
                 let panes = item.isSplit ? store.children(of: item.id).filter(\.isTab) : [item]
                 guard !panes.isEmpty else { continue }
+                // 司南（W5 收藏夹文件夹瓦片，2026-12-01）：文件夹以多 cell 瓦片显示子书签，
+                // 点击 cell 直接打开该网址——否则整理归档进文件夹的书签在网格上不可见。
+                if item.isFolder {
+                    folderIDs.insert(item.id)
+                    let expanded = expandedFolderID == item.id
+                    let kids = store.children(of: item.id).filter(\.isTab)
+                    let kidURLs = kids.compactMap { $0.tab?.url }
+                    models.append((item.id, FavoriteTileModel(title: item.displayTitle, cells: [], vertical: false,
+                                                              tileColor: nil, selected: expanded, unread: false, focus: false,
+                                                              logoOutline: logoOutline, isFolderTile: true,
+                                                              glyphSymbol: FolderGlyph.symbol(forTitle: item.displayTitle, childURLs: kidURLs))))
+                    if expanded {
+                        for kid in kids {
+                            let key = kid.tab?.iconKey
+                            let icon = favicons.image(forKey: key)
+                            if !favicons.hasOwnImage(forKey: key), let tab = kid.tab {
+                                SiteIconLoader.shared.want(.init(url: tab.url, iconKey: key,
+                                                                 visible: store.showsSpace(spaceID, in: self, window: ui.windowID),
+                                                                 incognito: store.isIncognito(space: spaceID)), into: favicons)
+                            }
+                            let openPane: UUID? = store.isSelected(kid.id, inSpace: spaceID, window: ui.windowID) ? kid.id : nil
+                            let cell = FavoriteTileModel.Cell(id: kid.id, title: kid.displayTitle, icon: icon,
+                                                              glyphDark: icon == nil ? nil : favicons.glyphIsDark(forKey: key),
+                                                              selectionColors: logoOutline ? favicons.selectionColors(forKey: key) : nil)
+                            models.append((kid.id, FavoriteTileModel(title: kid.displayTitle, cells: [cell], vertical: false,
+                                                                     tileColor: kid.tab?.tileColor, selected: openPane != nil, openCell: openPane,
+                                                                     unread: kid.isUnread, focus: ui.keyboardFocusID == kid.id,
+                                                                     logoOutline: logoOutline,
+                                                                     agent: MCPAgentPresence.tileShowsFace(panes: [kid.id], working: agents),
+                                                                     agentMark: agentMark, isFolderTile: false, isFolderChild: true)))
+                        }
+                    }
+                    continue
+                }
                 // A split emits notes from its first playing music pane.
                 if let cell = panes.firstIndex(where: { p in
                     p.tab.map { MusicNotes.plays(url: $0.url, soundPlaying: soundPlaying.contains(p.id)) } ?? false
@@ -1304,7 +1356,10 @@ final class FavoritesGridView: NSView {
         let showsCard = FavoritesEmptyCardDrop.shows(hasFavorites: !ids.isEmpty, standalone: standalone, closed: closed,
                                                      draggedOverName: nameDragged)
         // Arc drops the card and moves the list up in one frame, like a first tile coming in.
+        // 司南（W5）：整理入口行的显隐也计入变化（行高 22 pt 的增减要触发重排）。
+        let organizeRowWas = showsOrganizeRow
         let countChanged = ids.count != order.count || showsCard == card.isHidden
+            || organizeRowWas != showsOrganizeRow
         for (id, t) in tiles where !ids.contains(id) {
             t.removeFromSuperview()
             tiles[id] = nil
@@ -2054,6 +2109,12 @@ struct FavoriteTileModel: Equatable {
     var keyRing = false
     /// Arc's Top App badging: Gmail, X, WhatsApp or Messenger counts something unread in its title (FavoriteBadge).
     var badge: FavoriteBadge.App?
+    // 司南（W5 收藏夹文件夹瓦片，2026-12-01）：文件夹瓦片与其内联展开的子书签的标记
+    var isFolderTile = false
+    /// 文件夹瓦片的类别字形（由标题与子书签网址推导，FolderGlyph.symbol）。
+    var glyphSymbol: String?
+    /// 内联展开的子书签（isFolderTile 之下的跟随瓦片）：只关掉拖拽，其余走普通瓦片路径。
+    var isFolderChild = false
 }
 
 /// The Peek's favicon on a favorite's tile (GitHub #381), Arc 1.172.2's AppTrayItemBadgeView as its
@@ -3454,3 +3515,56 @@ extension FavoriteTileView: PointerHovering {
         FavoritePreviewCard.shared.leave(self)
     }
 }
+
+private final class OrganizeEntryButton: NSView {
+    var action: () -> Void
+    var colors: SidebarColors { didSet { refresh() } }
+    private var hovering = false { didSet { refresh() } }
+    private let glyph = NSImageView()
+    private let label = NSTextField(labelWithString: "整理")
+
+    init(action: @escaping () -> Void, colors: SidebarColors) {
+        self.action = action
+        self.colors = colors
+        super.init(frame: NSRect(x: 0, y: 0, width: 54, height: 20))
+        wantsLayer = true
+        layer?.cornerRadius = 6
+        layer?.cornerCurve = .continuous
+        glyph.image = SidebarSymbols.image("sparkles", size: 11, weight: .semibold)
+        glyph.imageScaling = .scaleNone
+        addSubview(glyph)
+        label.font = .systemFont(ofSize: 11, weight: .medium)
+        addSubview(label)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+        setAccessibilityLabel("智能整理收藏夹")
+        refresh()
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var isFlipped: Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
+    override func mouseEntered(with event: NSEvent) { hovering = true }
+    override func mouseExited(with event: NSEvent) { hovering = false }
+    override func mouseDown(with event: NSEvent) { action() }
+
+    override func layout() {
+        super.layout()
+        glyph.frame = NSRect(x: 8, y: (bounds.height - 12) / 2, width: 12, height: 12)
+        label.frame = NSRect(x: 21, y: (bounds.height - label.intrinsicContentSize.height) / 2 - 0.5,
+                             width: ceil(label.attributedStringValue.size().width) + 2,
+                             height: label.intrinsicContentSize.height)
+    }
+
+    private func refresh() {
+        layer?.backgroundColor = hovering ? colors.hoverFill.cgColor : NSColor.clear.cgColor
+        glyph.contentTintColor = colors.textSecondary
+        label.textColor = colors.textSecondary
+    }
+
+}
+
+/// 整理入口行的行高（layout/height 共用）。
+private enum OrganizeEntryRow { static let height: CGFloat = 22 }

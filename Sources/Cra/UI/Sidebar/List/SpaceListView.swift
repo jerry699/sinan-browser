@@ -520,7 +520,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         guard let window else { return }
         for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.didDeminiaturizeNotification, NSWindow.didBecomeMainNotification] {
             windowObservers.append(NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.catchUp() }
+                MainActor.assumeIsolated { _ = self?.catchUp() }
             })
         }
     }
@@ -873,7 +873,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         let pinnedCount = out.count
         let todayKids = store.item(space.todayContainerID)?.children ?? []
         out.reserveCapacity(out.count + todayKids.count + 4)
-        let tidy: DividerTidy = blank ? .none : store.tidyingSpaces.contains(spaceID) ? .running
+        let tidy: DividerTidy = blank ? .none : store.tidyingSpaces.contains(spaceID) ? .running(nil)
             : TidyTabsService.shared.offers(spaceID, store: store) ? .offered : .none
         out.append(Row(key: .divider, content: .divider(hasToday: !todayKids.isEmpty && !blank, tidy: tidy)))
         let newTab = Content.newTab(active: placeholder, glassOpacity: placeholder ? glassOpacity : nil)

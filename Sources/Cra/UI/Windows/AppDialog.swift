@@ -89,6 +89,8 @@ final class AppDialog {
 extension AppDialog {
     enum Icon: Equatable {
         case mark, application, envelope, none
+        /// 司南: a caller's own picture (the app link prompt's document icon).
+        case image(NSImage)
         /// Arc's install sheet (#998): Cra's icon, an arrow to it, and the extension's icon (nil draws a placeholder).
         case extensionInstall(NSImage?)
         /// Arc's save-password sheet (#1513): a white key on a 62 pt tile.
@@ -346,6 +348,7 @@ private struct AppDialogView: View {
     private var titleSpacing: CGFloat {
         switch dialog.icon {
         case .none: return 0
+        case .image: return 17.5
         case .envelope: return 23.5
         // Arc 1.176.0's install sheet (2x capture, 30 Nov 2026): the title's caps 120 pt down, 20 pt under the icons' art.
         case .extensionInstall: return 16.5

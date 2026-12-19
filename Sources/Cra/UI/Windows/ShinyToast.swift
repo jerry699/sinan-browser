@@ -27,6 +27,11 @@ final class ShinyToast {
         /// its `onClose`, which is the ✕'s). Why? leaves the toast up.
         var answers = false
 
+        /// The same action under another title (its translated one on screen).
+        func withTitle(_ title: String) -> Action {
+            Action(title: title, symbol: symbol, run: run, anchored: anchored, answers: answers)
+        }
+
         /// Arc's Share glyph on "Copied Current URL" (Arc 1.171, browser windows and Little Arc):
         /// the macOS share menu for the address, from the button.
         static func share(_ url: String) -> Action {

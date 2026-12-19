@@ -510,6 +510,28 @@ final class CraWindow: NSWindow, FloatingLightsWindow {
         // In the window: the hover goes with them once they stop (refitLightsHoverOnceStill).
         if moved, FloatingSidebarController.inWindow { refitLightsHoverOnceStill() }
     }
+
+
+@objc func toggleAppFullscreenViaZoomButton(_ sender: Any?) {
+        toggleAppFullscreen()
+    }
+
+func placeSidebarLights() {
+        updateTrafficLights(animated: false)
+        positionTrafficLights()
+    }
+
+
+func rewireZoomButtonToFullscreen() {
+        guard let zoom = standardWindowButton(.zoomButton) else { return }
+        zoom.target = self
+        zoom.action = #selector(toggleAppFullscreenViaZoomButton(_:))
+    }
+
+
+func toggleAppFullscreen() {
+        toggleFullScreen(nil)
+    }
 }
 
 /// A sidebar swipe's ticks (performSwipeHaptic: page detents and the new-space ring, none with Settings' "Haptic feedback
