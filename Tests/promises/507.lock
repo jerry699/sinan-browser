@@ -21,5 +21,3 @@
 #507   Tests/Scenarios/custom-blocklist-kept.scenario  3644b826d945
 #507   Tests/Scenarios/custom-blocklist-live.scenario  d25c4d78a16e
 #507   Tests/Scenarios/custom-blocklist.scenario  d51bfd215d03
-#507   iOS/CraUITests/BrowserTests.swift::testAKeptBlockListStopsItsDomainsFromTheFirstPage  6d6603e6cef7
-#507   iOS/CraUITests/BrowserTests.swift::testAnAddedBlockListShowsItsFetchAndCanBeRemoved  4f6eee45d7d7

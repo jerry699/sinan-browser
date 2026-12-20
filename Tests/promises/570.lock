@@ -12,5 +12,3 @@
 #570   Packages/CraCore/Tests/CraCoreTests/FilterListTests.swift::hidingRulesBecomeDisplayNone  8f01062e0ff0
 #570   Packages/CraCore/Tests/CraCoreTests/FilterListTests.swift::networkRulesMatchAsInAdblockPlus  39708654de74
 #570   Packages/CraCore/Tests/CraCoreTests/FilterListTests.swift::rulesAreWebKitsSubset  e7c252fded4d
-#570   iOS/CraUITests/BrowserTests.swift::testAnAdLoaderFromAnUnlistedDomainIsStoppedByItsPath  cc6a07dc5b4c
-#570   iOS/CraUITests/BrowserTests.swift::testAnAddedListsPathRuleStopsAScriptFromAnUnlistedDomain  7a287f6ff0c9

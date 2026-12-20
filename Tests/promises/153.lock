@@ -1,6 +1,6 @@
 #153   Packages/CraCore/Tests/CraCoreTests/TabSleepPolicyTests.swift::defaultsAreArcs  36054bc6039e
 #153   Packages/CraCore/Tests/CraCoreTests/TabSleepPolicyTests.swift::earlierSwitchIsIgnored  e76746fb1993
-#153   Packages/CraCore/Tests/CraCoreTests/TabSleepPolicyTests.swift::eightHoursKeepsThemToo  b3da3d8b8221
+#153   Packages/CraCore/Tests/CraCoreTests/TabSleepPolicyTests.swift::eightHoursKeepsThemToo  d4c2478f1410
 #153   Packages/CraCore/Tests/CraCoreTests/TabSleepPolicyTests.swift::fourHoursKeepsTheTenUsedLast  727fd73ab07f
 #153   Packages/CraCore/Tests/CraCoreTests/TabSleepPolicyTests.swift::freezingReasonsThatKeepAPage  19d6e831aea5
 #153   Packages/CraCore/Tests/CraCoreTests/TabSleepPolicyTests.swift::pressureSweepTiming  b11bee5c1aef

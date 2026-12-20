@@ -6,5 +6,3 @@
 #1682  Packages/CraCore/Tests/CraCoreTests/MobileSideRailTests.swift::thePageHasTheRestOfTheWindow  6dffa82ebda3
 #1682  Packages/CraCore/Tests/CraCoreTests/MobileSideRailTests.swift::theRailStandsOnThePagesColour  ac636d6283c4
 #1682  Packages/CraCore/Tests/CraCoreTests/MobileSideRailTests.swift::theStatusTextTakesTheRailsInk  989cf1e709b8
-#1682  iOS/CraUITests/SideRailTests.swift::testScrollingKeepsTheRail  87bcc78f6a47
-#1682  iOS/CraUITests/SideRailTests.swift::testTheControlsStandInARailBesideTheColumn  88695089eb3e

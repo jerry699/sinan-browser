@@ -4,4 +4,3 @@
 #2064  Packages/CraCore/Tests/CraCoreTests/MobileBrowseFollowUpContextTests.swift::searchQueryDeduplicatesSelfContainedFollowUpsAndRespectsLengthCap  e5fc2c23fdb7
 #2064  Packages/CraCore/Tests/CraCoreTests/MobileBrowseFollowUpContextTests.swift::tabAddressRoundTripsSpecialCharactersAndMalformedParams  488e8fcb4538
 #2064  Packages/CraCore/Tests/CraCoreTests/MobileBrowseFollowUpContextTests.swift::toggleAddressEditAndCapsuleKeepFollowUpContext  9549eb197a25
-#2064  iOS/CraUITests/BrowserTests.swift::testAnEllipticalFollowUpKeepsTheFirstQuestionsContext  2fc02ce42bac

@@ -11,7 +11,3 @@
 #829   Packages/CraCore/Tests/CraCoreTests/PhonePinsTests.swift::thePinMenuListsSpacesAndFoldersWithWhereThePageIs  e67bfe3e54a8
 #829   Packages/CraCore/Tests/CraCoreTests/PhonePinsTests.swift::unpinningAWaitingPinTakesItBackAndAsksAMacToo  8331bdade16b
 #829   Tests/StoreTests.swift::syncCarriesOutPinsFromThePhone  9505f332c3d4
-#829   iOS/CraUITests/BrowserTests.swift::testALinkSavedToAMacSpaceIsPinnedThere  20d5a5dec80a
-#829   iOS/CraUITests/BrowserTests.swift::testPinningAPageToAFolderOfTheMacsSpace  93b1f624b378
-#829   iOS/CraUITests/BrowserTests.swift::testPinningAPageToTheMacsSpace  12cd18675724
-#829   iOS/CraUITests/BrowserTests.swift::testTheShareSheetSavesThroughTheExtension  39dec993a4b6

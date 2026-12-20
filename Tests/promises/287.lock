@@ -4,8 +4,8 @@
 #287   Packages/CraCore/Tests/CraCoreTests/SidebarHeaderLayoutTests.swift::switchesBetween212And211  6dc10f51f5a7
 #287   Packages/CraCore/Tests/CraCoreTests/SidebarResizeTests.swift::aFastDragDoesNotSnap  735c24749e64
 #287   Packages/CraCore/Tests/CraCoreTests/SidebarResizeTests.swift::hidesUnder82AndComesBack  cbd8e5e53749
-#287   Packages/CraCore/Tests/CraCoreTests/SidebarResizeTests.swift::snapsOnceItReaches228OnTheWayUp  a8688543582d
-#287   Packages/CraCore/Tests/CraCoreTests/SidebarResizeTests.swift::snapsTo228OnTheWayDown  0c8fb2dfd21e
+#287   Packages/CraCore/Tests/CraCoreTests/SidebarResizeTests.swift::snapsOnceItReaches228OnTheWayUp  b7b13b7c6db4
+#287   Packages/CraCore/Tests/CraCoreTests/SidebarResizeTests.swift::snapsTo228OnTheWayDown  7de2e35e5212
 #287   Packages/CraCore/Tests/CraCoreTests/SidebarResizeTests.swift::widthIsStartPlusDrag  f24a8e2ecf3c
 #287   Packages/CraCore/Tests/CraCoreTests/SidebarWidthTests.swift::goesAsNarrowAsArc  34e6aff5e22c
 #287   Packages/CraCore/Tests/CraCoreTests/SidebarWidthTests.swift::stopsWhereArcStops  16f9b497fbcd

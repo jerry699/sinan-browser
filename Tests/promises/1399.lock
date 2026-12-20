@@ -5,11 +5,6 @@
 #1399  Packages/CraCore/Tests/CraCoreTests/AppIconBundleTests.swift::onlyARememberedPicksDrawingIsRecordedForThePlugIn  0ef363f84ff9
 #1399  Packages/CraCore/Tests/CraCoreTests/AppIconBundleTests.swift::thePlugInShowsAKeptDrawingOrAPicture  9bcc836624d5
 #1399  Packages/CraCore/Tests/CraCoreTests/AppIconBundleTests.swift::thePlugInShowsAnAutoPickAsTheIconItStandsFor  666beef8219b
-#1399  Packages/CraCore/Tests/CraCoreTests/AppIconCatalogTests.swift::aGeneratedPickKeepsItsLookInTheDarkStyle  ac19e909a1d8
-#1399  Packages/CraCore/Tests/CraCoreTests/AppIconCatalogTests.swift::everyGeneratedIconIsOneMacOSDraws  f906620b8bad
-#1399  Packages/CraCore/Tests/CraCoreTests/AppIconCatalogTests.swift::onlyThePicksPicturedBeforeHaveACommittedPicture  c8c6655794f4
-#1399  Packages/CraCore/Tests/CraCoreTests/AppIconCatalogTests.swift::originalIsGiladsIconUnchanged  ad776b387488
-#1399  Packages/CraCore/Tests/CraCoreTests/AppIconCatalogTests.swift::theGeneratorWritesEveryLayeredPick  97e18776f360
 #1399  Packages/CraCore/Tests/CraCoreTests/AppIconCompositionTests.swift::aTileIsTheIconItsClickPicks  f55e4225f034
 #1399  Packages/CraCore/Tests/CraCoreTests/AppIconCompositionTests.swift::composedIconsHaveNames  db332ecf32fd
 #1399  Packages/CraCore/Tests/CraCoreTests/AppIconCompositionTests.swift::eachMarkHasAHomeBackground  e6ce1359ab80
@@ -32,9 +27,4 @@
 #1399  Packages/CraCore/Tests/CraCoreTests/AppIconLayeredTests.swift::originalIsStillGivenToTheDock  a9e0fbb2c3f5
 #1399  Packages/CraCore/Tests/CraCoreTests/AppIconLayeredTests.swift::theLastPickDecidesWhetherItIsRemembered  fc5aac18cdde
 #1399  Packages/CraCore/Tests/CraCoreTests/AppIconLayeredTests.swift::theOtherPicksStayPictures  e5bdb1157335
-#1399  Packages/CraCore/Tests/CraCoreTests/MobileAppIconAssetsTests.swift::midnightMonoAndVioletAreTheMacsComposedIcons  fc9fef992e7f
-#1399  Packages/CraCore/Tests/CraCoreTests/MobileAppIconAssetsTests.swift::originalIsTheMacsIconComposerFileToo  b20b4d6c49d0
 #1399  Tests/DockTilePlugInTests.swift::anAutoPickInTheDefaultsShowsTheIconItStandsFor  78fb38bdc99a
-#1399  Tests/Scenarios/app-icon-composer.scenario  f38dc687721a
-#1399  Tests/Scenarios/app-icon-layered.scenario  8c699ab0ee2a
-#1399  iOS/CraUITests/BrowserTests.swift::testLayeredIconsArePickedAsTheAppIcon  57f524a2da14

@@ -4,7 +4,7 @@
 #91    Packages/CraCore/Tests/CraCoreTests/PerfStateTests.swift::reportMatchesTheGoldenFile  de1fcab25a26
 #91    Packages/CraCore/Tests/CraCoreTests/PerfStateTests.swift::stallsAreCountedByKindAndHeldMenusAreNotFreezes  128d23a62afd
 #91    Packages/CraCore/Tests/CraCoreTests/ShippedPlatformTests.swift::performanceRecordingIsOnByDefault  259e604ae88e
-#91    Packages/CraCore/Tests/CraCoreTests/SiteNamesTests.swift::everyHostOfTheSessionBecomesASiteNumber  af4a0eac908c
+#91    Packages/CraCore/Tests/CraCoreTests/SiteNamesTests.swift::everyHostOfTheSessionBecomesASiteNumber  b290f6fe2620
 #91    Packages/CraCore/Tests/CraCoreTests/SiteNamesTests.swift::theSameSiteKeepsItsNameAcrossFiles  c407e12b2fe9
 #91    Tests/PerfTests.swift::aHangIsWrittenWhileItLastsWithItsStack  edcb722338da
 #91    Tests/PerfTests.swift::aSecondCraWritesNothing  04cba6852f8e
