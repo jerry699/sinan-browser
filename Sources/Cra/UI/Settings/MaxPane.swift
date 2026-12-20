@@ -11,7 +11,7 @@ struct MaxPane: View {
     @Environment(SidebarStore.self) private var store
     private var service: TidyTabsService { TidyTabsService.shared }
     /// Max's mark in Arc's tile: Apple's, or sparkles before macOS 15.1.
-    static var glyph: String { SettingsTab.max.symbol }
+    static var glyph: String { SettingsTab.ai.symbol }
     private var downloader: ModelDownloader { .shared }
     @State private var pending: PendingModelAction?
 

@@ -33,12 +33,6 @@ final class ShinyToast {
         }
 
         /// Arc's Share glyph on "Copied Current URL" (Arc 1.171, browser windows and Little Arc):
-        /// the macOS share menu for the address, from the button.
-        /// The same action under another title (its translated one on screen).
-        func withTitle(_ title: String) -> Action {
-            Action(title: title, symbol: symbol, run: run, anchored: anchored, answers: answers)
-        }
-
         static func share(_ url: String) -> Action {
             Action(title: L10n.tr("Share"), symbol: "square.and.arrow.up", run: {}, anchored: { view, rect in
                 guard let u = SerializedURL.parse(url) else { return }

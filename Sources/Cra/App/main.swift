@@ -144,7 +144,7 @@ MainActor.assumeIsolated {
                                            useMockKeychain: !SafeStorage.usesKeychain)
     // Chromium didn't start: another Cra is running and got our command line (just activate it), or it failed.
     @MainActor func didNotStart() -> Never {
-        if CraCEFRuntime.anotherInstanceWasNotified() {
+        if CraEngineRuntime.anotherInstanceWasNotified() {
             NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "cn.sinanbrowser.sinan")
                 .first { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }?
                 .activate()

@@ -125,14 +125,6 @@ final class SettingsNavigation {
 /// has them, so the page beside it keeps Arc's width (Pacct's mockups, 11 Dec 2026). The tabs are drawn by the content view under a transparent title
 /// bar: macOS 26 would wrap toolbar items in a glass capsule that Arc's don't have.
 @MainActor
-
-/// SettingsTab.title lives in CraCore where L10n is out of reach (App-only): the fixed English
-/// names translate here at the display site; a user's first name passes through L10n.tr
-/// unchanged (unknown keys fall back to the text itself).
-private func tabTitle(_ tab: SettingsTab) -> String {
-    L10n.tr(tab.title(fullName: NSFullUserName()))
-}
-
 final class SettingsWindowController: NSWindowController {
     private let nav: SettingsNavigation
     private let toast = ShinyToast()
@@ -321,18 +313,6 @@ struct SettingsRoot: View {
         case .views: LinksPane()
         case .containers: ContainersPage(actions: actions)
         case .max: MaxPane()
-        case .links: LinksPane()
-        case .shortcuts: ShortcutsPane(nav: nav, actions: actions)
-        case .icon: IconPane()
-        case .advanced:
-            // Performance is Cra's own, in no Arc tab: what the recorder saw, at the foot of Advanced.
-            SettingsCardPane {
-                AdvancedPane(actions: actions).settingsNested()
-                SettingsHeader(L10n.tr("Performance")).padding(.top, 20)
-                PerformancePane(nav: nav, actions: actions).settingsNested()
-            }
-        case .privacy: PrivacyPane(actions: actions)
-        case .extensions: ExtensionsPane(actions: actions)
         case .agents: AgentsPane(actions: actions)
         case .about: SystemAboutPage(actions: actions)
         case .environment: SystemEnvironmentPage()
@@ -380,7 +360,7 @@ private struct SettingsPageButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Text(page.title).font(.system(size: 13))
+                Text(L10n.tr(page.title)).font(.system(size: 13))
                     .foregroundStyle(selected ? Color.primary : Color.secondary)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
@@ -394,7 +374,7 @@ private struct SettingsPageButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
-        .accessibilityLabel(page.title)
+        .accessibilityLabel(L10n.tr(page.title))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -583,7 +563,11 @@ private struct SettingsSearchRow: View {
     }
 
     /// "Tabs & Links ▸ Views ▸ Peek": the tab, its page and the section, each when there is one.
-    private var place: String { entry.trail(fullName: store.memberFullName) }
+    /// 司南（fork）：SettingsEntry.trail 拼的是英文的“标签页 ▸ 页 ▸ 节”，这里把每一段分别译出再照原样拼。
+    private var place: String {
+        [L10n.tr(entry.tab.title(fullName: store.memberFullName)), entry.page.map { L10n.tr($0.title) } ?? "",
+         L10n.tr(entry.section)].filter { !$0.isEmpty }.joined(separator: " ▸ ")
+    }
 }
 
 extension SidebarStore {

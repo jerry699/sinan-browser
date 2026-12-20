@@ -2933,16 +2933,6 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
         delegate?.browserManagerDistillPageMedia(tabID: id)
     }
 
-    func browser(_ browser: CraBrowser, requestsTranslationOfSelectedText text: String, at point: NSPoint) {
-        guard let id = tabID(of: browser) else { return }
-        delegate?.browserManagerTranslateSelection(text, tabID: id, atPoint: point)
-    }
-
-    func browserDidRequestDistillation(ofPageMedia browser: CraBrowser) {
-        guard let id = tabID(of: browser) else { return }
-        delegate?.browserManagerDistillPageMedia(tabID: id)
-    }
-
     /// A link a page on Safari's engine opens in a new tab (a ⌘-click, a middle click, a ⇧⌘- or ⇧-click, a target=_blank
     /// link) goes where a Chromium page's new tab goes (popupHostForURL): with "Open folders on cards" on, a ⌘-click from a
     /// tab in a group goes where new tabs go in that group. It went right below its source, as from the page menu.

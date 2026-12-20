@@ -2251,3 +2251,11 @@
 "iCloud asked Cra to wait" = "iCloud 要求司南稍候";
 "iCloud couldn't say" = "iCloud 无法给出答复";
 "iCloud couldn’t say" = "iCloud 无法给出答复";
+
+/* 2026-12-20 上游合并新增 */
+"App icon" = "应用图标";
+"Behavior" = "行为";
+"Views" = "视图";
+"Containers" = "容器";
+"Environment" = "环境";
+"Reports" = "报告";
