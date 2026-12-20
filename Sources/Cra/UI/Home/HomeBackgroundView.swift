@@ -100,7 +100,9 @@ enum HomeBackgroundArt {
             for s in 0...steps {
                 let a = (ribbon.from + (ribbon.to - ribbon.from) * Double(s) / Double(steps)) * .pi / 180
                 // The SVG's y runs down; this context's up.
-                let p = CGPoint(x: center.x + r * cos(a), y: center.y - r * sin(a))
+                // 司南（fork）: Double() pins the transcendental calls — arm64's SDK overloads left `cos(a)` ambiguous
+                // (the x64 build said nothing; found by the cross build, 20 Dec 2026).
+                let p = CGPoint(x: center.x + r * cos(Double(a)), y: center.y - r * sin(Double(a)))
                 if s == 0 { ctx.move(to: p) } else { ctx.addLine(to: p) }
             }
             if glow { ctx.setShadow(offset: .zero, blur: r * 0.5, color: color.withAlphaComponent(0.9).cgColor) }

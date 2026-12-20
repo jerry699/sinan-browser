@@ -13,11 +13,12 @@ cra://open?url=${PAGE}?n=video-b
 cra://open?url=${PAGE}?n=video-c
 wait 2
 
-# Nothing typed on the site yet: 司南（fork）leads with the typed row, the open pages below it (the fast lane's rule).
+# 司南（fork）: the typed row leads — "127.0" ends in digits, so it is a SEARCH (#545) — the open pages below it,
+# no ghost.
 cra://commandbar?query=127.0
 wait 1
 cra://debug?commandBarRows=before
-expect-log Cra command bar rows before: open=1 mode=newTab selected=0 other:127\.0 \| tab:\S*n=video
+expect-log Cra command bar rows before: open=1 mode=newTab selected=0 other:\S*q=127\.0[^ ]* \| tab:\S*n=video.* completion=-$
 cra://dismiss
 wait 1
 
@@ -30,14 +31,15 @@ wait 2
 cra://action/closeTab
 wait 1
 
-# Now the site's name completes to its address (#667): 司南（fork）keeps the typed row on top with the remembered
-# address as the completion on it, and that address as a history row below the open pages.
+# The site is typed once now (#667): the remembered address comes back as the history row below the open pages.
+# 司南（fork）keeps the search row on top and no ghost.
 cra://commandbar?query=127.0
 wait 1
 cra://debug?commandBarRows=typed
-expect-log Cra command bar rows typed: open=1 mode=newTab selected=0 other:127\.0 \| tab:\S*n=video \| tab:\S*n=video \| history:http://127\.0\.0\.1:[0-9]+/ .*completion=127\.0\.0\.1:[0-9]+/$
+expect-log Cra command bar rows typed: open=1 mode=newTab selected=0 other:\S*q=127\.0[^ ]* \| tab:\S*n=video[^ ]* \| tab:\S*n=video[^ ]* \| history:http://127\.0\.0\.1:[0-9]+/ .*completion=-$
 
-# Return opens it: the completion is the remembered address, so it lands on the site's own page again.
+# Return runs the search (#545): its page lands as a tab. Then an unrelated page opens, and the bar reads the
+# same way, the remembered site address still listed below.
 cra://debug?commandBarReturn=open
 expect-log command bar return open: pressed
 wait 2
@@ -46,4 +48,4 @@ wait 2
 cra://commandbar?query=127.0
 wait 1
 cra://debug?commandBarRows=open
-expect-log Cra command bar rows open: open=1 mode=newTab selected=0 other:127\.0 \| tab:\S*n=video \| tab:\S*n=video \| history:http://127\.0\.0\.1:[0-9]+/ .*completion=127\.0\.0\.1:[0-9]+/$
+expect-log Cra command bar rows open: open=1 mode=newTab selected=0 other:\S*q=127\.0[^ ]* \| tab:\S+ \| tab:\S*n=video.* completion=-$

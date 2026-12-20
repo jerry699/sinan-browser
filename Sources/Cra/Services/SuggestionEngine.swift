@@ -135,24 +135,19 @@ final class SuggestionEngine {
             if !incognito { items.append(contentsOf: topDomainSuggestions(q, learned: learned)) }
             items.append(contentsOf: commandSuggestions(q, currentTabID: currentTabID, spaceShown: spaceShown))
             items = dedupe(items, index: index)
-            // typedCompletion 只留下它的行（记忆里更长的地址作为可选项列在下面），它的补全文本优先于打开标签的
-            // 主机前缀（#667：站点输过一次，站名就该补到那个地址，尽管它的标签页开着）。地址形态（looksLikeURL）
-            // 不出幽灵字（12-15 机制：输入什么，回车就去什么）；typed 行永远第一——20 日发现补全场景里它被省掉、
-            // 回车切去了已开标签（Add Split View 的空格因此被收走），与设计注释相悖，改回永远在。
-            var typedCompletionText: String? = nil
+            // typedCompletion 只留下它的行（记忆里更长的地址作为可选项列在下面）。快车道不出幽灵字（12-20 定稿）：
+            // typed 行永远在（12-15 注释「输入什么，回车就去什么」），形状按 TypedURL 来——#545 末段全数字是搜索
+            // （"3.14"、"127.0"），完整 IP 是地址（用户 12-14 报的 192.168.31.1 案）；记忆地址只做下面一行，不接
+            // 幽灵字。回车：地址行去输入的地址，搜索行去搜索；补全过的行交给方向键。
             if !incognito {
-                typedCompletionText = typedCompletion(q, items: &items)?.text
-            }
-            if !address {
-                typedCompletionText = typedCompletionText ?? inlineCompletion(q, candidates: items)?.text
+                _ = typedCompletion(q, items: &items)
             }
             items.insert(typed, at: 0)
-            var fast = SuggestionResult(items: items, inlineCompletion: typedCompletionText,
-                                        completionRowID: typedCompletionText == nil ? nil : typed.id, query: query)
+            var fast = SuggestionResult(items: items, inlineCompletion: nil, query: query)
             // 司南补（12-20，合入上游 #2048 之后）：站内搜索的 scope（"Search GitHub  Tab" 提示、空格触发）和快捷指令的
             // 精确别名原本只在主路径尾部才算，快车道提前返回把它们整段跳过——而 "github.com" 这样的地址恰恰是站内
             // 搜索最常见的入口。两样都只是一次查表，不动快车道省下的历史/归档评分。
-            offerScope(to: &fast, rawQuery: rawQuery, query: query, q: q, completion: typedCompletionText)
+            offerScope(to: &fast, rawQuery: rawQuery, query: query, q: q, completion: nil)
             if let url = store.quickActions.url(for: rawQuery) {
                 fast.items.removeAll { $0.id == typed.id }
                 fast.items.insert(contentsOf: [quickActionRow(query: query, url: url), typed], at: 0)

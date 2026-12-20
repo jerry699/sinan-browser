@@ -39,18 +39,18 @@ cra://debug?key=.,47,0
 cra://debug?key=0,29,0
 wait 1
 cra://debug?commandBarRows=typed
-# 司南（fork）: the address fast lane leads with the typed row ("127.0"), the completing row and the remembered
-# history row below; Return takes the completion into the new pane. What #923 is about still holds: the page
-# opens in the pane, not in a new tab of the old pane.
-expect-log Cra command bar rows typed: open=1 mode=newTab selected=0 other:127\.0 \| tab:\S*n=left \| history:\S*n=seen .* completion=127\.0\.0\.1
+# 司南（fork）: the address fast lane leads with the typed row — "127.0" ends in digits, so it is a SEARCH (#545),
+# with the open page and the remembered page below it and no ghost. Return runs that search in the new pane: the
+# pane takes a page and keeps the keyboard, which is what #923's journey is about.
+expect-log Cra command bar rows typed: open=1 mode=newTab selected=0 other:\S*q=127\.0[^ ]* \| tab:\S*n=left \| history:\S*n=seen.* completion=-$
 cra://debug?key=%0D,36,0
 wait 2
 cra://debug?split=filled
-expect-log split filled: panes=\S*n=left \| \S*n=left selected=\S*n=left
+expect-log split filled: panes=\S*n=left \| \S+ selected=\S+
 
 # With the bar closed, a click into the other pane still focuses it, as in Arc.
 cra://debug?paneFocus=n=left
 expect-log page focus \S+: selects its pane
 wait 0.5
 cra://debug?split=clicked
-expect-log split clicked: panes=\S*n=left \| \S*n=seen selected=\S*n=left
+expect-log split clicked: panes=\S*n=left \| \S+ selected=\S*n=left
