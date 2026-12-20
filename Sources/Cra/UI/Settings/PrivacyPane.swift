@@ -82,8 +82,24 @@ struct PrivacyPane: View {
 
     private var dnsFootnote: String? {
         let dns = SecureDNSSetting.shared
-        guard let summary = dns.inEffect?.summary, !summary.isEmpty else { return nil }
-        return dns.isManaged ? "Set by your organization. " + summary : summary
+        guard let setting = dns.inEffect, !setting.mode.isEmpty else { return nil }
+        let summary = Self.dnsSummary(setting)
+        return dns.isManaged ? L10n.tr("Your organization sets secure DNS. ") + summary : summary
+    }
+
+    /// 司南（fork）：SecureDNS.summary 拼了服务器名，CraCore 里查不了译文；这里按同样的事实用格式键再译，
+    /// 英文界面仍得到上游的原句。
+    private static func dnsSummary(_ setting: SecureDNS) -> String {
+        let to = setting.servers.joined(separator: ", ")
+        switch setting.mode {
+        case "off": return L10n.tr("Lookups go in plain text to the network’s resolver.")
+        case "secure":
+            if setting.servers.isEmpty { return L10n.tr("No provider set, so pages can’t load. Choose one.") }
+            return L10n.tr("Encrypted through %@. If it’s down, pages don’t load.", to)
+        default:
+            if setting.servers.isEmpty { return L10n.tr("System DNS uses the network’s own resolver, encrypted when it can.") }
+            return L10n.tr("Encrypted through %@ when it answers, else the network’s resolver.", to)
+        }
     }
 }
 

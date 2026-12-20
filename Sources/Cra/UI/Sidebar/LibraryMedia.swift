@@ -172,7 +172,7 @@ final class MediaTile: NSView, NSDraggingSource {
         layer?.addSublayer(rim)
         picture.contentsGravity = .resizeAspect
         layer?.addSublayer(picture)
-        play.image = NSImage(systemSymbolName: "play.fill", accessibilityDescription: "Video")?
+        play.image = NSImage(systemSymbolName: "play.fill", accessibilityDescription: L10n.tr("Video"))?
             .withSymbolConfiguration(.init(pointSize: 24, weight: .regular))
         play.contentTintColor = .white
         play.imageScaling = .scaleNone

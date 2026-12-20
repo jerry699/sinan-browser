@@ -893,8 +893,7 @@ extension AppDelegate {
             switch view {
             case let row as SidebarRowView: row.list?.debugHover(row)
             case let pill as SidebarURLPill: pill.debugHover(on)
-            case let tile as FavoriteTileView:
-                if on { (ViewSnapshot.find("FavoriteTileView", in: main.window) as? FavoriteTileView)?.debugHover() }
+            case let tile as FavoriteTileView: tile.debugHover(on)
             case let cell as SpaceCellView: (cell.superview as? SpaceDockView)?.debugHover(on ? cell : nil)
             case let button as SidebarGlyphButton: button.pointerHoverChecked(on)
             case let library as LibraryButtonView: library.pointerHoverChecked(on)
@@ -999,8 +998,27 @@ extension AppDelegate {
             NSLog("Cra favorite rims %@: %@", label, rims.isEmpty ? "none" : rims.joined(separator: ", "))
             return true
         }
-        // 司南：favoriteLayers/favoriteClear 读数基于上游重写后的收藏瓦片内部结构，
-        // fork 瓦片（玻璃风格）无对应成员——不提供这两个读数（12-19 合并，W5 保留 fork 版）。
+        // favoriteSlot=<n>|none: the focused space's tiles open drop slot n, as a tab dragged over them does, or close it.
+        if let slot = dict["favoriteSlot"] {
+            let space = store.focusedSpaceID(window: main.windowID)
+            FavoritesGridView.debugOpenSlot(space: space, slot: Int(slot))
+            NSLog("Cra favorite slot %@", slot)
+            return true
+        }
+        // favoriteLayers=<label>: each favorite tile's size and any view or layer in it at another size, in grid order.
+        if let label = dict["favoriteLayers"] {
+            let tiles = visibleFavoriteTiles()
+            NSLog("Cra favorite layers %@: %@", label, tiles.enumerated().map { "tile\($0 + 1) \($1.debugOddFrames)" }.joined(separator: ", "))
+            return true
+        }
+        // favoriteClear=<label>: under Glass style ▸ Clear, each open favorite tile's ring and wash, "tile1 ring=<icon|soft|none>
+        // wash=<alpha|none>", in grid order (ClearGlass, TileIcon).
+        if let label = dict["favoriteClear"] {
+            let tiles = visibleFavoriteTiles()
+            let open = tiles.enumerated().compactMap { i, t in t.debugClearSelection.map { "tile\(i + 1) \($0)" } }
+            NSLog("Cra favorite clear %@: %@", label, open.isEmpty ? "none" : open.joined(separator: ", "))
+            return true
+        }
         // favoriteFills=<label>: the open favorite tiles' fills (colour and opacity), in grid order (#1396).
         if let label = dict["favoriteFills"] {
             let tiles = visibleFavoriteTiles()

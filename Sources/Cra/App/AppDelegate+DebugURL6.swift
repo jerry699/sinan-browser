@@ -591,7 +591,14 @@ extension AppDelegate {
             if store.isPinnedCollapsed(sid) != (v == "1") { store.togglePinnedCollapsed(sid) }
             return true
         }
-// 司南：pinBadge 读数基于上游收藏网格的 pin 徽章调试——fork 收藏瓦片无此徽章，不提供。
+        if let id = dict["pinBadge"] {
+            FavoritesGridView.debugPinBadge(id, text: dict["text"] ?? "", ui: main.sidebarUI, space: store.focusedSpaceID)
+            return true
+        }
+        if let id = dict["readPinBadge"] {
+            FavoritesGridView.debugPinBadge(id, text: nil, ui: main.sidebarUI, space: store.focusedSpaceID)
+            return true
+        }
         // favoritesGrids=<label> (#1077): how many Favorites grids live and how often they have synced.
         if let label = dict["favoritesGrids"] { CraLog.note("favorites grids \(label): \(FavoritesGridView.debugCounts)"); return true }
         // littleWindows=<label>: the Little Windows and Peeks Cra lists, and closed ones still alive: "listed=<n> closed=<m>
