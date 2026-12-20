@@ -21,7 +21,7 @@ struct SyncSection: View {
                 Button(L10n.tr("Replace It with This Mac’s")) { sync.useLocal() }
                 Button(L10n.tr("Cancel"), role: .cancel) { sync.disable() }
             } message: {
-                if let found = sync.pendingChoice { Text(Self.describe(found) + " Using it replaces this Mac’s sidebar, settings and shortcuts, and adds its easels without removing any of this Mac’s.") }
+                if let found = sync.pendingChoice { Text(L10n.tr(Self.describe(found)) + " " + L10n.tr("Using it replaces this Mac’s sidebar, settings and shortcuts, and adds its easels without removing any of this Mac’s.")) }
             }
             .alert(L10n.tr("Import these settings?"), isPresented: Binding(get: { importing != nil }, set: { if !$0 { importing = nil } })) {
                 Button(L10n.tr("Import")) {
@@ -29,7 +29,7 @@ struct SyncSection: View {
                 }
                 Button(L10n.tr("Cancel"), role: .cancel) {}
             } message: {
-                if let (_, s) = importing { Text(Self.describe(s) + " Importing replaces this Mac’s sidebar, settings and shortcuts, and adds its easels without removing any of this Mac’s.") }            }
+                if let (_, s) = importing { Text(L10n.tr(Self.describe(s)) + " " + L10n.tr("Importing replaces this Mac’s sidebar, settings and shortcuts, and adds its easels without removing any of this Mac’s.")) }            }
     }
 
     @ViewBuilder private var content: some View {
@@ -37,8 +37,8 @@ struct SyncSection: View {
         SettingsFeatureCard {
             SettingsPlainRow(SettingsTab.syncSwitch,
                                detail: sync.iCloudAvailable
-                                   ? (sync.cloudAvailability ?? .documents).switchDetail
-                                   : sync.cloudAvailability?.reason ?? iCloudUnavailableReason,
+                                   ? L10n.tr((sync.cloudAvailability ?? .documents).switchDetail)
+                                   : L10n.tr(sync.cloudAvailability?.reason ?? iCloudUnavailableReason),
                                trailing: {
                 Toggle(SettingsTab.syncSwitch, isOn: Binding(get: { sync.location == .iCloud }, set: { on in on ? enableICloud() : sync.disable() }))
                     .settingsSwitch().labelsHidden()
@@ -58,7 +58,7 @@ struct SyncSection: View {
             }) {
                 // Wraps like the detail above it: one line cut "The signed rele…" at the window's width.
                 if let note = sync.cloudKitSwitch.note {
-                    Text(note).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(L10n.tr(note)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             if case .folder(let path)? = sync.location {
@@ -104,7 +104,7 @@ struct SyncSection: View {
                     .disabled(sync.transferring)
             }
         }
-        SettingsFootnote(notice ?? L10n.tr("Spaces, tabs, settings and shortcuts sync. Logins and history stay on each Mac."))
+        SettingsFootnote(notice.map(L10n.tr) ?? L10n.tr("Spaces, tabs, settings and shortcuts sync. Logins and history stay on each Mac."))
     }
 
     static let appleAccountSettings = URL(string: "x-apple.systempreferences:com.apple.systempreferences.AppleIDSettings")!

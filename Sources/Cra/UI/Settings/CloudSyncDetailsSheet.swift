@@ -19,8 +19,8 @@ struct CloudSyncDetailsSheet: View {
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 6) {
                 ForEach(sync.cloudDetails.rows(date: Self.date), id: \.label) { row in
                     GridRow {
-                        Text(row.label).font(.system(size: 12)).foregroundStyle(.secondary).gridColumnAlignment(.trailing)
-                        Text(row.value).font(.system(size: 12)).textSelection(.enabled)
+                        Text(L10n.tr(row.label)).font(.system(size: 12)).foregroundStyle(.secondary).gridColumnAlignment(.trailing)
+                        Text(L10n.tr(row.value)).font(.system(size: 12)).textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }

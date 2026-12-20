@@ -175,9 +175,10 @@ def render(rows) -> str:
     for place, section, title, detail, marked, local in rows:
         tab, _, page = place.partition("/")
         where = f"tab: .{tab}, page: .{page}" if page else f"tab: .{tab}"
+        # 司南（fork）：`local` is the initializer's last argument, as its declaration orders it.
         local_arg = f", local: {swift(local)}" if local else ""
-        lines.append(f"        SettingsEntry({where}{local_arg}, section: {swift(section)}, title: {swift(title)}, "
-                     f"detail: {swift(detail)}, marked: {'true' if marked else 'false'}),")
+        lines.append(f"        SettingsEntry({where}, section: {swift(section)}, title: {swift(title)}, "
+                     f"detail: {swift(detail)}, marked: {'true' if marked else 'false'}{local_arg}),")
     lines += ["    ]", "}", ""]
     return "\n".join(lines)
 

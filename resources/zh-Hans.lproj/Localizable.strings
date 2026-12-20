@@ -2213,3 +2213,41 @@
 
 /* 2026-12-20 上游合并新增 */
 "Haptic feedback when switching spaces" = "切换空间时的触感反馈";
+
+/* 2026-12-20 上游合并新增 */
+"Cra couldn't read or write its copy of the bundle on this Mac. The next round tries again." = "司南无法在这台 Mac 上读取或写入它的数据包副本。下一轮会重试。";
+"Failed" = "失败";
+"Getting changes from iCloud…" = "正在从 iCloud 获取更改…";
+"Got another Mac's changes from iCloud" = "已从 iCloud 获取另一台 Mac 的更改";
+"Importing replaces this Mac’s sidebar, settings and shortcuts, and adds its easels without removing any of this Mac’s." = "导入会替换这台 Mac 的侧栏、设置和快捷键，并添加其 easel，不会移除这台 Mac 已有的。";
+"Last attempt" = "上次尝试";
+"Last error" = "上次错误";
+"Last round" = "上一轮";
+"Last success" = "上次成功";
+"None yet" = "尚无";
+"Not signed in" = "未登录";
+"Nothing to send or get" = "没有要发送或获取的内容";
+"Off: Cra checks every 30 seconds" = "关：司南每 30 秒检查一次";
+"On: changes from other Macs arrive right away" = "开：其他 Mac 的更改立即到达";
+"Push" = "推送";
+"Received in the last round" = "上一轮已接收";
+"Restricted" = "受限";
+"Sending to iCloud…" = "正在发送到 iCloud…";
+"Sent in the last round" = "上一轮已发送";
+"Sent this Mac's changes to iCloud" = "已把这台 Mac 的更改发送到 iCloud";
+"Signed in" = "已登录";
+"So much changed at once that iCloud can't take it in one go" = "一次更改太多，iCloud 无法一次接收完，因此“通过 iCloud 同步”无法发送。";
+"So much changed at once that iCloud can't take it in one go, so Sync with iCloud can't send it." = "一次更改太多，iCloud 无法一次接收完，因此“通过 iCloud 同步”无法发送。（含 iCloud 云盘里的文件）。";
+"Temporarily unavailable" = "暂时不可用";
+"Using it replaces this Mac’s sidebar, settings and shortcuts, and adds its easels without removing any of this Mac’s." = "使用它会替换这台 Mac 的侧栏、设置和快捷键，并添加它的 easel，不会移除这台 Mac 已有的。";
+"Waited for a bundle still being written or fetched" = "等待仍在写入或获取的数据包";
+"Waiting to send" = "等待发送";
+"Your iCloud storage is full, so Sync with iCloud can't save. Free up space or get more in System Settings ▸ Apple Account ▸ iCloud." = "iCloud 储存空间已满，“通过 iCloud 同步”无法保存。请在“系统设置 ▸ Apple 账户 ▸ iCloud”腾出空间或购买更多空间。";
+"Your iCloud storage is full, so Sync with iCloud can't save." = "iCloud 储存空间已满，“通过 iCloud 同步”无法保存。请在“系统设置 ▸ Apple 账户 ▸ iCloud”腾出空间或购买更多空间。";
+"Your spaces, pinned tabs, favorites, easels, settings and shortcuts stay the same on every Mac signed in to this iCloud account, with iCloud Drive on or off." = "你的空间、固定标签页、收藏夹、easel、设置和快捷键在登录了这个 iCloud 账户的每台 Mac 上保持一致，iCloud 云盘开启时还";
+"Your spaces, pinned tabs, favorites, easels, settings and shortcuts stay the same on every Mac signed in to this iCloud account, with iCloud Drive on" = "你的空间、固定标签页、收藏夹、easel、设置和快捷键在登录了这个 iCloud 账户的每台 Mac 上保持一致，iCloud 云盘开启时还";
+"Your spaces, pinned tabs, favorites, easels, settings and shortcuts stay the same on every Mac signed in to this iCloud account." = "你的空间、固定标签页、收藏夹、 easel、设置和快捷键在登录了这个 iCloud 账户的每台 Mac 上保持一致。";
+"iCloud account" = "iCloud 账户";
+"iCloud asked Cra to wait" = "iCloud 要求司南稍候";
+"iCloud couldn't say" = "iCloud 无法给出答复";
+"iCloud couldn’t say" = "iCloud 无法给出答复";
