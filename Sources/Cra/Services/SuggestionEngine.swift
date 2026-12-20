@@ -135,16 +135,20 @@ final class SuggestionEngine {
             if !incognito { items.append(contentsOf: topDomainSuggestions(q, learned: learned)) }
             items.append(contentsOf: commandSuggestions(q, currentTabID: currentTabID, spaceShown: spaceShown))
             items = dedupe(items, index: index)
-            // typedCompletion 只留下它的行（记忆里更长的地址作为可选项列在下面）；
-            // 地址形态不出内联补全的幽灵字（12-15 机制：输入什么，回车就去什么）
+            // typedCompletion 只留下它的行（记忆里更长的地址作为可选项列在下面），它的补全文本优先于打开标签的
+            // 主机前缀（#667：站点输过一次，站名就该补到那个地址，尽管它的标签页开着）。地址形态（looksLikeURL）
+            // 不出幽灵字（12-15 机制：输入什么，回车就去什么）；typed 行永远第一——20 日发现补全场景里它被省掉、
+            // 回车切去了已开标签（Add Split View 的空格因此被收走），与设计注释相悖，改回永远在。
+            var typedCompletionText: String? = nil
             if !incognito {
-                _ = typedCompletion(q, items: &items)
+                typedCompletionText = typedCompletion(q, items: &items)?.text
             }
-            let typedCompletionText: String? = address ? nil : inlineCompletion(q, candidates: items)?.text
-            if typedCompletionText == nil {
-                items.insert(typed, at: 0)
+            if !address {
+                typedCompletionText = typedCompletionText ?? inlineCompletion(q, candidates: items)?.text
             }
-            var fast = SuggestionResult(items: items, inlineCompletion: typedCompletionText, query: query)
+            items.insert(typed, at: 0)
+            var fast = SuggestionResult(items: items, inlineCompletion: typedCompletionText,
+                                        completionRowID: typedCompletionText == nil ? nil : typed.id, query: query)
             // 司南补（12-20，合入上游 #2048 之后）：站内搜索的 scope（"Search GitHub  Tab" 提示、空格触发）和快捷指令的
             // 精确别名原本只在主路径尾部才算，快车道提前返回把它们整段跳过——而 "github.com" 这样的地址恰恰是站内
             // 搜索最常见的入口。两样都只是一次查表，不动快车道省下的历史/归档评分。
@@ -153,6 +157,7 @@ final class SuggestionEngine {
                 fast.items.removeAll { $0.id == typed.id }
                 fast.items.insert(contentsOf: [quickActionRow(query: query, url: url), typed], at: 0)
                 fast.inlineCompletion = nil
+                fast.completionRowID = nil
             }
             return fast
         }

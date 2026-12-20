@@ -31,7 +31,8 @@ cra://debug?commandBarPick=Replace%20Pin
 expect-log command bar pick Replace Pin: other
 wait 1
 cra://debug?tabMenu=1&label=pin-replaced
-expect-log tab menu pin-replaced: .*\|Rename…\|Edit Pinned URL…\|Replace Pinned URL with Current \(off\)\|Mute
+# 司南（fork）: the tab menu carries "New Group with This Tab" between Rename… and the pinned-URL rows.
+expect-log tab menu pin-replaced: .*\|Rename…\|New Group with This Tab\|Edit Pinned URL…\|Replace Pinned URL with Current \(off\)\|Mute
 cra://debug?suggest=replace%20pin%20with
 expect-log Cra suggest replace pin with → 
 reject-log Cra suggest replace pin with → .*Replace Pin with Current Page

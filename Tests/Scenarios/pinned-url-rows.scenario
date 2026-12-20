@@ -12,16 +12,17 @@ cra://open?url=${PAGE}?n=pin
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 cra://action/pinTab
 wait 1
+# 司南（fork）: the tab menu carries "New Group with This Tab" right after Rename… (P5).
 cra://debug?tabMenu=1&label=pin-home
-expect-log tab menu pin-home: Copy Link\|Share ▸\|──\|Change Icon…\|Rename…\|Edit Pinned URL…\|Replace Pinned URL with Current \(off\)\|Mute \(off\)\|
+expect-log tab menu pin-home: Copy Link\|Share ▸\|──\|Change Icon…\|Rename…\|New Group with This Tab\|Edit Pinned URL…\|Replace Pinned URL with Current \(off\)\|Mute \(off\)\|
 cra://navigate?url=${PAGE}?n=moved
 wait 1
 cra://debug?tabMenu=1&label=pin-away
-expect-log tab menu pin-away: Copy Link\|Share ▸\|──\|Change Icon…\|Rename…\|Edit Pinned URL…\|Replace Pinned URL with Current\|Mute \(off\)\|Cast…\|Customize Page…\|──\|Add Split View\|Duplicate\|Move to ▸\|Move to Container ▸\|Move to Folder ▸\|──\|Unload Tab\|Remove Pin$
+expect-log tab menu pin-away: Copy Link\|Share ▸\|──\|Change Icon…\|Rename…\|New Group with This Tab\|Edit Pinned URL…\|Replace Pinned URL with Current\|Mute \(off\)\|Cast…\|Customize Page…\|──\|Add Split View\|Duplicate\|Move to ▸\|Move to Container ▸\|Move to Folder ▸\|──\|Unload Tab\|Remove Pin$
 cra://debug?tabMenu=1&label=pin-replace&run=Replace Pinned URL with Current
 expect-log tab menu pin-replace ran Replace Pinned URL with Current: pinned: n=moved
 cra://debug?tabMenu=1&label=pin-replaced
-expect-log tab menu pin-replaced: .*\|Rename…\|Edit Pinned URL…\|Replace Pinned URL with Current \(off\)\|Mute
+expect-log tab menu pin-replaced: .*\|Rename…\|New Group with This Tab\|Edit Pinned URL…\|Replace Pinned URL with Current \(off\)\|Mute
 
 # A favorite, moved off its pinned page.
 cra://open?url=${PAGE}?n=fav
