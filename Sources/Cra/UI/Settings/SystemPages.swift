@@ -134,15 +134,15 @@ struct SystemEnvironmentPage: View {
         SettingsCardPane {
             // Arc's Advanced, its first card.
             SettingsCard {
-                SettingsTileRow("Play Cra sound effects", symbol: "speaker.wave.2.fill", tile: .blue, isOn: $store.settings.soundEffects)
+                SettingsTileRow(L10n.tr("Play Cra sound effects"), symbol: "speaker.wave.2.fill", tile: .blue, isOn: $store.settings.soundEffects)
                 SettingsCardDivider()
-                SettingsTileRow("Haptic feedback when reordering tabs", symbol: "hand.tap.fill", tile: .blue, isOn: $store.settings.hapticFeedbackOnReorder)
+                SettingsTileRow(L10n.tr("Haptic feedback when reordering tabs"), symbol: "hand.tap.fill", tile: .blue, isOn: $store.settings.hapticFeedbackOnReorder)
                 SettingsCardDivider()
                 // GitHub #1392, not in Arc: the ticks of a sideways swipe between spaces, and of the new-space ring.
-                SettingsTileRow("Haptic feedback when switching spaces", symbol: "hand.tap.fill", tile: .blue, isOn: $store.settings.hapticFeedbackOnSpaceSwipe)
+                SettingsTileRow(L10n.tr("Haptic feedback when switching spaces"), symbol: "hand.tap.fill", tile: .blue, isOn: $store.settings.hapticFeedbackOnSpaceSwipe)
                 SettingsCardDivider()
                 // GitHub #1003, not in Arc: off, a sideways swipe or wheel over the sidebar (a Magic Mouse's drift) switches nothing.
-                SettingsTileRow("Swipe between spaces in the sidebar", symbol: "hand.draw.fill", tile: .blue, isOn: $store.settings.swipeBetweenSpaces)
+                SettingsTileRow(L10n.tr("Swipe between spaces in the sidebar"), symbol: "hand.draw.fill", tile: .blue, isOn: $store.settings.swipeBetweenSpaces)
             }
 
             // The page engines past General's Engine menu.

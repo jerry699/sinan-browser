@@ -34,7 +34,7 @@ struct AgentsPane: View {
                         .font(.system(size: 12)).foregroundStyle(.secondary)
                 }
                 AgentProfilesLine(model: AgentProfilesModel(store: store, server: server)).padding(.top, 3)
-                    .settingsSearchTarget("Profiles agents can access")
+                    .settingsSearchTarget(L10n.tr("Profiles agents can access"))
                 if !allowed.isEmpty {
                     // Each name once, on one line, wrapping to a new row rather than squeezing (MCPAgents.cardNames).
                     let card = MCPAgents.cardNames(allowed)

@@ -326,9 +326,9 @@ struct DesignPagesPage: View {
 
             // Arc's Advanced ▸ the third card's last two switches, beside the pages they reach.
             SettingsCard {
-                SettingsTileRow("Allow websites to get your theme data", symbol: "paintpalette.fill", tile: .purple, isOn: $store.settings.shareThemeWithWebsites)
+                SettingsTileRow(L10n.tr("Allow websites to get your theme data"), symbol: "paintpalette.fill", tile: .purple, isOn: $store.settings.shareThemeWithWebsites)
                 SettingsCardDivider()
-                SettingsTileRow("Enable Boosts on websites you visit", symbol: "paintbrush.fill", tile: .purple, isOn: $store.settings.boostsEnabled)
+                SettingsTileRow(L10n.tr("Enable Boosts on websites you visit"), symbol: "paintbrush.fill", tile: .purple, isOn: $store.settings.boostsEnabled)
             }
             .padding(.top, 20)
         }

@@ -29,7 +29,7 @@ struct PreviewsPage: View {
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .settingsSearchTarget("Show Previews")
+            .settingsSearchTarget(L10n.tr("Show Previews"))
             .padding(.top, 16)
         }
     }
@@ -160,11 +160,11 @@ struct BehaviorPage: View {
             }
             // Arc's Advanced ▸ the third card's first switch.
             SettingsCard {
-                SettingsTileRow("Enable Picture in Picture when you leave a video tab", symbol: "play.square", tile: .purple, isOn: $store.settings.autoPictureInPicture)
+                SettingsTileRow(L10n.tr("Enable Picture in Picture when you leave a video tab"), symbol: "play.square", tile: .purple, isOn: $store.settings.autoPictureInPicture)
                 // GitHub #1044, not in Arc: the video follows you to another space too.
                 if store.settings.autoPictureInPicture {
                     SettingsCardDivider()
-                    SettingsTileRow("Also when you switch to another space", symbol: "square.stack", tile: .purple,
+                    SettingsTileRow(L10n.tr("Also when you switch to another space"), symbol: "square.stack", tile: .purple,
                                     isOn: $store.settings.autoPictureInPictureOnSpaceSwitch)
                 }
             }

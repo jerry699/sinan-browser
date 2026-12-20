@@ -28,7 +28,7 @@ struct ContainersPage: View {
                     }
                 } trailing: { EmptyView() }
             }
-            .settingsSearchTarget("Tab Containers")
+            .settingsSearchTarget(L10n.tr("Tab Containers"))
             .padding(.top, 16)
         }
     }

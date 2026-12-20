@@ -18,8 +18,8 @@ struct LinksPane: View {
                     // Arc's Little Window switches, each with a picture of what it does (Victor, 30 Nov 2026).
                     SettingsFeatureCard {
                         // Arc: "Open Little Arc when I press ⌥⌘N in any app" (#195).
-                        SettingsSwitchRow("Open Little Window when I press \(shortcut) in any app",
-                                          detail: "\(shortcut) opens a Little Window from anywhere.",
+                        SettingsSwitchRow(L10n.tr("Open Little Window when I press %@ in any app", shortcut),
+                                          detail: L10n.tr("%@ opens a Little Window from anywhere.", shortcut),
                                           isOn: $store.settings.littleWindowShortcutEverywhere) { SettingsArt.littleWindowShortcut }
                         SettingsCardDivider()
                         // Arc: "Open Little Arc when clicking on links with ⌥⌘ held" (#373), on by default as Arc's (#1771).

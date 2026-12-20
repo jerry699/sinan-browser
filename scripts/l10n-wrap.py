@@ -12,7 +12,7 @@ import os, re, subprocess, sys
 
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-CALL = re.compile(r'(?<![\w.])(Text|Button|Toggle|Label|Section|Picker|TextField|SecureField|Checkbox|Menu|GroupBox|NavigationLink|Link|SettingsHeader|SettingsPlainRow|SettingsToggleRow|SettingsFootnote|SettingsFeatureRow|LabeledContent|showToast|toast|SettingsSwitchRow|SettingsBlurb|SettingsCardRow|SettingsInlinePicker|StepHeader|PrimaryButton|SecondaryButton|RowTitle|SharePreview|DialogButton)\(\s*"')
+CALL = re.compile(r'(?<![\w.])(Text|Button|Toggle|Label|Section|Picker|TextField|SecureField|Checkbox|Menu|GroupBox|NavigationLink|Link|SettingsHeader|SettingsPlainRow|SettingsToggleRow|SettingsTileRow|SettingsFootnote|SettingsFeatureRow|LabeledContent|showToast|toast|SettingsBlurb|SettingsCardRow|SettingsInlinePicker|StepHeader|PrimaryButton|SecondaryButton|RowTitle|SharePreview|DialogButton)\(\s*"')
 DOT = re.compile(r'\.(help|navigationTitle|accessibilityLabel|accessibilityHelp|confirmationDialog|alert)\(\s*"')
 ASSIGNED = re.compile(r'\b(messageText|stringValue|title|prompt|message|tooltip)\s*=\s*(?<![\w.])"')
 KEY = re.compile(r'(?<![\w.])(detail|title|prompt|placeholder|subtitle|caption|help|label)\s*:\s*(?<![\w.])"')

@@ -130,7 +130,7 @@ struct UpdaterWindowView: View {
 
     @ViewBuilder private func offer(downloaded: Bool) -> some View {
         let action = downloaded ? "install" : "download"
-        status(L10n.tr("You have v\(current). Would you like to \(action) v\(subtitle) now?"))
+        status(L10n.tr("You have v%@. Would you like to %@ v%@ now?", current, L10n.tr(action), subtitle))
         UpdaterButton(title: downloaded ? L10n.tr("Install and Relaunch") : L10n.tr("Download")) { updater.installAndRelaunch() }
         LaterButton(title: L10n.tr("Remind me Later")) { updater.dismissWindowAction() }
     }
