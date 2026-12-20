@@ -85,18 +85,39 @@ enum MaxRemote {
 
     // MARK: The Keychain item
 
+    // 司南（fork，12-20）：钥匙串读缓存 + 测试守卫。场景副本是开发构建，读正式版写入的钥匙串项会弹
+    // 「允许访问」对话框，测试会话没人应答 → 整个应用挂在 SecItemCopyMatching（fork-smoke-max-pane 实测）。
+    // 真机上读也是毫秒级、带解密，不该在 SwiftUI body 的每次求值里发生—— SecureField 的绑定每帧读它。
+    // 读一次缓存住，setKey 更新缓存；场景/测试副本（CRA_TEST_BACKGROUND、CRA_DATA_DIR）根本不碰钥匙串。
+    private static let keychainOff = ProcessInfo.processInfo.environment["CRA_TEST_BACKGROUND"] == "1"
+        || ProcessInfo.processInfo.environment["CRA_DATA_DIR"] != nil
+    private static let keyLock = NSLock()
+    private static var cachedKey: String?
+    private static var cacheValid = false
+
     static func key() -> String? {
-        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-                                    kSecAttrAccount as String: "API Key", kSecReturnData as String: true,
-                                    kSecMatchLimit as String: kSecMatchLimitOne]
-        var result: AnyObject?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-        if status == errSecSuccess, let data = result as? Data { return String(data: data, encoding: .utf8) }
-        guard status == errSecItemNotFound else {
-            NSLog("Cra: reading the \(service) Keychain item failed (\(status))")
+        if keychainOff { return nil }
+        keyLock.lock()
+        if cacheValid { defer { keyLock.unlock() }; return cachedKey }
+        keyLock.unlock()
+        let value: String? = {
+            let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+                                        kSecAttrAccount as String: "API Key", kSecReturnData as String: true,
+                                        kSecMatchLimit as String: kSecMatchLimitOne]
+            var result: AnyObject?
+            let status = SecItemCopyMatching(query as CFDictionary, &result)
+            if status == errSecSuccess, let data = result as? Data { return String(data: data, encoding: .utf8) }
+            guard status == errSecItemNotFound else {
+                NSLog("Cra: reading the \(service) Keychain item failed (\(status))")
+                return nil
+            }
             return nil
-        }
-        return nil
+        }()
+        keyLock.lock()
+        cachedKey = value
+        cacheValid = true
+        keyLock.unlock()
+        return value
     }
 
     static func setKey(_ key: String) {
@@ -118,6 +139,11 @@ enum MaxRemote {
             let added = SecItemAdd(item as CFDictionary, nil)
             if added != errSecSuccess { NSLog("Cra: creating the \(service) Keychain item failed (\(added))") }
         }
+        // 缓存跟着写走：写成功与否都换缓存，下一次读按写入的值（写失败读到 nil 比读旧值诚实）。
+        keyLock.lock()
+        cachedKey = key.isEmpty ? nil : key
+        cacheValid = status == errSecSuccess || status == errSecItemNotFound
+        keyLock.unlock()
     }
 
     // MARK: The call

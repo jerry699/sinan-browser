@@ -108,7 +108,9 @@ final class SettingsNavigation {
         endSearch()
         let target = SettingsGate.target(for: entry, in: gateState())
         show(target.place)
-        highlight = target.highlight
+        // 司南（fork）: rows carry their translated title as the search target (SettingsTileRow(L10n.tr("…"))), so the
+        // highlight is translated the same way here; in English L10n.tr returns the key, as upstream's plain title.
+        highlight = target.highlight.map(L10n.tr)
         highlightGeneration += 1
         let generation = highlightGeneration
         CraLog.note("settings search: showed \(target.place.name), lit \(highlight ?? "nothing")")

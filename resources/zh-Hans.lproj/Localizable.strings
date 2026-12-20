@@ -2259,3 +2259,12 @@
 "Containers" = "容器";
 "Environment" = "环境";
 "Reports" = "报告";
+
+/* 2026-12-20 上游合并新增 */
+"%@ switches it too." = "按 %@ 也可以切换。";
+
+/* 2026-12-20 上游合并新增 */
+"Stable is Cra %@. This Mac stays on Cra %@ until Stable passes it, or you can install Stable now." = "稳定版目前是司南 %@。在稳定版超过它之前，这台 Mac 会一直停留在司南 %@；你也可以现在就安装稳定版。";
+"Download Cra %@" = "下载司南 %@";
+"Share “%@” across Profiles" = "在多个配置文件间共享“%@”";
+"The profiles you check use %@’s settings and sign-in for it, and Cra installs it from the Chrome Web Store where it’s missing. Websites’ cookies and logins stay each profile’s own." = "勾选的配置文件会沿用 %@ 的这项设置和登录状态，缺少它的配置文件由司南从 Chrome 网上应用店安装。各配置文件的网站 Cookie 和登录信息仍然各自独立。";

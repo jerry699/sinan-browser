@@ -1,0 +1,9 @@
+# 司南（fork）冒烟，CRA_SCENARIO_LANG=zh-Hans 跑：中文界面下右键菜单的「用此标签新建分组」在列。
+budget rss=700 stalls50=10
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
+cra://open?url=${PAGE}?n=menu
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 1
+cra://debug?tabMenu=1&label=today
+expect-log tab menu today: .*用此标签新建分组.*
+expect-log tab menu today: .*移到 ▸.*

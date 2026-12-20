@@ -26,8 +26,8 @@ struct GeneralPage: View {
                 .padding(.bottom, 8)
                 .frame(maxWidth: .infinity)
             }
-            .settingsSearchTarget("Address bar")
-            SettingsFootnote("\(KeyBindingRegistry.shared.action("toggleToolbar")?.primary?.display ?? "⇧⌘D") switches it too.")
+            .settingsSearchTarget(L10n.tr("Address bar"))
+            SettingsFootnote(L10n.tr("%@ switches it too.", KeyBindingRegistry.shared.action("toggleToolbar")?.primary?.display ?? "⇧⌘D"))
 
             // Victor, 4 Dec 2026, after Dia (not in Arc): what ⌘T opens (CraCore HomePage). Only Home Page shows the page, in
             // a window with no tab too; Command Bar is Arc throughout (Victor, 12 Dec 2026).

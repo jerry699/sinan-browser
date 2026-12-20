@@ -1,0 +1,11 @@
+# 司南（fork）冒烟：Today 标签页的右键菜单带「New Group with This Tab」（12-19 合并一度丢失，已回贴），
+# 且整份菜单都在（Move to ▸、Tidy 一族、Add Split View）。英文界面；中文界面另见 fork-smoke-tab-menu-zh。
+budget rss=700 stalls50=10
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
+cra://open?url=${PAGE}?n=menu
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 1
+cra://debug?tabMenu=1&label=today
+expect-log tab menu today: .*New Group with This Tab.*
+expect-log tab menu today: .*Move to ▸.*
+expect-log tab menu today: .*Add Split View.*

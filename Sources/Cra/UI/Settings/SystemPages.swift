@@ -24,7 +24,7 @@ struct SystemAboutPage: View {
                     VStack(alignment: .leading, spacing: 3) {
                         // A click copies the version with its build and engine, for a bug report (GitHub #461).
                         Button(action: actions.copyVersion) {
-                            Text("Cra \(Self.version)").font(.system(size: 14, weight: .semibold))
+                            Text(L10n.tr("Cra %@", Self.version)).font(.system(size: 14, weight: .semibold))
                         }
                         .buttonStyle(.plain)
                         .help(L10n.tr("Copy the Cra version"))
@@ -38,7 +38,7 @@ struct SystemAboutPage: View {
                 }
                 .padding(14)
             }
-            .settingsSearchTarget("About")
+            .settingsSearchTarget(L10n.tr("About"))
 
             SettingsHeader(L10n.tr("Updates")).padding(.top, 20)
             SettingsFeatureCard {
@@ -61,7 +61,7 @@ struct SystemAboutPage: View {
                                  detail: L10n.tr("New gets each version first. Stable gets it once it has held up."),
                                  trailing: {
                                      Picker(L10n.tr("Update channel"), selection: $updater.channel) {
-                                         ForEach(UpdateChannel.allCases, id: \.self) { Text($0.title).tag($0) }
+                                         ForEach(UpdateChannel.allCases, id: \.self) { Text(L10n.tr($0.title)).tag($0) }
                                      }
                                      .labelsHidden().fixedSize()
                                      .disabled(!updater.isAvailable)
@@ -69,9 +69,9 @@ struct SystemAboutPage: View {
                     // Sparkle never installs an older version: going back to Stable now is a download.
                     if let stable = updater.olderStable, let diskImage = stable.diskImageURL {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("Stable is Cra \(stable.version). This Mac stays on Cra \(Self.version) until Stable passes it, or you can install Stable now.")
+                            Text(L10n.tr("Stable is Cra %@. This Mac stays on Cra %@ until Stable passes it, or you can install Stable now.", stable.version, Self.version))
                                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                            Button("Download Cra \(stable.version)") { actions.openURL(diskImage) }
+                            Button(L10n.tr("Download Cra %@", stable.version)) { actions.openURL(diskImage) }
                         }
                     }
                 }

@@ -1,0 +1,16 @@
+# 司南（fork）: Settings search finds a row by its English detail and by its Chinese, in the English UI as in the
+# Chinese one. 20 Dec 2026: the index generator read `detail: L10n.tr("…")` as "" for 262 of 268 rows, so "margin"
+# found nothing and a Chinese query matched titles only.
+budget rss=600 stalls50=10
+cra://open?url=${PAGE}?n=search
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 1
+cra://debug?settingsSearch=margin
+expect-log settings search: "margin" found [1-9][0-9]*, first design/pages / Page edges$
+# 边距: the row's Chinese title; 关于: the About card's.
+cra://debug?settingsSearch=%E8%BE%B9%E8%B7%9D
+expect-log settings search: ".*" found [1-9][0-9]*, first design/pages / Page edges$
+cra://debug?settingsSearch=%E5%85%B3%E4%BA%8E
+expect-log settings search: ".*" found [1-9][0-9]*, first system/about / About$
+cra://debug?settingsSearch=margin&pick=1
+expect-log settings search: showed design/pages, lit Page edges$

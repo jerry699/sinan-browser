@@ -353,9 +353,11 @@ struct MaxPane: View {
         // Coming back from System Settings brings Cra to the front, which reads the status again;
         // a model still downloading gets there without that.
         .task {
+            // 钥匙串读挪出主线程（12-20）：后台先把缓存填上，状态行读的是缓存。isConfigured 里的读是热的（缓存命中）。
+            let keyCount = await Task.detached(priority: .utility) { MaxRemote.key()?.count ?? 0 }.value
             CraLog.note(String(format: "Max pane: provider=%@, baseURL=%d chars, model=%d chars, key=%d chars, configured=%d",
                                MaxRemote.provider.rawValue, MaxRemote.baseURL.count, MaxRemote.model.count,
-                               MaxRemote.key()?.count ?? 0, MaxRemote.isConfigured ? 1 : 0))
+                               keyCount, MaxRemote.isConfigured ? 1 : 0))
             while !Task.isCancelled {
                 service.refresh()
                 try? await Task.sleep(for: .seconds(3))

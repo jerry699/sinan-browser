@@ -1,0 +1,12 @@
+# 司南（fork）, run with CRA_SCENARIO_LANG=zh-Hans: a Settings search pick lights and scrolls to its row in the
+# Chinese UI. Rows carry their translated title as the search target, so the highlight is translated where it is
+# set (SettingsNavigation.reveal); with upstream's plain title nothing lit (20 Dec 2026).
+budget rss=600 stalls50=10
+cra://open?url=${PAGE}?n=search
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 1
+cra://debug?settingsSearch=%E8%BE%B9%E8%B7%9D&pick=1
+expect-log settings search: showed design/pages, lit 页面边距$
+wait 1
+cra://debug?settingsRows=zh&find=%E9%A1%B5%E9%9D%A2%E8%BE%B9%E8%B7%9D
+expect-log settings rows zh: 页面边距=shown$

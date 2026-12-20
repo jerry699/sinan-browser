@@ -1,0 +1,10 @@
+# 司南（fork）冒烟：Settings ▸ AI 的 Max 面板是 fork 自己的（模型提供商、本地模型、Tidy Tabs、Auto-tidy Today），
+# 上游版本曾整页顶替（12-19 合并丢失，已回贴）。行在页上（SettingsShownRows）。
+budget rss=700 stalls50=10
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
+cra://debug?settingsPane=ai/max
+wait 2
+cra://debug?settingsRows=max&find=Tidy Tabs|Tidy Tab Titles|Tidy Downloads
+expect-log settings rows max: Tidy Tabs=shown, Tidy Tab Titles=shown, Tidy Downloads=shown
+cra://debug?settingsTitle=maxpane
+expect-log settings title maxpane: AI
