@@ -172,6 +172,7 @@ enum Dock {
     }
 
     /// 司南（fork）：BundleMigration 迁移程序坞图标用——写回并重启 Dock（12-19 合并丢失，移植回）。
+    /// 全工程唯一还写程序坞偏好的地方，只在 macOS 26 之前的一次性迁移里被调用（#1962，见 BundleMigration）。
     static func write(_ apps: [[String: Any]]) -> Bool {
         CFPreferencesSetAppValue("persistent-apps" as CFString, apps as CFArray, "com.apple.dock" as CFString)
         guard CFPreferencesAppSynchronize("com.apple.dock" as CFString) else { return false }

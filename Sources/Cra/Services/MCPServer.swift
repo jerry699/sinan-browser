@@ -497,7 +497,8 @@ extension MCPServer {
         let session = generation
         let peer = MCPPeer.of(socket: client)
         let protocolSession = MCPSession()
-        protocolSession.disabledTools = { [weak self] in self?.settings.disabledTools ?? ["page_evaluate", "page_mock", "browser_headers", "history_search"] }
+        // 司南（fork）：没有设置可读时用默认值本身（含 page_upload 的 allowsUploads 默认关），不再手抄一份清单。
+        protocolSession.disabledTools = { [weak self] in self?.settings.disabledTools ?? MCPSettings().disabledTools }
         protocolSession.offReason = { name in
             switch name {
             case "history_search":

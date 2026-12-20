@@ -340,15 +340,15 @@ struct MCPAgentsTests {
     }
 
     @Test func pageMockFollowsAllowsScriptsInDisabledTools() {
-        // 司南（fork）：设置里多一个 allowsUploads 开关，关着时 page_upload 也在关闭清单里。前四条把它打开，
-        // 断言和上游一样；最后一条是 fork 自己的。
+        // 司南（fork）：设置里多一个 allowsUploads 开关（mcp.json，默认关），关着时 page_upload 也在关闭清单里。
+        // 前四条把它打开，断言和上游一样（上游 12-19 起脚本开关同时管 browser_headers）；最后一条是 fork 自己的。
         func settings(_ scripts: Bool, _ history: Bool) -> MCPSettings {
             var s = MCPSettings(allowsScripts: scripts, allowsHistory: history)
             s.allowsUploads = true
             return s
         }
-        #expect(settings(false, false).disabledTools == ["page_evaluate", "page_mock", "history_search"])
-        #expect(settings(false, true).disabledTools == ["page_evaluate", "page_mock"])
+        #expect(settings(false, false).disabledTools == ["page_evaluate", "page_mock", "browser_headers", "history_search"])
+        #expect(settings(false, true).disabledTools == ["page_evaluate", "page_mock", "browser_headers"])
         #expect(settings(true, false).disabledTools == ["history_search"])
         #expect(settings(true, true).disabledTools.isEmpty)
         var noUploads = settings(true, true)

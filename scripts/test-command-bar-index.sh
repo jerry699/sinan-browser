@@ -35,6 +35,17 @@ final class ExtensionStore {
     func setSharedOn(_: Entry, _: Bool) {}
 }
 EOF
+# 司南（fork）: SuggestionEngine's semantic pass asks EmbeddingService, which needs an embedding model and the
+# CraInferenceHelper process. None of that is under test here; an empty index keeps the semantic rows out.
+cat > "$TEST_DIR/EmbeddingServiceStub.swift" <<'EOF'
+import Foundation
+@MainActor
+final class EmbeddingService {
+    static let shared = EmbeddingService()
+    func documentURLs() -> Set<String> { [] }
+    func search(_: String, limit _: Int = 5) async -> [(url: String, title: String, score: Float)] { [] }
+}
+EOF
 xcrun swiftc -swift-version 5 -emit-module -emit-library -module-name CraEngine \
   "$TEST_DIR/CraEngineStub.swift" -o "$TEST_DIR/libCraEngine.dylib" -Xlinker -install_name -Xlinker @rpath/libCraEngine.dylib \
   -emit-module-path "$TEST_DIR/CraEngine.swiftmodule"
@@ -50,8 +61,8 @@ xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} \
   Sources/Cra/App/AppComposition.swift Sources/Cra/App/FeatureFlags.swift \
   Sources/Cra/App/KeyBindings.swift Sources/Cra/Services/KeyboardLayoutCharacters.swift \
   Sources/Cra/Services/SearchSuggestions.swift Sources/Cra/Services/ChromiumHistory.swift \
-  Sources/Cra/Services/SearchEngines.swift Sources/Cra/Services/SuggestionEngine.swift \
-  "$TEST_DIR/ExtensionStoreStub.swift" \
+  Sources/Cra/Services/SearchEngines.swift Sources/Cra/Services/SuggestionEngine.swift Sources/Cra/Services/HardwareTier.swift \
+  "$TEST_DIR/ExtensionStoreStub.swift" "$TEST_DIR/EmbeddingServiceStub.swift" \
   Tests/Support/ManualScheduler.swift Tests/CommandBarIndexTests.swift -o "$TEST_DIR/cmdbar-index-tests"
 "$TEST_DIR/cmdbar-index-tests"
 [ -z "${CRA_TEST_KEEP:-}" ] || cp "$TEST_DIR/cmdbar-index-tests" "$CRA_TEST_KEEP/"

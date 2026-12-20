@@ -20,6 +20,15 @@ struct DockTilesTests {
             }
     }
 
+    /// 司南（fork）: `path`'s lines from the first one holding `signature` to the one that closes that function.
+    private static func function(_ signature: String, in path: String, _ files: [(path: String, lines: [String])])
+        -> (path: String, lines: Set<Int>)? {
+        guard let file = files.first(where: { $0.path == path }),
+              let start = file.lines.firstIndex(where: { $0.contains(signature) }),
+              let end = file.lines[(start + 1)...].firstIndex(where: { $0 == "    }" }) else { return nil }
+        return (path, Set(start...end))
+    }
+
     /// GitHub #1962: the first launch's "Add Cra to Dock" (ticked by default) wrote Cra into the Dock's preferences
     /// (com.apple.dock persistent-apps) and ran `/usr/bin/killall Dock` so the Dock would read them. On macOS 26 the
     /// Dock quits cleanly on that signal, and launchd starts it again only after an unclean exit (KeepAlive
@@ -33,10 +42,15 @@ struct DockTilesTests {
             + Self.codeFiles("Packages/CraCore/Sources", [".swift"])
         #expect(files.count > 100, "the sources were found")
         var hits: [String] = []
+        // 司南（fork）: `Dock.write` is the one writer left, for BundleMigration's one-time tile swap on macOS 15–25; from 26 on
+        // the migration leaves the Dock alone (#1962), and so does everything else, here as upstream.
+        let exempt = Self.function("static func write(_ apps:", in: "Sources/Cra/Services/SystemIntegration.swift", files)
+        #expect(exempt != nil, "Dock.write is where the exemption is; move it with the function")
         for (path, lines) in files {
             let text = lines.joined(separator: "\n")
             let namesTheDock = text.range(of: "com.apple.dock", options: .caseInsensitive) != nil
             for (i, line) in lines.enumerated() {
+                if let exempt, exempt.path == path, exempt.lines.contains(i + 1) { continue }
                 let rules: [(String, Bool)] = [
                     ("killall", line.contains("killall")),
                     ("launchctl", line.contains("launchctl") || line.contains("kickstart")),

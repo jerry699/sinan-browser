@@ -1,0 +1,40 @@
+# 司南（fork）：地址快车道（SuggestionEngine 对地址形态的输入提前返回，不出历史/归档行）同样要给出站内搜索的
+# scope。上游 #2048 的 "Search GitHub  Tab" 提示、Tab 进入、空格触发，在输入 "github.com" 这样的地址时和普通
+# 关键词一样成立；typed 行仍然第一、回车仍去输入的地址。12-20 合并后发现快车道把 scope 整段跳过了，补回。
+budget rss=650 stalls50=12
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "searchSuggestions": false}
+cra://open?url=${PAGE}?n=start
+expect-log loaded 127\.0\.0\.1
+wait 2
+# Arc's default (Tab alone): the address typed in full draws the hint, and the typed row still leads.
+cra://commandbar?query=github.com
+wait 2
+cra://debug?commandBarRows=address
+expect-log command bar rows address: open=1 mode=newTab selected=0 other:https://github\.com( \| [^ ]+)* completion=-$
+cra://debug?commandBarTarget=address
+expect-log command bar target address: typed github\.com preview=-$
+cra://debug?commandBarScope=addressTab
+expect-log command bar scope addressTab: .*drawn Search GitHub Tab$
+# Tab enters the site search.
+cra://debug?commandBarScope=enter
+expect-log command bar scope enter: GitHub, 
+cra://debug?commandBarScope=leave
+expect-log command bar scope leave: none, 
+# A Chromium keyword that is itself an address takes Space once "Space or Tab" is picked.
+cra://open?url=chrome%3A%2F%2Fsettings%2FsearchEngines
+expect-log loaded settings \(HTTP 200\)
+wait 2
+cra://debug?cdp=Runtime.evaluate&params=%7B%22expression%22%3A%22chrome.send%28%27searchEngineEditStarted%27%2C%5Bnull%5D%29%3Bchrome.send%28%27searchEngineEditCompleted%27%2C%5B%27GitHub%27%2C%27github.com%27%2C%27https%3A%2F%2Fgithub.com%2Fsearch%3Fq%3D%25s%27%5D%29%3B%20%27saved-addr%27%22%2C%22returnByValue%22%3Atrue%7D
+expect-log Cra cdp Runtime.evaluate.*saved-addr
+wait 6
+cra://debug?keywordSpace=picked&set=true
+expect-log keyword space picked: true$
+cra://commandbar?query=github.com
+wait 1
+cra://debug?commandBarScope=addressSpace
+expect-log command bar scope addressSpace: .*drawn Search GitHub Tab or Space$
+cra://debug?commandBarScope=space
+expect-log command bar space after "github.com": scope=GitHub field=""$
+cra://debug?commandBarScope=leave
+expect-log command bar scope leave: none, 
+reject-log fault:

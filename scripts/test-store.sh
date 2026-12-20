@@ -4,6 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 TEST_DIR="$(mktemp -d /tmp/cra-store-tests.XXXXXX)"
 trap 'rm -rf "$TEST_DIR"' EXIT
+# 自己的数据目录（fork）：不设的话，启动早期若读了 JSONStore，读的是本机真实的司南数据——测试撞上真浏览记录
+# （apple.com.cn 购物页进了 auto-archive 的计数——本机必炸，CI 干净机器不炸）。测试进程自己还会再设一份独有的。
+export CRA_DATA_DIR="$TEST_DIR/data"
 source scripts/harness-cracore.sh
 xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} \
   "${CRACORE[@]}" Sources/Cra/Perf/Perf.swift \

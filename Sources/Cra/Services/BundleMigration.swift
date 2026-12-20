@@ -47,7 +47,10 @@ enum BundleMigration {
             let message = SystemIntegration.shared.setLaunchAtLogin(true)
             CraLog.note("bundle id migration: login item re-registered (\(SystemIntegration.shared.launchesAtLogin))\(message.map { ": " + $0 } ?? "")")
         }
-        if dock {
+        // 上游 #1962：macOS 26 上 Dock 被 killall 后不会自己回来（launchd 只在不正常退出时才重启它），要
+        // `launchctl kickstart` 才有程序坞。所以 26 起迁移不碰程序坞——旧图块留在原地（路径已失效，点不开，
+        // 拖出去即可），司南要放回程序坞得手动拖；登录项和默认浏览器两项不受影响。
+        if dock && ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 26 {
             let id = Bundle.main.bundleIdentifier ?? newID
             let apps = Dock.persistentApps()
             let hadOld = Dock.contains(bundleID: oldID, in: apps)

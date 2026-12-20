@@ -144,7 +144,17 @@ final class SuggestionEngine {
             if typedCompletionText == nil {
                 items.insert(typed, at: 0)
             }
-            return SuggestionResult(items: items, inlineCompletion: typedCompletionText, query: query)
+            var fast = SuggestionResult(items: items, inlineCompletion: typedCompletionText, query: query)
+            // 司南补（12-20，合入上游 #2048 之后）：站内搜索的 scope（"Search GitHub  Tab" 提示、空格触发）和快捷指令的
+            // 精确别名原本只在主路径尾部才算，快车道提前返回把它们整段跳过——而 "github.com" 这样的地址恰恰是站内
+            // 搜索最常见的入口。两样都只是一次查表，不动快车道省下的历史/归档评分。
+            offerScope(to: &fast, rawQuery: rawQuery, query: query, q: q, completion: typedCompletionText)
+            if let url = store.quickActions.url(for: rawQuery) {
+                fast.items.removeAll { $0.id == typed.id }
+                fast.items.insert(contentsOf: [quickActionRow(query: query, url: url), typed], at: 0)
+                fast.inlineCompletion = nil
+            }
+            return fast
         }
         items.append(contentsOf: tabSuggestions(q, query: scoreQuery, index: index, excluding: currentTabID, learned: learned))
         // Incognito: the window's own tabs, search and commands; nothing from the normal profile.
@@ -243,10 +253,8 @@ final class SuggestionEngine {
         }
         // An exact alias wins even over a named folder or an already open tab. Keep search one arrow away.
         if let url = store.quickActions.url(for: rawQuery) {
-            let action = Suggestion(id: "quickAction", kind: .navigate, title: query, subtitle: url, url: url,
-                                    faviconKey: FaviconKey.sectionKey(for: url), symbol: "globe", trailing: "Quick Action", score: 0)
             items.removeAll { $0.id == typed.id }
-            items.insert(contentsOf: [action, typed], at: 0)
+            items.insert(contentsOf: [quickActionRow(query: query, url: url), typed], at: 0)
             completion = nil
         } else if store.settings.searchSuggestions {
             let at = items.firstIndex(where: \.loose) ?? items.count
@@ -266,14 +274,25 @@ final class SuggestionEngine {
         result.items = items.prefix(CommandBarRowWindow.rows(store.settings)).map(finished)
         result.inlineCompletion = completion?.text
         result.completionRowID = completion?.candidateID
+        offerScope(to: &result, rawQuery: rawQuery, query: query, q: q, completion: completion?.text)
+        return result
+    }
+
+    /// The scope Tab offers for what's typed, and whether Space scopes too (#2048): the tabs ("%"), or a site
+    /// search ("github.com", "yt"). The address fast lane returns before the main path's tail, so both call this.
+    private func offerScope(to result: inout SuggestionResult, rawQuery: String, query: String, q: String, completion: String?) {
         result.scope = TabSearchScope.isOffered(by: query) ? .tabs
-            : SiteSearch.match(q, completion: completion?.text, keywords: engines.keywords,
+            : SiteSearch.match(q, completion: completion, keywords: engines.keywords,
                                sites: ChatGPTCommandBar.sites(enabled: store.settings.chatGPTInCommandBar)).map(CommandBarScope.site)
         if case .site(let site) = result.scope {
             result.scopeAcceptsSpace = SiteSearch.acceptsSpace(for: rawQuery, site: site, keywords: engines.keywords,
                                                                spaceTriggers: spaceTriggersEnabled)
         }
-        return result
+    }
+
+    private func quickActionRow(query: String, url: String) -> Suggestion {
+        Suggestion(id: "quickAction", kind: .navigate, title: query, subtitle: url, url: url,
+                   faviconKey: FaviconKey.sectionKey(for: url), symbol: "globe", trailing: "Quick Action", score: 0)
     }
 
     /// The bar scoped to a site (after Tab): one row, the typed text searched there.

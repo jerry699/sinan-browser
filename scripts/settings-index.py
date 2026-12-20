@@ -55,8 +55,12 @@ HEADER = re.compile(r"\bSettingsHeader\(\s*" + WRAP + LIT)
 # A row with no title of its own to read (a line in a card) names itself for search: .settingsSearchTarget("…").
 TARGET = re.compile(r"\.settingsSearchTarget\(\s*" + WRAP + LIT)
 LABEL = re.compile(r"\b(?:Button|Toggle|Picker)\(\s*" + WRAP + LIT)
-DETAIL = re.compile(r"\bdetail:\s*(?:Text\(\s*)?(" + LIT + r"(?:\s*\+\s*" + WRAP + LIT + r"\s*\)?)*)")
+# 司南 (fork): the panes wrap a row's detail too (`detail: L10n.tr("…")`, 113 of them on 20 Dec 2026); without the
+# optional wrapper here every wrapped detail read as "" and no row was found by its English or Chinese detail.
+DETAIL = re.compile(r"\bdetail:\s*(?:Text\(\s*)?(" + WRAP + LIT + r"(?:\s*\+\s*" + WRAP + LIT + r"\s*\)?)*)")
 PIECE = re.compile(WRAP + LIT)
+# A wrapped piece on its own (司南): what a detail split around a glyph is read with.
+WRAPPED = re.compile(r"L10n\.tr\(\s*" + LIT)
 # Labels too plain to find anything by.
 PLAIN = {"done", "remove", "remove…", "forget", "cancel", "ok", "add", "edit", "clear", "close", "delete", "reset"}
 
@@ -145,7 +149,22 @@ def entries():
                 if kind == "row":
                     stop = marks[i + 1][0] if i + 1 < len(marks) else len(src)
                     d = DETAIL.search(src, end, min(stop, end + 1200))
-                    if d:
+                    if d and d.group(1).startswith('"\\('):
+                        # 司南（fork）: a detail split into wrapped pieces around a glyph opens with an interpolation
+                        # (`Text("\(L10n.tr("Press the")) \(Image…) \(L10n.tr("icon …"))")`), so its first literal is only
+                        # the interpolation's opening. The row reads as all the wrapped pieces in it, "…" where the glyph sits.
+                        en, zh_parts, last = [], [], d.start()
+                        for p in WRAPPED.finditer(src, d.start(), stop):
+                            glyph = bool(en) and bool(re.search(r"[^\s)]", src[last:p.start()]))
+                            if glyph:
+                                en.append("…")
+                            en.append(text(p.group(1)))
+                            piece = zh(p.group(1), True)
+                            if piece and piece not in zh_parts:
+                                zh_parts.append(piece)
+                            last = p.end()
+                        detail, detail_zh = " ".join(en), " ".join(zh_parts)
+                    elif d:
                         detail = joined(d.group(1))
                         detail_zh = text(zh_chain(d.group(1)))
                 key = (tab, title, section)

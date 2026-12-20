@@ -138,11 +138,27 @@ struct MCPDocsSyncTests {
         #expect(extraInTable.isEmpty, "unknown tools listed in docs/mcp.md ## Tools table: \(extraInTable)")
 
         // Every tool disabled when scripts/history are off, plus page_network body=true, is documented under its gate.
-        let allDisabled = MCPSettings(allowsScripts: false, allowsHistory: false).disabledTools
-        let scriptDisabled = MCPSettings(allowsScripts: false, allowsHistory: true).disabledTools
-        let historyDisabled = MCPSettings(allowsScripts: true, allowsHistory: false).disabledTools
+        // 司南（fork）: `page_upload` has a gate of its own (`allowsUploads`), so the three settings here leave uploads on,
+        // and the upload gate is checked against its paragraph below.
+        func gated(scripts: Bool, history: Bool) -> MCPSettings {
+            var s = MCPSettings(allowsScripts: scripts, allowsHistory: history)
+            s.allowsUploads = true
+            return s
+        }
+        let allDisabled = gated(scripts: false, history: false).disabledTools
+        let scriptDisabled = gated(scripts: false, history: true).disabledTools
+        let historyDisabled = gated(scripts: true, history: false).disabledTools
         #expect(!allDisabled.isEmpty)
         #expect(allDisabled == scriptDisabled.union(historyDisabled))
+        let uploadsOff = gated(scripts: true, history: true).disabledTools
+        var uploads = MCPSettings(allowsScripts: true, allowsHistory: true)
+        uploads.allowsUploads = false
+        #expect(uploads.disabledTools.subtracting(uploadsOff) == ["page_upload"])
+        let uploadParagraph = docs.components(separatedBy: "\n\n").first {
+            let text = Self.collapseWhitespace($0)
+            return text.contains("`page_upload`") && text.contains("`allowsUploads`")
+        }
+        #expect(uploadParagraph != nil, "docs/mcp.md does not document `page_upload` under allowsUploads")
 
         let accessSection = try #require(Self.markdownSection(named: "Access and limits", in: docs))
         let jsGateParagraph = try #require(

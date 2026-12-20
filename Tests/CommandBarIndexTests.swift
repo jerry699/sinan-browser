@@ -84,7 +84,10 @@ enum CommandBarIndexTests {
         let extra = store.createTab(url: "https://go.dev/", title: "Go Dev", in: space, select: false)
         store.archiveTab(extra.id, reason: .manual)
         engine.beginSession(spaceShown: nil, prepareAsync: false)
-        let afterArchive = engine.suggestions(for: "go.dev", mode: .newTab, currentTabID: nil)
+        // 司南（fork）: an address-shaped query ("go.dev") takes the address fast lane, which lists no archive or
+        // history rows (docs/HARDWARE-TIERS.md §9), so the archived tab is asked for by its title. The slice
+        // counts below still cover what this step is about: archiving rebuilds tabs and archive only.
+        let afterArchive = engine.suggestions(for: "go dev", mode: .newTab, currentTabID: nil)
         check(afterArchive.items.contains { $0.url == "https://go.dev/" }, "archived tab is indexed")
         check(engine.archiveBuildCount == 2 && engine.historyBuildCount == 2,
               "archive mutation keeps history slice cached")

@@ -394,9 +394,3 @@ enum WebKitStores {
 @MainActor enum PaymentRecovery {
     static func offerRepairIfTradeFailure(url: String, browser: CraBrowser) {}
 }
-
-/// 支付通道修复（fork）的桩：BrowserManager 的加载回调会调它（OBS-5），
-/// 测试桩保持确定性 —— 任何 URL 都不触发修复流程。
-@MainActor enum PaymentRecovery {
-    static func offerRepairIfTradeFailure(url: String, browser: CraBrowser) {}
-}

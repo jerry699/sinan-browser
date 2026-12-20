@@ -574,6 +574,11 @@ A `windowless=true` tab opened with `handoffCapable=true` (and without `clean=tr
 
 ### Files
 
+`page_upload` is off by default, under a gate of its own: hidden from `tools/list` and refused while
+`allowsUploads` is off in `mcp.json` in the data folder (`{"allowsUploads": true}` turns it on; Settings has no
+switch for it). An agent that asks for a file names the path itself, so nothing in a page puts a local file
+within reach until you allow uploads.
+
 `page_upload` takes 1–8 absolute paths of regular files (not symlinks), copies them into private
 staging and selects them with `DOM.setFileInputFiles`; it doesn't submit the form. The target is
 the file input, or what a site shows instead of it: a label for it, an element holding exactly one
