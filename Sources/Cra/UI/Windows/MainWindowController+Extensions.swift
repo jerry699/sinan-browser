@@ -893,7 +893,7 @@ extension MainWindowController {
     /// with an id, that boost (a Site Control Center row's chevron).
     func openBoostEditor(_ id: UUID? = nil) {
         guard let window, let url = selectedTabID.flatMap({ store.item($0)?.tab?.url }),
-              let boost = id.flatMap(BoostStore.shared.boost) ?? BoostStore.shared.newBoost(for: url) else { showToast("Boosts Work on Websites"); return }
+              let boost = id.flatMap(BoostStore.shared.boost) ?? BoostStore.shared.newBoost(for: url) else { showToast(L10n.tr("Boosts Work on Websites")); return }
         BoostEditorController.shared.open(boost, over: window, page: .init(
             zap: { [weak self] on in self?.setZapping(on) },
             dim: { [weak self] on in self?.zapBrowser?.executeJavaScript(BoostZap.dimExpression(on)) },

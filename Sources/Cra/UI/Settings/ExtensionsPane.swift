@@ -48,13 +48,13 @@ struct ExtensionsPane: View {
             // Three buttons don't fit one row at the window's width: the ways to add one, then Chrome's page.
             VStack(alignment: .leading, spacing: 7.5) {
                 HStack {
-                    Button("Add Unpacked Extension…") { addExtension() }
+                    Button(L10n.tr("Add Unpacked Extension…")) { addExtension() }
                     // A signed package through Chrome's own installer, which checks it and keeps its updates (#1065).
-                    Button("Install from .crx File…") { installCrx() }
+                    Button(L10n.tr("Install from .crx File…")) { installCrx() }
                         .disabled(!store.settings.chromeEngine)
                     Spacer()
                 }
-                Button("Open Chrome’s Extension Manager") { actions.openURL("chrome://extensions") }
+                Button(L10n.tr("Open Chrome’s Extension Manager")) { actions.openURL("chrome://extensions") }
                     .disabled(!store.settings.chromeEngine)
             }
             .padding(.top, 7.5)
@@ -119,19 +119,19 @@ struct ExtensionsPane: View {
                     Toggle("Turn \(e.name) on or off in every profile it is shared with",
                            isOn: Binding(get: { extensions.shares.isOn(e.extensionID) }, set: { extensions.setSharedOn(e, $0) }))
                         .labelsHidden().settingsSwitch()
-                        .help("On or off in every profile it is shared with")
+                        .help(L10n.tr("On or off in every profile it is shared with"))
                 }
                 profilesMenu(e)
-                Button("Remove…") { confirmRemoveShared(e) }
+                Button(L10n.tr("Remove…")) { confirmRemoveShared(e) }
             case .profile(let folder):
                 if e.fromWebStore && ExtensionStore.canShare {
                     Button(ExtensionStore.canShareData ? "Share across Profiles…" : "Share…") {
                         if ExtensionStore.canShareData { sharing = (e, folder) } else { confirmShare(e) }
                     }
                 }
-                Button("Remove…") { openRemovalPage(e, profile: folder) }
+                Button(L10n.tr("Remove…")) { openRemovalPage(e, profile: folder) }
             case .craCopies:
-                Button("Remove") { extensions.remove(e) }
+                Button(L10n.tr("Remove")) { extensions.remove(e) }
             }
         }
     }
@@ -141,10 +141,10 @@ struct ExtensionsPane: View {
     @ViewBuilder
     private var popups: some View {
         @Bindable var store = store
-        SettingsHeader("Popups").padding(.top, 20)
+        SettingsHeader(L10n.tr("Popups")).padding(.top, 20)
         SettingsFeatureCard {
-            SettingsSwitchRow("Attach popups to their icon",
-                              detail: "Popups point at their button, as in Safari and Chrome.",
+            SettingsSwitchRow(L10n.tr("Attach popups to their icon"),
+                              detail: L10n.tr("Popups point at their button, as in Safari and Chrome."),
                               isOn: $store.settings.extensionPopupsAttachedToIcon) { SettingsArt.extensionPopupsAttachedToIcon }
         }
     }
@@ -155,10 +155,10 @@ struct ExtensionsPane: View {
     @ViewBuilder
     private var sidePanels: some View {
         @Bindable var store = store
-        SettingsHeader("Side panels").padding(.top, 20)
+        SettingsHeader(L10n.tr("Side panels")).padding(.top, 20)
         SettingsFeatureCard {
-            SettingsSwitchRow("Show the side panel’s name above its page",
-                              detail: "The side panel’s name sits above its page, as in Dia.",
+            SettingsSwitchRow(L10n.tr("Show the side panel’s name above its page"),
+                              detail: L10n.tr("The side panel’s name sits above its page, as in Dia."),
                               isOn: $store.settings.sidePanelHeaderAbove) { SettingsArt.sidePanelHeaderAbove }
         }
     }

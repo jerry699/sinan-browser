@@ -36,11 +36,11 @@ suite "Web features map" python3 -I scripts/web-features.py
 suite "Settings search index (#1089)" python3 -I scripts/settings-index.py --check
 suite "Web features check" python3 Tests/test_web_features.py
 suite "Harness list" python3 Tests/test_harnesses.py
-suite "CI workflow" python3 Tests/test_ci_workflow.py
+suite "W5 favorites (司南 organize entry, inline folders)" scripts/test-w5-favorites.sh
 suite "Test runner (scripts/suites.py)" python3 Tests/test_suites.py
 suite "Virtual display wrapper" python3 Tests/test_virtual_display.py
-suite "Discord release post" python3 Tests/test_discord_release.py
-suite "Discord iPhone release post" python3 Tests/test_discord_release_ios.py
+# 司南（fork）：不发 Discord、不发 iOS（test_discord_release*.py 随合并删除）；ci.yml 是 fork 自己维护的
+# （无 iPhone 任务、无每日计划、保留 workflow_dispatch），上游这三条发布管线测试不适用。
 suite "Notarize dist (#720)" scripts/test-notarize-dist.sh
 suite "Load paths (#720)" scripts/test-load-paths.sh
 suite "Mach-O files (one file call)" scripts/test-macho-files.sh
@@ -64,11 +64,7 @@ if [ "${1:-}" != core ]; then
   suite "Ask on Page service" scripts/test-ask-on-page-service.sh
   suite "Ask on Page lifecycle" scripts/test-ask-on-page-lifecycle.sh
   suite "Live Calendar lifecycle" scripts/test-live-calendar-lifecycle.sh
-  suite "iOS popup ownership" scripts/test-mobile-popup.sh
-  suite "iPhone SDK check" scripts/test-ios-sdk-check.sh
-  suite "CraCore for iPhone" scripts/test-cracore-ios.sh
-  suite "CraCore for iPhone check" scripts/test-cracore-ios-check.sh
-  suite "TestFlight upload" scripts/test-ios-testflight.sh
+  # 司南（fork）：不发 iOS——iOS/ 与其配套脚本随每次合并删除，上游的五个 iPhone 套件不跑。
   suite "Floating sidebar" scripts/test-floating-sidebar.sh
   suite "Space pages mask" scripts/test-pager-mask.sh
   suite "Space pager window" scripts/test-space-pager.sh

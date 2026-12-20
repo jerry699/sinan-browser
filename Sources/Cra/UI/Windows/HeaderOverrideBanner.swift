@@ -12,10 +12,10 @@ final class HeaderOverrideBannerView: NSView {
 
     private let iconView = NSImageView()
     private let label = NSTextField(labelWithString: "")
-    private let abortButton = NSButton(title: "Abort", target: nil, action: nil)
+    private let abortButton = NSButton(title: L10n.tr("Abort"), target: nil, action: nil)
     private let buttonDivider = NSView()
-    private let pauseButton = NSButton(title: "Pause", target: nil, action: nil)
-    private let dismissButton = NSButton(title: "Dismiss", target: nil, action: nil)
+    private let pauseButton = NSButton(title: L10n.tr("Pause"), target: nil, action: nil)
+    private let dismissButton = NSButton(title: L10n.tr("Dismiss"), target: nil, action: nil)
     private let bottomHairline = NSView()
 
     private var summary: BrowserHeaders.BannerSummary?
@@ -56,14 +56,14 @@ final class HeaderOverrideBannerView: NSView {
         abortButton.toolTip = "Clear header overrides for this session immediately"
 
         // Measure both Pause and Resume once so toggling never causes horizontal shift.
-        pauseButton.title = "Pause"
+        pauseButton.title = L10n.tr("Pause")
         pauseButton.sizeToFit()
         let pauseW = ceil(pauseButton.frame.width)
-        pauseButton.title = "Resume"
+        pauseButton.title = L10n.tr("Resume")
         pauseButton.sizeToFit()
         let resumeW = ceil(pauseButton.frame.width)
         fixedPauseTextWidth = max(66, max(pauseW, resumeW))
-        pauseButton.title = "Pause"
+        pauseButton.title = L10n.tr("Pause")
 
         buttonDivider.wantsLayer = true
         addSubview(buttonDivider)
@@ -138,7 +138,7 @@ final class HeaderOverrideBannerView: NSView {
             dismissButton.bezelStyle = .rounded
             dismissButton.image = nil
             dismissButton.imagePosition = .noImage
-            dismissButton.title = "Dismiss"
+            dismissButton.title = L10n.tr("Dismiss")
         } else {
             dismissButton.isBordered = false
             dismissButton.title = ""

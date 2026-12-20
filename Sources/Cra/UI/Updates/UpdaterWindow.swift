@@ -73,7 +73,7 @@ struct UpdaterWindowView: View {
                 .frame(width: 64, height: 64)
                 .padding(10)
                 .padding(.top, 53)
-            Text("Cra")
+            Text(L10n.tr("Cra"))
                 .font(.system(size: 24, weight: .bold))
                 .frame(height: 30)
                 .padding(.top, 10)
@@ -98,33 +98,33 @@ struct UpdaterWindowView: View {
         switch updater.phase {
         case .idle, .checking:
             status("Checking for updates…")
-            UpdaterButton(title: "Cancel") { updater.dismissWindowAction() }
+            UpdaterButton(title: L10n.tr("Cancel")) { updater.dismissWindowAction() }
         case .upToDate:
             status("Your browser is up to date")
-            UpdaterButton(title: "Close") { updater.dismissWindowAction() }
+            UpdaterButton(title: L10n.tr("Close")) { updater.dismissWindowAction() }
         case .found(_, let downloaded):
             offer(downloaded: downloaded)
         case .downloading(let received, let expected):
             progress(expected > 0 ? Double(received) / Double(expected) : nil,
                      expected > 0 ? "\(Self.bytes(received)) of \(Self.bytes(expected))" : "Downloading…")
-            UpdaterButton(title: "Cancel") { updater.dismissWindowAction() }
+            UpdaterButton(title: L10n.tr("Cancel")) { updater.dismissWindowAction() }
         case .extracting:
             progress(nil, "Preparing update…")
-            UpdaterButton(title: "Install and Relaunch") {}.disabled(true)
+            UpdaterButton(title: L10n.tr("Install and Relaunch")) {}.disabled(true)
         case .readyToInstall:
             if release != nil {
                 offer(downloaded: true)
             } else {
                 status("Ready to Install")
-                UpdaterButton(title: "Install and Relaunch") { updater.installAndRelaunch() }
+                UpdaterButton(title: L10n.tr("Install and Relaunch")) { updater.installAndRelaunch() }
             }
         case .installing:
             progress(nil, "Installing update…")
-            UpdaterButton(title: "Install and Relaunch") {}.disabled(true)
+            UpdaterButton(title: L10n.tr("Install and Relaunch")) {}.disabled(true)
         case .failed(let message):
             status(message)
-            UpdaterButton(title: "Download Manually") { updater.openDownloadPage() }
-            LaterButton(title: "Close") { updater.dismissWindowAction() }
+            UpdaterButton(title: L10n.tr("Download Manually")) { updater.openDownloadPage() }
+            LaterButton(title: L10n.tr("Close")) { updater.dismissWindowAction() }
         }
     }
 
@@ -132,7 +132,7 @@ struct UpdaterWindowView: View {
         let action = downloaded ? "install" : "download"
         status("You have v\(current). Would you like to \(action) v\(subtitle) now?")
         UpdaterButton(title: downloaded ? "Install and Relaunch" : "Download") { updater.installAndRelaunch() }
-        LaterButton(title: "Remind me Later") { updater.dismissWindowAction() }
+        LaterButton(title: L10n.tr("Remind me Later")) { updater.dismissWindowAction() }
     }
 
     private func status(_ text: String) -> some View {
@@ -219,13 +219,13 @@ private struct ReleaseNotesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            Text("New Version Available").font(.system(size: 15, weight: .bold))
+            Text(L10n.tr("New Version Available")).font(.system(size: 15, weight: .bold))
             ScrollView {
                 VStack(alignment: .leading, spacing: 7) {
                     if let html = release.notesHTML, !html.isEmpty {
                         Text(Self.render(html))
                     } else if let changes {
-                        if changes.isEmpty { Text("Release notes are unavailable.") }
+                        if changes.isEmpty { Text(L10n.tr("Release notes are unavailable.")) }
                         ForEach(changes.indices, id: \.self) { index in
                             HStack(alignment: .firstTextBaseline, spacing: 10) {
                                 Text("•")
@@ -234,9 +234,9 @@ private struct ReleaseNotesView: View {
                             }
                         }
                     } else {
-                        ProgressView().controlSize(.small).accessibilityLabel("Loading release notes")
+                        ProgressView().controlSize(.small).accessibilityLabel(L10n.tr("Loading release notes"))
                     }
-                    Button("Full Release Notes", action: openNotes).buttonStyle(.link).padding(.top, 6)
+                    Button(L10n.tr("Full Release Notes"), action: openNotes).buttonStyle(.link).padding(.top, 6)
                 }
                 .font(.system(size: 12))
                 .lineSpacing(4)

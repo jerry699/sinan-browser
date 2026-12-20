@@ -2162,7 +2162,7 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
     /// wide, 8 pt before the title, in the glyph tone); clicking it mutes or unmutes the tab
     /// (31 Oct 2026, issue #28).
     private lazy var soundButton = SidebarGlyphButton(symbol: Self.soundSymbol, size: Self.closeSize, iconSize: 13,
-                                                     help: "Mute Tab", colors: colors, hoverFade: .tabRowButton) { [weak self] in
+                                                     help: L10n.tr("Mute Tab"), colors: colors, hoverFade: .tabRowButton) { [weak self] in
         guard let self, let m = self.model, let list = self.list else { return }
         list.store.setMuted(m.id, !m.muted)
         list.actions.performAction("muteTab:\(m.id)")
@@ -4140,7 +4140,7 @@ final class DividerRowView: SidebarRowView {
             self.colors = colors
             super.init(frame: .zero)
             wantsLayer = true
-            label.stringValue = "Clear"
+            label.stringValue = L10n.tr("Clear")
             label.sizeToFit()
             addSubview(label)
             frame.size = fittingSize
@@ -4699,7 +4699,7 @@ final class GroupHeaderRowView: SidebarRowView, NSTextFieldDelegate {
             let close = SidebarGlyphButton(symbol: "xmark", size: 26, iconSize: 13, help: "", colors: colors) { [weak list] in
                 list?.closeTabGroup(id)
             }
-            close.setCloseMark(minus: false, help: "Close tab group")
+            close.setCloseMark(minus: false, help: L10n.tr("Close tab group"))
             buttons = (header.createFolder ? [folder] : []) + (header.close ? [close] : [])
             buttons.forEach(addSubview)
             needsLayout = true

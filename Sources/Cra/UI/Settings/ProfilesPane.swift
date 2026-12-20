@@ -112,31 +112,31 @@ struct ProfilesPane: View {
             set: { store.settings.setAutoArchive($0, profileID: profileID, otherProfiles: store.profiles.map(\.id)) })
         VStack(alignment: .leading, spacing: 0) {
             SettingsCard {
-                SettingsCardRow { Text("Search engine").font(.system(size: 13)) } trailing: { SearchEnginePicker(store: store, profileID: profileID) }
+                SettingsCardRow { Text(L10n.tr("Search engine")).font(.system(size: 13)) } trailing: { SearchEnginePicker(store: store, profileID: profileID) }
                 SettingsCardDivider()
-                SettingsCardRow { Text("Manage search").font(.system(size: 13)) } trailing: {
-                    Button("Search Settings…") { actions.openProfilePage(SearchEngines.settingsPage, profileID) }
+                SettingsCardRow { Text(L10n.tr("Manage search")).font(.system(size: 13)) } trailing: {
+                    Button(L10n.tr("Search Settings…")) { actions.openProfilePage(SearchEngines.settingsPage, profileID) }
                 }
                 SettingsCardDivider()
-                SettingsCardRow { Text("Include search engine suggestions").font(.system(size: 13)) } trailing: {
-                    Toggle("Include search engine suggestions", isOn: $store.settings.searchSuggestions)
+                SettingsCardRow { Text(L10n.tr("Include search engine suggestions")).font(.system(size: 13)) } trailing: {
+                    Toggle(L10n.tr("Include search engine suggestions"), isOn: $store.settings.searchSuggestions)
                         .settingsSwitch().labelsHidden()
                 }
             }
             SettingsCard {
-                SettingsCardRow { Text("Archive tabs after").font(.system(size: 13)) } trailing: {
-                    Picker("Archive tabs after", selection: archive) {
+                SettingsCardRow { Text(L10n.tr("Archive tabs after")).font(.system(size: 13)) } trailing: {
+                    Picker(L10n.tr("Archive tabs after"), selection: archive) {
                         ForEach(AutoArchiveThreshold.allCases) { Text($0.label).tag(AutoArchiveChoice.after($0)) }
                         Divider()
-                        Text("Never").tag(AutoArchiveChoice.never)
+                        Text(L10n.tr("Never")).tag(AutoArchiveChoice.never)
                     }
                     .labelsHidden().fixedSize()
                 }
                 SettingsCardDivider()
                 // Arc's "New documents": the app the command bar's "New …" command opens (#375).
-                SettingsCardRow { Text("New documents").font(.system(size: 13)).fixedSize() } trailing: { documentPicker(profileID) }
+                SettingsCardRow { Text(L10n.tr("New documents")).font(.system(size: 13)).fixedSize() } trailing: { documentPicker(profileID) }
                 SettingsCardDivider()
-                SettingsCardRow { Text("Download location").font(.system(size: 13)).fixedSize() } trailing: { downloadPicker(profileID) }
+                SettingsCardRow { Text(L10n.tr("Download location")).font(.system(size: 13)).fixedSize() } trailing: { downloadPicker(profileID) }
                 SettingsCardDivider()
                 // Not in Arc's card: the website languages are Chromium's, per profile (#209).
                 languageRow(profileID: profileID)
@@ -269,12 +269,12 @@ struct ProfilesPane: View {
             set: { SpellCheckSetting.set($0, profilePath: path); spellCheckChanges += 1 })
         return SettingsCardRow {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Check spelling while typing").font(.system(size: 13))
-                Text("Underlines misspelled words in text fields, in the website languages above.")
+                Text(L10n.tr("Check spelling while typing")).font(.system(size: 13))
+                Text(L10n.tr("Underlines misspelled words in text fields, in the website languages above."))
                     .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         } trailing: {
-            Toggle("Check spelling while typing", isOn: on).settingsSwitch().labelsHidden()
+            Toggle(L10n.tr("Check spelling while typing"), isOn: on).settingsSwitch().labelsHidden()
                 .disabled(!hasSpace)
                 .help(hasSpace ? "" : "Set this Profile on a Space first.")
         }

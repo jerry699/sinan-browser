@@ -1295,7 +1295,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
                                                     stacking: PageSplitDrop.stacking(store: store, shell: shell), lines: shell.shownStackLines),
               PageSplitDrop.drop(.link(.init(url: "", title: "")), at: target, panes: panes, splitOrientation: orientation,
                                  store: store, window: windowID) != nil else {
-            showToast("Cannot Add New Pane")
+            showToast(L10n.tr("Cannot Add New Pane"))
             return
         }
         refresh()

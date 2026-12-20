@@ -220,7 +220,7 @@ final class SiteControlCenterView: NSView {
                 extensionTiles[e.extensionID] = tile
                 return tile
             }
-            let add = SiteTile(colors: colors, help: "Add Extension", action: actions.addExtension)
+            let add = SiteTile(colors: colors, help: L10n.tr("Add Extension"), action: actions.addExtension)
             add.setGlyph(SidebarSymbols.image("plus", size: 14, weight: .medium), tint: colors.text)
             tiles.append(add)
             for (i, t) in tiles.enumerated() {
@@ -255,7 +255,7 @@ final class SiteControlCenterView: NSView {
         }
         // Settings: three switch rows.
         // Arc: "More" opens Chromium's settings for the site, in a Peek (#1815).
-        let settings = SiteSectionView(title: "Settings", hoverText: "More", colors: colors, onHeaderClick: actions.siteSettings)
+        let settings = SiteSectionView(title: L10n.tr("Settings"), hoverText: "More", colors: colors, onHeaderClick: actions.siteSettings)
         let developer = store.settings.isDeveloperMode(url: url)
         // Per site like Arc (#326); Settings ▸ Tabs keeps the default for the others.
         let autoPiP = store.settings.allowsAutoPictureInPicture(url: url)

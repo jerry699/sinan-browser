@@ -22,9 +22,9 @@ struct SearchEnginePicker: View {
                 }
                 .buttonStyle(.borderless)
                 .help(token.map { "Kagi private session link \(KagiSessionLink.masked($0))" } ?? "Add a Kagi private session link…")
-                .accessibilityLabel("Kagi Private Session Link")
+                .accessibilityLabel(L10n.tr("Kagi Private Session Link"))
             }
-            Picker("Search engine", selection: Binding(get: { selected }, set: pick)) {
+            Picker(L10n.tr("Search engine"), selection: Binding(get: { selected }, set: pick)) {
                 ForEach(engines, id: \.keyword) { Text($0.name).tag($0.keyword) }
             }
             .labelsHidden()
@@ -78,7 +78,7 @@ struct SearchEnginePicker: View {
     private func askForKagiLink(token: String?) {
         guard let window = NSApp.keyWindow else { return }
         let alert = NSAlert()
-        alert.messageText = "Kagi Private Session Link"
+        alert.messageText = L10n.tr("Kagi Private Session Link")
         alert.informativeText = "Paste the private session link from Kagi's Account settings. Searches from this profile, "
             + "its incognito spaces included, then use your Kagi account without signing in. Anyone with the link can search as you."
         let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 22))
@@ -93,7 +93,7 @@ struct SearchEnginePicker: View {
             case .alertFirstButtonReturn:
                 guard let pasted = KagiSessionLink.token(in: field.stringValue) else {
                     let wrong = NSAlert()
-                    wrong.messageText = "That isn't a Kagi session link"
+                    wrong.messageText = L10n.tr("That isn't a Kagi session link")
                     wrong.informativeText = "Copy the private session link from kagi.com ▸ Settings ▸ Account and paste it whole."
                     wrong.beginSheetModal(for: window)
                     return

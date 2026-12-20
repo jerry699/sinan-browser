@@ -677,7 +677,7 @@ final class SpaceCreationRow: NSView {
 @MainActor
 final class SpaceCreationPill: NSView {
     var onClick: () -> Void = {}
-    var title = "Default" { didSet { label.stringValue = title; superview?.superview?.needsLayout = true } }
+    var title = L10n.tr("Default") { didSet { label.stringValue = title; superview?.superview?.needsLayout = true } }
     /// As wide as its row, under the label: the chevron goes to its end (Arc at 190 pt and under).
     var fills = false { didSet { if fills != oldValue { needsLayout = true } } }
     private let label = NSTextField(labelWithString: "Default")

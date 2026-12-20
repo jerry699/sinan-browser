@@ -13,8 +13,8 @@ struct QuickActionsView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Quick Actions").font(.system(size: 13, weight: .bold))
-                    Text("Type an alias in the command bar and press Return to open its URL.")
+                    Text(L10n.tr("Quick Actions")).font(.system(size: 13, weight: .bold))
+                    Text(L10n.tr("Type an alias in the command bar and press Return to open its URL."))
                         .font(.system(size: 11)).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -24,14 +24,14 @@ struct QuickActionsView: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
-                .help("Close")
+                .help(L10n.tr("Close"))
                 .keyboardShortcut(.cancelAction)
             }
             HStack {
-                TextField("Alias", text: $alias).frame(width: 100).focused($aliasFocused)
-                TextField("https://example.com/team", text: $url).accessibilityLabel("URL")
+                TextField(L10n.tr("Alias"), text: $alias).frame(width: 100).focused($aliasFocused)
+                TextField("https://example.com/team", text: $url).accessibilityLabel(L10n.tr("URL"))
                 if editing != nil {
-                    Button("Cancel") { edit(nil) }
+                    Button(L10n.tr("Cancel")) { edit(nil) }
                 }
                 Button(editing == nil ? "Add" : "Save") {
                     error = store.saveQuickAction(alias: alias, url: url, replacing: editing)
@@ -71,7 +71,7 @@ struct QuickActionsView: View {
             .frame(height: 156)
             .overlay {
                 if store.quickActions.destinations.isEmpty {
-                    Text("Add an alias and a URL above. Quick Actions stay on this Mac.")
+                    Text(L10n.tr("Add an alias and a URL above. Quick Actions stay on this Mac."))
                         .font(.system(size: 12)).foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 24)

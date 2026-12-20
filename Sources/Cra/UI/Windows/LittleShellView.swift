@@ -612,7 +612,7 @@ private final class LittlePopupShadowView: NSView {
 final class LittleHandoffBannerView: NSView {
     static let height: CGFloat = 34
     private let label = NSTextField(labelWithString: "")
-    private let returnButton = NSButton(title: "Return to Agent", target: nil, action: nil)
+    private let returnButton = NSButton(title: L10n.tr("Return to Agent"), target: nil, action: nil)
     var onReturn: (() -> Void)?
 
     init(agentName: String, reason: String?) {

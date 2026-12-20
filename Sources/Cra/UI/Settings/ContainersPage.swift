@@ -13,7 +13,7 @@ struct ContainersPage: View {
 
     var body: some View {
         SettingsCardPane {
-            SettingsBlurb("A tab in a container keeps its own cookies and site data, so you can be signed in to two accounts of one site side by side. Right-click a tab and choose Move to Container; links and pop-ups it opens stay in its container. To open a space’s new tabs in one, right-click the space and choose Default Container. Containers work in spaces on the Default profile; a space on another profile keeps that profile’s sign-ins and has none.")
+            SettingsBlurb(L10n.tr("A tab in a container keeps its own cookies and site data, so you can be signed in to two accounts of one site side by side. Right-click a tab and choose Move to Container; links and pop-ups it opens stay in its container. To open a space’s new tabs in one, right-click the space and choose Default Container. Containers work in spaces on the Default profile; a space on another profile keeps that profile’s sign-ins and has none."))
             SettingsCard {
                 ForEach(Array(store.tabContainers.enumerated()), id: \.element.id) { i, c in
                     if i > 0 { SettingsCardDivider() }
@@ -21,7 +21,7 @@ struct ContainersPage: View {
                 }
                 if !store.tabContainers.isEmpty { SettingsCardDivider() }
                 SettingsCardRow {
-                    Button("Add Container") {
+                    Button(L10n.tr("Add Container")) {
                         let used = Set(store.tabContainers.map(\.color))
                         store.addContainer(name: "Container \(store.tabContainers.count + 1)",
                                            color: TabContainer.Color.allCases.first { !used.contains($0) } ?? .blue)
@@ -47,16 +47,16 @@ struct ContainersPage: View {
                     Image(nsImage: SidebarMenus.containerDot(c.color, size: 14))
                 }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                .help("Colour")
-                TextField("Name", text: Binding(get: { c.name }, set: { var e = c; e.name = $0; store.updateContainer(e) }))
+                .help(L10n.tr("Colour"))
+                TextField(L10n.tr("Name"), text: Binding(get: { c.name }, set: { var e = c; e.name = $0; store.updateContainer(e) }))
                     .textFieldStyle(.plain).font(.system(size: 13))
             }
         } trailing: {
             HStack(spacing: 8) {
-                Button("Clear Data…") { actions.clearContainerData(c.id) }
-                    .help("Choose what to delete from this container, such as its cookies and cached files. The container and its tabs stay.")
-                Button("Remove") { store.removeContainer(c.id) }
-                    .help("Its tabs go back to their space’s profile; its cookies and site data are deleted.")
+                Button(L10n.tr("Clear Data…")) { actions.clearContainerData(c.id) }
+                    .help(L10n.tr("Choose what to delete from this container, such as its cookies and cached files. The container and its tabs stay."))
+                Button(L10n.tr("Remove")) { store.removeContainer(c.id) }
+                    .help(L10n.tr("Its tabs go back to their space’s profile; its cookies and site data are deleted."))
             }
         }
     }

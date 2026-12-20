@@ -556,7 +556,7 @@ extension MainWindowController {
             let page = self.shell.webContainer.convert(self.shell.webContainer.bounds, to: nil)
             self.protectedVideoPromptUp = false
             self.toast.show("\(service) plays with Safari's engine",
-                            action: ShinyToast.Action(title: "Why?") { [weak self] in self?.showSiteControlsFromTheirButton() },
+                            action: ShinyToast.Action(title: L10n.tr("Why?")) { [weak self] in self?.showSiteControlsFromTheirButton() },
                             page: page, in: window, theme: self.focusedSpace.theme, onClose: told)
         }
     }

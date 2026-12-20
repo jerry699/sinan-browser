@@ -30,8 +30,11 @@ enum PolicyTests {
         try webHandoff()
         try defaultBrowserPicker()
         try openWithPDF()
-        try iPhoneDefaultBrowser()
-        try iPhoneWebContentLoadsHTTP()
+        // 司南（fork）：no iPhone app ships (iOS/ goes at every merge), so its two files aren't here to read.
+        if FileManager.default.fileExists(atPath: "iOS/Support/Cra.entitlements") {
+            try iPhoneDefaultBrowser()
+            try iPhoneWebContentLoadsHTTP()
+        }
         try hardenedRuntimeAsChrome()
         print("Policies: \(checks) checks passed")
     }

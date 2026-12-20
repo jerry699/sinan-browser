@@ -16,25 +16,25 @@ struct SyncSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content }
             .sheet(isPresented: $showsDetails) { CloudSyncDetailsSheet { showsDetails = false }.environment(sync) }
-            .alert("Use the sidebar from your other Mac?", isPresented: Binding(get: { sync.pendingChoice != nil }, set: { _ in })) {
-                Button("Use That Sidebar") { sync.useRemote() }
-                Button("Replace It with This Mac’s") { sync.useLocal() }
-                Button("Cancel", role: .cancel) { sync.disable() }
+            .alert(L10n.tr("Use the sidebar from your other Mac?"), isPresented: Binding(get: { sync.pendingChoice != nil }, set: { _ in })) {
+                Button(L10n.tr("Use That Sidebar")) { sync.useRemote() }
+                Button(L10n.tr("Replace It with This Mac’s")) { sync.useLocal() }
+                Button(L10n.tr("Cancel"), role: .cancel) { sync.disable() }
             } message: {
                 if let found = sync.pendingChoice { Text(Self.describe(found) + " Using it replaces this Mac’s sidebar, settings and shortcuts, and adds its easels without removing any of this Mac’s.") }
             }
-            .alert("Import these settings?", isPresented: Binding(get: { importing != nil }, set: { if !$0 { importing = nil } })) {
-                Button("Import") {
+            .alert(L10n.tr("Import these settings?"), isPresented: Binding(get: { importing != nil }, set: { if !$0 { importing = nil } })) {
+                Button(L10n.tr("Import")) {
                     if let (url, _) = importing { sync.importBundle(from: url) { notice = $0 ?? "Settings imported." } }
                 }
-                Button("Cancel", role: .cancel) {}
+                Button(L10n.tr("Cancel"), role: .cancel) {}
             } message: {
                 if let (_, s) = importing { Text(Self.describe(s) + " Importing replaces this Mac’s sidebar, settings and shortcuts, and adds its easels without removing any of this Mac’s.") }
             }
     }
 
     @ViewBuilder private var content: some View {
-        SettingsHeader("Sync")
+        SettingsHeader(L10n.tr("Sync"))
         SettingsFeatureCard {
             SettingsPlainRow(SettingsTab.syncSwitch,
                                detail: sync.iCloudAvailable
@@ -46,14 +46,14 @@ struct SyncSection: View {
                     .disabled(!sync.iCloudAvailable)
             }) {
                 // macOS doesn't tell apps which Apple Account is signed in; System Settings shows it.
-                Button("iCloud Settings…") { NSWorkspace.shared.open(Self.appleAccountSettings) }
+                Button(L10n.tr("iCloud Settings…")) { NSWorkspace.shared.open(Self.appleAccountSettings) }
             }
             // Per Mac, off by default until CloudKit is the only way (#1670, CloudKitSwitch). Takes effect at once.
             SettingsCardDivider()
-            SettingsPlainRow("Sync through CloudKit",
-                             detail: "Syncs even with iCloud Drive off.",
+            SettingsPlainRow(L10n.tr("Sync through CloudKit"),
+                             detail: L10n.tr("Syncs even with iCloud Drive off."),
                              trailing: {
-                Toggle("Sync through CloudKit", isOn: Binding(get: { sync.cloudKitSwitch.usesCloudKit }, set: { sync.setThroughCloudKit($0) }))
+                Toggle(L10n.tr("Sync through CloudKit"), isOn: Binding(get: { sync.cloudKitSwitch.usesCloudKit }, set: { sync.setThroughCloudKit($0) }))
                     .settingsSwitch().labelsHidden()
                     .disabled(!sync.cloudKitSwitch.canChange)
             }) {
@@ -66,19 +66,19 @@ struct SyncSection: View {
                 SettingsCardDivider()
                 SettingsCardRow {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Sync folder").font(.system(size: 13))
+                        Text(L10n.tr("Sync folder")).font(.system(size: 13))
                         Text((path as NSString).abbreviatingWithTildeInPath)
                             .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                     }
                 } trailing: {
-                    Button("Stop Syncing") { sync.disable() }
+                    Button(L10n.tr("Stop Syncing")) { sync.disable() }
                 }
             } else if sync.location == nil {
                 SettingsCardDivider()
                 SettingsCardRow {
-                    Text("Or sync through a folder in Dropbox, OneDrive or a similar service").font(.system(size: 13))
+                    Text(L10n.tr("Or sync through a folder in Dropbox, OneDrive or a similar service")).font(.system(size: 13))
                 } trailing: {
-                    Button("Use a Folder…") { chooseFolder() }
+                    Button(L10n.tr("Use a Folder…")) { chooseFolder() }
                 }
             }
             if sync.location != nil {
@@ -87,21 +87,21 @@ struct SyncSection: View {
                     Text(status).font(.system(size: 13)).foregroundStyle(sync.error == nil ? .secondary : Color.red)
                 } trailing: {
                     if !sync.otherDevices.isEmpty {
-                        Text("Also on " + sync.otherDevices.joined(separator: ", ")).font(.system(size: 13)).foregroundStyle(.secondary)
+                        Text(L10n.tr("Also on ") + sync.otherDevices.joined(separator: ", ")).font(.system(size: 13)).foregroundStyle(.secondary)
                     }
                     // CloudKit: what the rounds did, Copy Report and Fetch Everything Again (#1670).
                     if sync.cloud != nil, sync.location == .iCloud {
-                        Button("Details…") { showsDetails = true }
+                        Button(L10n.tr("Details…")) { showsDetails = true }
                     }
                 }
             }
             SettingsCardDivider()
             SettingsCardRow {
-                Text("Settings file").font(.system(size: 13))
+                Text(L10n.tr("Settings file")).font(.system(size: 13))
             } trailing: {
-                Button("Export…") { exportBundle() }
+                Button(L10n.tr("Export…")) { exportBundle() }
                     .disabled(sync.transferring)
-                Button("Import…") { importBundle() }
+                Button(L10n.tr("Import…")) { importBundle() }
                     .disabled(sync.transferring)
             }
         }

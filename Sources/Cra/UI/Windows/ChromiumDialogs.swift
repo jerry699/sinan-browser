@@ -102,7 +102,7 @@ enum ChromiumDialogs {
                 let wasFramed = framed.contains(w)
                 w.parent?.removeChildWindow(w)
                 w.styleMask = [.borderless]
-                w.title = "Bubble"
+                w.title = L10n.tr("Bubble")
                 deepestPlacing = 0
                 host.addChildWindow(w, ordered: .above)
                 w.orderFront(nil)
@@ -182,7 +182,7 @@ enum ChromiumDialogs {
         let windowID = ObjectIdentifier(w)
         if !bubbleTracker.isTracking(windowID: windowID),
            let host, let targetBrowser = bubbleBrowser(host, craWindow) {
-            let token = MCPPage.noteBlocker(MCPBlocker(kind: .bubble, state: .waiting, detail: "toolbar_bubble"), for: targetBrowser)
+            let token = MCPPage.noteBlocker(MCPBlocker(kind: .bubble, state: .waiting, detail: L10n.tr("toolbar_bubble")), for: targetBrowser)
             bubbleTracker.track(windowID: windowID, owner: targetBrowser, token: token,
                                 closeNotificationName: NSWindow.willCloseNotification, closeObject: w)
         }

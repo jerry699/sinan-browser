@@ -48,20 +48,20 @@ private struct YourDataSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SettingsHeader("Your data")
+            SettingsHeader(L10n.tr("Your data"))
             SettingsFeatureCard {
-                SettingsPlainRow("Import from another browser",
+                SettingsPlainRow(L10n.tr("Import from another browser"),
                                  detail: importDetail,
-                                 trailing: { Button("Import…") { actions.importData() } })
+                                 trailing: { Button(L10n.tr("Import…")) { actions.importData() } })
                 SettingsCardDivider()
-                SettingsPlainRow("Export spaces and pinned tabs",
-                                 detail: "Save favorites and pinned tabs as a bookmarks file.",
-                                 trailing: { Button("Export…") { SidebarExport.run(store, in: NSApp.keyWindow) } })
+                SettingsPlainRow(L10n.tr("Export spaces and pinned tabs"),
+                                 detail: L10n.tr("Save favorites and pinned tabs as a bookmarks file."),
+                                 trailing: { Button(L10n.tr("Export…")) { SidebarExport.run(store, in: NSApp.keyWindow) } })
                 SettingsCardDivider()
                 // Arc 1.176's Export Data (GitHub #1200).
-                SettingsPlainRow("Export spaces and tabs as text",
-                                 detail: "Save every space and its tabs as Markdown.",
-                                 trailing: { Button("Export Data") { SidebarExport.runDataExport(store, in: NSApp.keyWindow) } })
+                SettingsPlainRow(L10n.tr("Export spaces and tabs as text"),
+                                 detail: L10n.tr("Save every space and its tabs as Markdown."),
+                                 trailing: { Button(L10n.tr("Export Data")) { SidebarExport.runDataExport(store, in: NSApp.keyWindow) } })
             }
         }
     }
@@ -81,7 +81,7 @@ private struct DefaultBrowserBanner: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text("Cra isn’t your default browser.").font(.system(size: 13))
+            Text(L10n.tr("Cra isn’t your default browser.")).font(.system(size: 13))
             Button(action: action) {
                 Label(prompting ? "Confirm in the Dialog…" : "Make Cra your default", systemImage: "heart.fill")
                     .font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
@@ -123,18 +123,18 @@ private struct MemberCardColumn: View {
             HStack(spacing: 34) {
                 if let image = Self.render(card) {
                     ShareLink(item: Image(nsImage: image), message: Text(ShareCra.text),
-                              preview: SharePreview("My Cra card", image: Image(nsImage: image))) {
+                              preview: SharePreview(L10n.tr("My Cra card"), image: Image(nsImage: image))) {
                         Image(systemName: "square.and.arrow.up")
                     }
-                    .help("Share your card")
+                    .help(L10n.tr("Share your card"))
                 }
                 Button { save(card) } label: { Image(systemName: "square.and.arrow.down") }
-                    .help("Save your card as a picture")
+                    .help(L10n.tr("Save your card as a picture"))
                 Button { copy(card) } label: { Image(systemName: copied ? "checkmark" : "doc.on.doc") }
-                    .help("Copy your card")
+                    .help(L10n.tr("Copy your card"))
                 // Discussion #1585: a name of your own for the card, outside the card with the other actions.
                 Button { showingNameEditor = true } label: { Image(systemName: "pencil") }
-                    .help("Edit the name on your card")
+                    .help(L10n.tr("Edit the name on your card"))
                     .popover(isPresented: $showingNameEditor) {
                         MemberNameEditor(name: Binding(get: { store.settings.memberName },
                                                        set: { store.settings.memberName = $0 }),
@@ -189,16 +189,16 @@ private struct MemberNameEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Name on your card").font(.headline)
-            TextField("Full name", text: $draft, prompt: Text(macName))
+            Text(L10n.tr("Name on your card")).font(.headline)
+            TextField(L10n.tr("Full name"), text: $draft, prompt: Text(macName))
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 240)
             HStack {
-                Button("Reset") { name = nil; showing = false }
-                    .help("Use your macOS full name")
+                Button(L10n.tr("Reset")) { name = nil; showing = false }
+                    .help(L10n.tr("Use your macOS full name"))
                 Spacer()
-                Button("Cancel") { showing = false }
-                Button("Done") {
+                Button(L10n.tr("Cancel")) { showing = false }
+                Button(L10n.tr("Done")) {
                     let trimmed = draft.split(whereSeparator: \.isWhitespace).joined(separator: " ")
                     name = trimmed.isEmpty ? nil : trimmed
                     showing = false

@@ -21,7 +21,7 @@ struct MaxPane: View {
             VStack(alignment: .leading, spacing: 0) {
                 MaxBanner()
                 VStack(alignment: .leading, spacing: 0) {
-                    SettingsBlurb("Let Cra do more for you with Max, so you can do less. Power up your browsing with Apple Intelligence on this Mac and spend time on the things that matter — on or off screen.")
+                    SettingsBlurb(L10n.tr("Let Cra do more for you with Max, so you can do less. Power up your browsing with Apple Intelligence on this Mac and spend time on the things that matter — on or off screen."))
                         .padding(.top, 20)
                     // Arc's "Enable Max" with its button: Turn On All / Turn On Max / Turn Off Max, by how many are on.
                     SettingsCard {
@@ -31,7 +31,7 @@ struct MaxPane: View {
                                     .frame(width: 24, height: 24)
                                     .background(RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(Color(.sRGB, red: 0.22, green: 0.24, blue: 1)))
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("Enable Max").font(.system(size: 13))
+                                    Text(L10n.tr("Enable Max")).font(.system(size: 13))
                                     // Why the button and the switches below stay greyed, where they are pressed (#1964).
                                     if let reason = MaxMasterSwitch.reason(service.status) {
                                         Text(reason)
@@ -40,7 +40,7 @@ struct MaxPane: View {
                                             .maxReasonProbe(reason)
                                         if service.status.canOpenSettings {
                                             Button { service.openSystemSettings() } label: {
-                                                Text("Turn on Apple Intelligence in System Settings").font(.system(size: 11)).underline()
+                                                Text(L10n.tr("Turn on Apple Intelligence in System Settings")).font(.system(size: 11)).underline()
                                             }
                                             .buttonStyle(.link)
                                         }
@@ -70,13 +70,13 @@ struct MaxPane: View {
                     .padding(.top, 20)
                     SettingsFeatureCard {
                         // Arc's first Max row (MaxSettingsUnit.askOnPage), with its text.
-                        SettingsSwitchRow("Ask on Page",
-                                  detail: "Press Command + F on any page to ask a question and let Max answer it for you in seconds.",
+                        SettingsSwitchRow(L10n.tr("Ask on Page"),
+                                  detail: L10n.tr("Press Command + F on any page to ask a question and let Max answer it for you in seconds."),
                                   isOn: $store.settings.askOnPage, enabled: available) {
                     AskOnPagePicture()
                 }
                 SettingsCardDivider()
-                        SettingsSwitchRow("Tidy Tabs",
+                        SettingsSwitchRow(L10n.tr("Tidy Tabs"),
                                   detail: Text("Press the \(Image(nsImage: BroomGlyph.image).renderingMode(.template)) icon to let your Sidebar organize itself whenever you have six or more Today Tabs."),
                                   isOn: $store.settings.tidyTabs, enabled: available) {
                     TidyTabsPicture()
@@ -88,56 +88,56 @@ struct MaxPane: View {
                     InstantLinksPicture()
                 }
                 SettingsCardDivider()
-                SettingsSwitchRow("Tidy Tab Titles",
-                                  detail: "Have your tabs automatically renamed with tidier, shorter titles when you Pin them.",
+                SettingsSwitchRow(L10n.tr("Tidy Tab Titles"),
+                                  detail: L10n.tr("Have your tabs automatically renamed with tidier, shorter titles when you Pin them."),
                                   isOn: $store.settings.tidyTabTitles, enabled: available) {
                     TidyTabTitlesPicture()
                 }
                 SettingsCardDivider()
-                SettingsSwitchRow("Tidy Downloads",
-                                  detail: "Keep your many files more organized with smartly renamed downloads — and make them a little easier to find later.",
+                SettingsSwitchRow(L10n.tr("Tidy Downloads"),
+                                  detail: L10n.tr("Keep your many files more organized with smartly renamed downloads — and make them a little easier to find later."),
                                   isOn: $store.settings.tidyDownloads, enabled: available) {
                     TidyDownloadsPicture()
                 }
                 SettingsCardDivider()
                 // Cra's own: the folder ⌘-clicked links make (Settings ▸ Links ▸ "Group links you ⌘-click") named by Max.
-                SettingsSwitchRow("Tidy Group Names",
-                                  detail: "Folders from ⌘-clicked links are named after their tabs.",
+                SettingsSwitchRow(L10n.tr("Tidy Group Names"),
+                                  detail: L10n.tr("Folders from ⌘-clicked links are named after their tabs."),
                                   isOn: $store.settings.tidyGroupNames, enabled: available) {
                     TidyGroupNamesPicture()
                 }
                 SettingsCardDivider()
                 // Cra's own, after Dia, beside Tidy Group Names: a group in Today on Open folders on cards gets an emoji
                 // (GroupEmoji).
-                SettingsSwitchRow("Add emoji to new tab groups",
-                                  detail: "New tab groups get an emoji from their tab titles.",
+                SettingsSwitchRow(L10n.tr("Add emoji to new tab groups"),
+                                  detail: L10n.tr("New tab groups get an emoji from their tab titles."),
                                   isOn: $store.settings.groupEmoji, enabled: available) {
                     GroupEmojiPicture()
                 }
                 SettingsCardDivider()
                 // Cra's own, beside Tidy Group Names: a new group on Open folders on cards gets one of Dia's colors from its
                 // pages (GroupAutoColor).
-                SettingsSwitchRow("Add color to new tab groups",
-                                  detail: "New tab groups get a color that fits their pages.",
+                SettingsSwitchRow(L10n.tr("Add color to new tab groups"),
+                                  detail: L10n.tr("New tab groups get a color that fits their pages."),
                                   isOn: $store.settings.groupAutoColor, enabled: available) {
                     GroupAutoColorPicture()
                 }
                 SettingsCardDivider()
                 // Cra's own, after Safari's: pages checked in the background for what you described.
-                SettingsSwitchRow("Notify Me",
-                                  detail: "Cra watches a page for you and tells you when it changes.",
+                SettingsSwitchRow(L10n.tr("Notify Me"),
+                                  detail: L10n.tr("Cra watches a page for you and tells you when it changes."),
                                   isOn: $store.settings.notifyMe, enabled: available) {
                     NotifyMePicture()
                 } below: {
                     if store.settings.notifyMe, notifier.permission == .denied {
-                        Text("Notifications for Cra are turned off in System Settings, so matches will show in Cra only.")
+                        Text(L10n.tr("Notifications for Cra are turned off in System Settings, so matches will show in Cra only."))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 SettingsCardDivider()
-                SettingsSwitchRow("5-Second Previews",
-                                  detail: "Hover links on Google, X and Hacker News for a summary, or any link with Shift held.",
+                SettingsSwitchRow(L10n.tr("5-Second Previews"),
+                                  detail: L10n.tr("Hover links on Google, X and Hacker News for a summary, or any link with Shift held."),
                                   isOn: $store.settings.fiveSecondPreviews, enabled: available) {
                     FiveSecondPreviewsPicture()
                 }
@@ -190,14 +190,14 @@ private struct MaxFooter: View {
             }
             // The searches Instant Links makes are the one thing that leaves the Mac.
             if status == .available, instantLinks {
-                Text("Instant Links sends what it searches for to your search engine, as a search would.")
+                Text(L10n.tr("Instant Links sends what it searches for to your search engine, as a search would."))
                     .font(.system(size: 12)).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
             // Arc says Max sends data to its AI partners; here only what you ask ChatGPT leaves, to its site.
             if chatGPT {
-                Text("ChatGPT in the Command Bar sends what you ask to chatgpt.com, as opening the page would.")
+                Text(L10n.tr("ChatGPT in the Command Bar sends what you ask to chatgpt.com, as opening the page would."))
                     .font(.system(size: 12)).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -471,7 +471,7 @@ private struct TidyGroupNamesPicture: View {
             HStack(spacing: 4) {
                 Image(systemName: "folder.fill").font(.system(size: 6.5)).foregroundStyle(ink)
                 Text("Group 1").font(.system(size: 5.5)).strikethrough().foregroundStyle(ink.opacity(0.55)).fixedSize()
-                Text("Lisbon Trip").font(.system(size: 6, weight: .medium)).foregroundStyle(ink).fixedSize()
+                Text(L10n.tr("Lisbon Trip")).font(.system(size: 6, weight: .medium)).foregroundStyle(ink).fixedSize()
             }
             .padding(.horizontal, 5).padding(.vertical, 3)
             .background(Capsule().fill(Color.white))
@@ -495,7 +495,7 @@ private struct GroupAutoColorPicture: View {
                         Circle().fill(c).frame(width: 4, height: 4)
                     }
                 }
-                Text("Lisbon Trip").font(.system(size: 6, weight: .semibold)).foregroundStyle(blue).lineLimit(1).fixedSize()
+                Text(L10n.tr("Lisbon Trip")).font(.system(size: 6, weight: .semibold)).foregroundStyle(blue).lineLimit(1).fixedSize()
                 Image(systemName: "chevron.down").font(.system(size: 4, weight: .black)).foregroundStyle(blue)
             }
             .padding(.horizontal, 5).padding(.vertical, 3)
@@ -510,7 +510,7 @@ private struct GroupEmojiPicture: View {
             Color(red: 0.96, green: 0.76, blue: 0.42)
             HStack(spacing: 3) {
                 Text("✈️").font(.system(size: 7))
-                Text("Weekend in Rome").font(.system(size: 6, weight: .semibold)).foregroundStyle(Color.black.opacity(0.8))
+                Text(L10n.tr("Weekend in Rome")).font(.system(size: 6, weight: .semibold)).foregroundStyle(Color.black.opacity(0.8))
                     .lineLimit(1).fixedSize()
                 Image(systemName: "chevron.down").font(.system(size: 4, weight: .black)).foregroundStyle(Color.black.opacity(0.35))
             }

@@ -465,7 +465,7 @@ final class NowPlayingTrayView: NSView {
         words.isEnabled = false
         menu.addItem(words)
         menu.addItem(.separator())
-        let openItem = NSMenuItem(title: "Open Handoff Window", action: #selector(AgentCardHandoffOpen.openHandoff(_:)), keyEquivalent: "")
+        let openItem = NSMenuItem(title: L10n.tr("Open Handoff Window"), action: #selector(AgentCardHandoffOpen.openHandoff(_:)), keyEquivalent: "")
         let openTarget = AgentCardHandoffOpen(tab: card.tab)
         openItem.target = openTarget
         openItem.representedObject = openTarget

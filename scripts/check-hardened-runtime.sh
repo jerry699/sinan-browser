@@ -15,7 +15,12 @@ cd "$(dirname "$0")/.."
 fail=0
 checked=0
 while IFS= read -r -d '' bin; do
-  claimed="$(codesign -d --entitlements - --xml "$bin" 2>/dev/null | plutil -convert json -o - - 2>/dev/null || true)"
+  # 司南（fork）：a binary signed without entitlements (the Alerts helpers) gives codesign nothing to print, and
+  # macOS 15's plutil answers empty input with its error on stdout (macOS 26: stderr), where the Python below read it
+  # as JSON and stopped the check. Nothing printed is "claims nothing".
+  xml="$(codesign -d --entitlements - --xml "$bin" 2>/dev/null || true)"
+  claimed=""
+  [ -z "$xml" ] || claimed="$(printf '%s' "$xml" | plutil -convert json -o - - 2>/dev/null || true)"
   keys="$(python3 -I -c 'import json,sys
 d = json.loads(sys.argv[1] or "{}")
 print(" ".join(sorted(k for k, v in d.items() if k.startswith("com.apple.security.cs.") and v is True)))' "$claimed")"

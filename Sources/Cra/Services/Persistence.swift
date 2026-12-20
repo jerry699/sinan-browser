@@ -46,13 +46,32 @@ enum AppPaths {
     }
     /// The data folder without CRA_DATA_DIR. The dev bundle must still stay out of the signed application's profile
     /// when opened directly.
+    /// 司南: the installed app's data folder carries the brand now — a one-time rename migrates an existing "Cra" folder
+    /// (models, history, tidy memory, the Chromium profile) before anything opens a file here (see `migrated`).
     static var defaultSupportDir: URL {
-        let folder = Bundle.main.bundleIdentifier == "dk.kildahl.cra.dev" ? "CraDev" : "Cra"
+        let folder = Bundle.main.bundleIdentifier == "dk.kildahl.cra.dev" ? "CraDev" : "司南"
         return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent(folder, isDirectory: true)
     }
+    /// 司南: with no folder of the brand's name yet and an old "Cra" one beside it, moves that one over. A failed move
+    /// keeps the old folder. A CRA_DATA_DIR instance and the dev bundle keep the folder they were given.
+    private static func migrated(_ base: URL) -> URL {
+        guard ProcessInfo.processInfo.environment["CRA_DATA_DIR"].flatMap({ $0.isEmpty ? nil : $0 }) == nil,
+              Bundle.main.bundleIdentifier != "dk.kildahl.cra.dev" else { return base }
+        let legacy = base.deletingLastPathComponent().appendingPathComponent("Cra", isDirectory: true)
+        guard !FileManager.default.fileExists(atPath: base.path),
+              FileManager.default.fileExists(atPath: legacy.path) else { return base }
+        do {
+            try FileManager.default.moveItem(at: legacy, to: base)
+            NSLog("Cra: migrated data folder Cra -> 司南")
+            return base
+        } catch {
+            NSLog("Cra: data-folder migration failed (\(error.localizedDescription)); staying on Cra")
+            return legacy
+        }
+    }
     static let supportDir: URL = {
-        let base = configuredSupportDir
+        let base = migrated(configuredSupportDir)
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
         // Through any symbolic link, as Chromium names its user data folder: a folder moved to another disk with a
         // link left in its place made every profile but Default fail to load (#906).

@@ -240,14 +240,14 @@ private final class LibraryRailView: NSView {
         for b in buttons { b.show(selected: b.page == page, picked: picked, dark: colors.isDark, tones: tones) }
         if back == nil {
             let b = SidebarGlyphButton(symbol: "arrow.left", size: 32, height: 32, iconSize: 16, weight: .medium,
-                                       help: "Exit the Library (Esc)", colors: colors) { [weak self] in self?.onBack() }
+                                       help: L10n.tr("Exit the Library (Esc)"), colors: colors) { [weak self] in self?.onBack() }
             addSubview(b)
             back = b
         }
         if gift == nil {
             // Arc's gift beside its back arrow, drawn as that arrow is.
             let b = SidebarGlyphButton(symbol: "gift", size: 32, height: 32, iconSize: 16, weight: .medium,
-                                       help: "Share Cra with a friend", colors: colors) { [weak self] in self?.onGift() }
+                                       help: L10n.tr("Share Cra with a friend"), colors: colors) { [weak self] in self?.onGift() }
             addSubview(b)
             gift = b
         }
@@ -549,7 +549,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         menuGlyph.imageScaling = .scaleNone
         menuGlyph.frame = NSRect(x: 8.5, y: 0, width: 18, height: 36)
         menuButton.addSubview(menuGlyph)
-        filterLabel.stringValue = "Filter"
+        filterLabel.stringValue = L10n.tr("Filter")
         menuButton.addSubview(filterLabel)
         menuButton.setAccessibilityElement(true)
         menuButton.setAccessibilityRole(.button)
@@ -1168,10 +1168,10 @@ private final class LibraryItemCell: NSView, NSDraggingSource {
     /// An archived tab's hover buttons (Arc 1.172.1): the bin removes it from the archive, the
     /// curved arrow brings it back.
     private var remove: (() -> Void)?
-    private let binButton = LibraryRowAction(symbol: "trash", label: "Delete")
-    private let restoreButton = LibraryRowAction(symbol: "arrow.uturn.backward", label: "Restore")
+    private let binButton = LibraryRowAction(symbol: "trash", label: L10n.tr("Delete"))
+    private let restoreButton = LibraryRowAction(symbol: "arrow.uturn.backward", label: L10n.tr("Restore"))
     /// A download's ••• on hover (Arc 1.17x, #649): Arc's row menu from a click, as a right-click gives it.
-    private let moreButton = LibraryRowAction(symbol: "ellipsis", label: "More", weight: .semibold)
+    private let moreButton = LibraryRowAction(symbol: "ellipsis", label: L10n.tr("More"), weight: .semibold)
     private var listed: DownloadHistory.Listed?
     private var downAt: NSPoint?
     private var hovering = false { didSet { if hovering != oldValue { refreshHover(); needsLayout = true } } }

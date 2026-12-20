@@ -9,8 +9,8 @@ struct CommandLineRow: View {
     @State private var report: MCPCommandLineSetup.Report?
 
     var body: some View {
-        SettingsPlainRow("The cra command",
-                         detail: "Lets agents without MCP drive Cra from the shell.") {
+        SettingsPlainRow(L10n.tr("The cra command"),
+                         detail: L10n.tr("Lets agents without MCP drive Cra from the shell.")) {
             Button(word) { install() }
                 .disabled(state == .current)
         } below: {

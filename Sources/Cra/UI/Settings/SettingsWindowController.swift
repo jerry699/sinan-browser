@@ -289,8 +289,8 @@ struct SettingsRoot: View {
             }
             .buttonStyle(.plain)
             .keyboardShortcut("f", modifiers: .command)
-            .help("Search Settings (⌘F)")
-            .accessibilityLabel("Search Settings")
+            .help(L10n.tr("Search Settings (⌘F)"))
+            .accessibilityLabel(L10n.tr("Search Settings"))
             .padding(.trailing, 8)
         }
         .ignoresSafeArea(.container, edges: .top)

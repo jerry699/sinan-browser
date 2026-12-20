@@ -91,7 +91,7 @@ struct IconPane: View {
         }
         return VStack(spacing: 2) {
             IconArt(image: icons.dockLook(for: current), canvas: previewCanvas)
-            Text("CURRENT ICON").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.settingsAccent)
+            Text(L10n.tr("CURRENT ICON")).font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.settingsAccent)
             Text(name).font(.system(size: 14, weight: .semibold))
             Text(detail).font(.system(size: 11)).foregroundStyle(.secondary)
         }
@@ -290,7 +290,7 @@ private struct IconRow<Trailing: View>: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(name).font(.system(size: 14, weight: .semibold))
                         if selected {
-                            Text("CURRENT ICON").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.settingsAccent)
+                            Text(L10n.tr("CURRENT ICON")).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.settingsAccent)
                         }
                     }
                     .padding(.leading, 8)

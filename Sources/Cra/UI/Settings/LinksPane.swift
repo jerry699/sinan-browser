@@ -13,7 +13,7 @@ struct LinksPane: View {
             VStack(alignment: .leading, spacing: 0) {
                 LinksHero()
                 VStack(alignment: .leading, spacing: 0) {
-                    SettingsBlurb("Little Window is a smaller, simpler window. It’s perfect for quick lookups and reading funny tweets your friends send you.")
+                    SettingsBlurb(L10n.tr("Little Window is a smaller, simpler window. It’s perfect for quick lookups and reading funny tweets your friends send you."))
                         .padding(.top, 24)
                     // Arc's Little Window switches, each with a picture of what it does (Victor, 30 Nov 2026).
                     SettingsFeatureCard {
@@ -24,26 +24,26 @@ struct LinksPane: View {
                         SettingsCardDivider()
                         // Arc: "Open Little Arc when clicking on links with ⌥⌘ held" (#373), on by default as Arc's (#1771).
                         // Off, a ⌘⌥-click opens Split View (#298).
-                        SettingsSwitchRow("Open Little Window when clicking on links with ⌥⌘ held",
-                                          detail: "⌥⌘-click opens a link in a Little Window, not Split View.",
+                        SettingsSwitchRow(L10n.tr("Open Little Window when clicking on links with ⌥⌘ held"),
+                                          detail: L10n.tr("⌥⌘-click opens a link in a Little Window, not Split View."),
                                           isOn: $store.settings.littleWindowOnOptionCommandClick) { SettingsArt.littleWindowOptionCommandClick }
                         SettingsCardDivider()
-                        SettingsSwitchRow("Links from other apps open in Little Window",
-                                          detail: "Links from other apps open in a Little Window.",
+                        SettingsSwitchRow(L10n.tr("Links from other apps open in Little Window"),
+                                          detail: L10n.tr("Links from other apps open in a Little Window."),
                                           isOn: $store.settings.openExternalLinksInLittleWindow) { SettingsArt.externalLinksLittleWindow }
                         SettingsCardDivider()
                         // Not in Arc (GitHub #435): the toolbar floats over the page (ToolbarAutoHide.littleWindowFloats).
-                        SettingsSwitchRow("Hide the Little Window toolbar until you need it",
-                                          detail: "The toolbar slides in when the pointer reaches the top.",
+                        SettingsSwitchRow(L10n.tr("Hide the Little Window toolbar until you need it"),
+                                          detail: L10n.tr("The toolbar slides in when the pointer reaches the top."),
                                           isOn: $store.settings.autoHideLittleWindowToolbar) { SettingsArt.autoHideLittleWindowToolbar }
                         SettingsCardDivider()
                         // Arc: "Archive Little Arcs after:" 1 hour, 6 hours (default), 12 hours.
                         // Its picture, not text among the card's pictures (Victor, 11 Dec 2026).
-                        SettingsFeatureRow("Archive Little Windows after",
-                                           detail: "Unused Little Windows close after this long.",
+                        SettingsFeatureRow(L10n.tr("Archive Little Windows after"),
+                                           detail: L10n.tr("Unused Little Windows close after this long."),
                                            picture: { SettingsArt.littleWindowArchive },
                                            trailing: {
-                                               Picker("Archive Little Windows after", selection: $store.settings.littleWindowArchiveAfter) {
+                                               Picker(L10n.tr("Archive Little Windows after"), selection: $store.settings.littleWindowArchiveAfter) {
                                                    ForEach(LittleWindowArchive.allCases, id: \.self) { Text($0.label).tag($0) }
                                                }
                                                .labelsHidden().fixedSize()
@@ -53,57 +53,57 @@ struct LinksPane: View {
 
                     SettingsRule().padding(.top, 24)
 
-                    SettingsBlurb("Peek is a way to preview a link without opening a new tab. It’s perfect for quickly looking at a link from an email, news article, or tweet.")
+                    SettingsBlurb(L10n.tr("Peek is a way to preview a link without opening a new tab. It’s perfect for quickly looking at a link from an email, news article, or tweet."))
                         .padding(.top, 24)
                     SettingsFeatureCard {
-                        SettingsSwitchRow("Open a Peek window when clicking on links with Shift held",
-                                          detail: "⇧-click opens a link in a Peek over the page.",
+                        SettingsSwitchRow(L10n.tr("Open a Peek window when clicking on links with Shift held"),
+                                          detail: L10n.tr("⇧-click opens a link in a Peek over the page."),
                                           isOn: $store.settings.peekOnShiftClick) { SettingsArt.peekOnShiftClick }
                         SettingsCardDivider()
-                        SettingsSwitchRow("Open a Peek window when clicking on links to other sites",
-                                          detail: "Links to other sites from pinned tabs open in a Peek.",
+                        SettingsSwitchRow(L10n.tr("Open a Peek window when clicking on links to other sites"),
+                                          detail: L10n.tr("Links to other sites from pinned tabs open in a Peek."),
                                           isOn: $store.settings.peekLinksToOtherSites) { SettingsArt.peekLinksToOtherSites }
                         // Cra's addition (#12), only while the switch above is on (SettingsGate).
                         if SettingsGate.peekInEveryTab.isOpen(SettingsGate.State(settings: store.settings)) {
                             SettingsCardDivider()
-                            SettingsSwitchRow("Peek at links to other sites in every tab",
-                                              detail: "Today’s tabs open other sites’ links in a Peek too.",
+                            SettingsSwitchRow(L10n.tr("Peek at links to other sites in every tab"),
+                                              detail: L10n.tr("Today’s tabs open other sites’ links in a Peek too."),
                                               isOn: $store.settings.peekInEveryTab) { SettingsArt.peekInEveryTab }
                         }
                         SettingsCardDivider()
                         // Not in Arc (GitHub #380): off by default, Expand makes a new tab as in Arc.
-                        SettingsSwitchRow("⌘-click Expand opens in the tab",
-                                          detail: "⌘-click Expand to open the page in the tab you peeked from.",
+                        SettingsSwitchRow(L10n.tr("⌘-click Expand opens in the tab"),
+                                          detail: L10n.tr("⌘-click Expand to open the page in the tab you peeked from."),
                                           isOn: $store.settings.peekExpandInSourceTab) { SettingsArt.peekExpandInSourceTab }
                         SettingsCardDivider()
                         // Not in Arc (GitHub #493): the Peek's bar floats over its page (ToolbarAutoHide.peekFloats).
-                        SettingsSwitchRow("Hide the Peek toolbar until you need it",
-                                          detail: "The Peek’s toolbar slides in when the pointer reaches the top.",
+                        SettingsSwitchRow(L10n.tr("Hide the Peek toolbar until you need it"),
+                                          detail: L10n.tr("The Peek’s toolbar slides in when the pointer reaches the top."),
                                           isOn: $store.settings.autoHidePeekToolbar) { SettingsArt.autoHidePeekToolbar }
                     }
                     .padding(.top, 20)
 
                     // Not in Arc (GitHub #498, Discussion #1050): all off by default, a split holds Arc's four panes and a middle
                     // click opens a tab behind the page.
-                    SettingsHeader("Split View").padding(.top, 20)
+                    SettingsHeader(L10n.tr("Split View")).padding(.top, 20)
                     SettingsFeatureCard {
-                        SettingsSwitchRow("Middle-click a link in a split to add a pane",
-                                          detail: "Middle-click a link in a split to open a new pane.",
+                        SettingsSwitchRow(L10n.tr("Middle-click a link in a split to add a pane"),
+                                          detail: L10n.tr("Middle-click a link in a split to open a new pane."),
                                           isOn: $store.settings.splitMiddleClickAddsPane) { SettingsArt.splitMiddleClickAddsPane }
                         SettingsCardDivider()
-                        SettingsSwitchRow("More than four panes in a split",
+                        SettingsSwitchRow(L10n.tr("More than four panes in a split"),
                                           detail: "Up to \(SplitPaneLimit.more) panes in a split, not Arc’s four.",
                                           isOn: $store.settings.splitMorePanes) { SettingsArt.splitMorePanes }
                         SettingsCardDivider()
                         // Not in Arc (Discussion #1050), off by default: Arc's splits are one row or one column.
-                        SettingsSwitchRow("Show four panes as a grid",
-                                          detail: "Four panes show two by two, not in one row.",
+                        SettingsSwitchRow(L10n.tr("Show four panes as a grid"),
+                                          detail: L10n.tr("Four panes show two by two, not in one row."),
                                           isOn: $store.settings.splitGrid) { SettingsArt.splitGrid }
                         SettingsCardDivider()
                         // Not in Arc (after a split Joyce sent on X), on by default (Victor, 8 Dec 2026): Arc's splits are one
                         // row or one column, and a drop on a pane's top or bottom replaces it.
-                        SettingsSwitchRow("Stack panes in a split",
-                                          detail: "Drop a tab on a pane’s top or bottom edge to stack it.",
+                        SettingsSwitchRow(L10n.tr("Stack panes in a split"),
+                                          detail: L10n.tr("Drop a tab on a pane’s top or bottom edge to stack it."),
                                           isOn: $store.settings.splitStacks) { SettingsArt.splitStacks }
                     }
                 }

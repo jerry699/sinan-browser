@@ -492,7 +492,7 @@ struct SpaceImageTab: View {
                 } else {
                     VStack(spacing: 6) {
                         Image(systemName: "photo.badge.plus").font(.system(size: 22, weight: .regular)).foregroundStyle(.secondary)
-                        Text("Drop a PNG or SVG here").font(.system(size: 12)).foregroundStyle(.secondary)
+                        Text(L10n.tr("Drop a PNG or SVG here")).font(.system(size: 12)).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -514,7 +514,7 @@ struct SpaceImageTab: View {
             }
             if current != nil, let onTint {
                 // In the theme's ink, as the symbols are; a one-colour picture starts that way.
-                Toggle("Tint with theme", isOn: Binding(get: { tintOn ?? tinted }, set: { tintOn = $0; onTint($0) }))
+                Toggle(L10n.tr("Tint with theme"), isOn: Binding(get: { tintOn ?? tinted }, set: { tintOn = $0; onTint($0) }))
                     .toggleStyle(.checkbox).font(.system(size: 12))
             }
             Text(failed ? "That file isn't a picture Cra can read."

@@ -111,7 +111,7 @@ final class RiseHomeView: HomeDesignView {
         glyph.imageScaling = .scaleNone
         bar.addSubview(glyph)
         placeholderLabel.font = .systemFont(ofSize: 17, weight: .medium)
-        placeholderLabel.stringValue = "Search or enter address"
+        placeholderLabel.stringValue = L10n.tr("Search or enter address")
         placeholderLabel.lineBreakMode = .byTruncatingTail
         bar.addSubview(placeholderLabel)
         scopePill.wantsLayer = true
@@ -131,7 +131,7 @@ final class RiseHomeView: HomeDesignView {
             v.isHidden = true
             bar.addSubview(v)
         }
-        chip.title = "Open a tab or file"
+        chip.title = L10n.tr("Open a tab or file")
         chip.onPress = { [weak self] in self?.chipMenu() }
         bar.addSubview(chip)
         mic.kind = .mic
@@ -139,7 +139,7 @@ final class RiseHomeView: HomeDesignView {
         mic.toolTip = "Dictate"
         mic.onPress = { [weak self] in self?.dictate() }
         bar.addSubview(mic)
-        go.title = "Go"
+        go.title = L10n.tr("Go")
         go.onPress = { [weak self] in self?.goPressed() }
         mic.squared = true
         bar.addSubview(go)
@@ -399,7 +399,7 @@ final class RiseHomeView: HomeDesignView {
     private func syncGo() {
         setPlaceholder(search?.controller.scope == nil ? "Search or enter address" : search?.controller.placeholder ?? "")
         guard let c = search?.controller, c.isOpen else {
-            go.title = "Go"
+            go.title = L10n.tr("Go")
             go.enabled = false
             setGlyph(.symbol("magnifyingglass"))
             for v in [scopePill, scopeHint, scopeKey, scopeOr, scopeSpaceKey, infoBadge] as [NSView] { v.isHidden = true }
@@ -577,7 +577,7 @@ final class RiseHomeView: HomeDesignView {
                     menu.addItem(back)
                 }
                 // #1920, not in Arc: this space's row apart from the others'.
-                let own = NSMenuItem(title: "Sites for This Space Only", action: #selector(toggleOwnSites), keyEquivalent: "")
+                let own = NSMenuItem(title: L10n.tr("Sites for This Space Only"), action: #selector(toggleOwnSites), keyEquivalent: "")
                 own.target = self
                 own.indentationLevel = 1
                 own.state = extras.ownSites ? .on : .off
@@ -600,11 +600,11 @@ final class RiseHomeView: HomeDesignView {
         let menu = pageMenu()
         // An incognito or Blank Window's space has a theme of its own that isn't edited, and no background.
         if !extras.isPrivate {
-            let theme = NSMenuItem(title: "Edit Theme…", action: #selector(editThemeFromMenu), keyEquivalent: "")
+            let theme = NSMenuItem(title: L10n.tr("Edit Theme…"), action: #selector(editThemeFromMenu), keyEquivalent: "")
             theme.target = self
             theme.image = NSImage(systemSymbolName: "paintbrush.pointed", accessibilityDescription: nil)
             menu.insertItem(theme, at: 0)
-            let background = NSMenuItem(title: "Background", action: nil, keyEquivalent: "")
+            let background = NSMenuItem(title: L10n.tr("Background"), action: nil, keyEquivalent: "")
             background.image = NSImage(systemSymbolName: "photo", accessibilityDescription: nil)
             background.submenu = backgroundMenu()
             menu.insertItem(background, at: 1)
@@ -631,7 +631,7 @@ final class RiseHomeView: HomeDesignView {
             menu.addItem(item)
         }
         menu.addItem(.separator())
-        let choose = NSMenuItem(title: "Choose a Picture…", action: #selector(chooseBackgroundPicture), keyEquivalent: "")
+        let choose = NSMenuItem(title: L10n.tr("Choose a Picture…"), action: #selector(chooseBackgroundPicture), keyEquivalent: "")
         choose.target = self
         menu.addItem(choose)
         return menu

@@ -44,14 +44,14 @@ struct AgentsPane: View {
                         }
                         if card.more > 0 {
                             agentPill { Text("+\(card.more) more").foregroundStyle(.secondary) }
-                                .help("Every agent you answered is listed under Agents that asked.")
+                                .help(L10n.tr("Every agent you answered is listed under Agents that asked."))
                         }
                     }
                     .padding(.top, 3)
                 }
             }
             Spacer(minLength: 8)
-            Toggle("Allow local agents to control Cra", isOn: Binding(get: { server.enabled }, set: { server.setEnabled($0) }))
+            Toggle(L10n.tr("Allow local agents to control Cra"), isOn: Binding(get: { server.enabled }, set: { server.setEnabled($0) }))
                 .toggleStyle(.switch).labelsHidden().padding(.trailing, 6)
         }
         .padding(16)
@@ -109,9 +109,9 @@ struct AgentsPane: View {
     @ViewBuilder private var profilesNote: some View {
         let access = server.profileAccess
         if access.isLimited && !access.allowsAny(of: [nil] + store.profiles.map(\.id)) {
-            SettingsFootnote("Agents can’t use any profile until you choose one.")
+            SettingsFootnote(L10n.tr("Agents can’t use any profile until you choose one."))
         } else if access.isLimited {
-            SettingsFootnote("Agents can’t see the other profiles. Claude in Chrome pauses until All Profiles is on.")
+            SettingsFootnote(L10n.tr("Agents can’t see the other profiles. Claude in Chrome pauses until All Profiles is on."))
         }
     }
 
@@ -120,68 +120,68 @@ struct AgentsPane: View {
     @ViewBuilder private var access: some View {
         let on = server.enabled
         if !SettingsGate.agentScripts.isOpen(SettingsGate.State(settings: store.settings, localAgents: on)) {
-            SettingsFootnote("What agents may do shows here once you allow local agents to control Cra.")
+            SettingsFootnote(L10n.tr("What agents may do shows here once you allow local agents to control Cra."))
         } else {
         SettingsFeatureCard {
-            SettingsSwitchRow("Let agents run JavaScript in pages",
-                              detail: "Scripts can read pages, passwords, network bodies, headers and mocks.",
+            SettingsSwitchRow(L10n.tr("Let agents run JavaScript in pages"),
+                              detail: L10n.tr("Scripts can read pages, passwords, network bodies, headers and mocks."),
                               isOn: Binding(get: { server.allowsScripts }, set: { server.allowsScripts = $0 }), enabled: on) {
                 AgentsArt.scripts
             }
             SettingsCardDivider()
-            SettingsSwitchRow("Let agents read your history",
-                              detail: "Agents can search your history, not only open tabs.",
+            SettingsSwitchRow(L10n.tr("Let agents read your history"),
+                              detail: L10n.tr("Agents can search your history, not only open tabs."),
                               isOn: Binding(get: { server.allowsHistory }, set: { server.allowsHistory = $0 }), enabled: on) {
                 AgentsArt.history
             }
             SettingsCardDivider()
-            SettingsSwitchRow("Approve local agents without asking",
-                              detail: "Any program on this Mac can use Cra right away, without asking you first.",
+            SettingsSwitchRow(L10n.tr("Approve local agents without asking"),
+                              detail: L10n.tr("Any program on this Mac can use Cra right away, without asking you first."),
                               isOn: Binding(get: { server.approvesAgents }, set: { server.approvesAgents = $0 }), enabled: on) {
                 AgentsArt.approvesAgents
             }
             SettingsCardDivider()
             // Discussion #862: agents think for seconds between steps.
-            SettingsFeatureRow("Keep an agent on screen for",
-                               detail: "How long the agent’s cursor and face stay after its last step.",
+            SettingsFeatureRow(L10n.tr("Keep an agent on screen for"),
+                               detail: L10n.tr("How long the agent’s cursor and face stay after its last step."),
                                picture: { AgentsArt.linger }) {
-                Picker("Keep an agent on screen for", selection: Binding(get: { server.linger }, set: { server.linger = $0 })) {
+                Picker(L10n.tr("Keep an agent on screen for"), selection: Binding(get: { server.linger }, set: { server.linger = $0 })) {
                     ForEach(MCPAgentPresence.Linger.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .labelsHidden().fixedSize().disabled(!on)
             }
             SettingsCardDivider()
             // Arc never had an agent, so this is off until turned on (MCPAgentPresence.PageGlow).
-            SettingsSwitchRow("Glow on the page an agent controls",
-                              detail: "The page an agent works in glows softly at its edges while the agent works.",
+            SettingsSwitchRow(L10n.tr("Glow on the page an agent controls"),
+                              detail: L10n.tr("The page an agent works in glows softly at its edges while the agent works."),
                               isOn: Binding(get: { server.pageGlow }, set: { server.pageGlow = $0 }), enabled: on) {
                 AgentsArt.glow
             }
             SettingsCardDivider()
             // #1557 (msilikale05): off, agents work out of sight, as before.
-            SettingsSwitchRow("Show what agents do",
-                              detail: "Pages an agent opens show as tabs, so you can watch it work.",
+            SettingsSwitchRow(L10n.tr("Show what agents do"),
+                              detail: L10n.tr("Pages an agent opens show as tabs, so you can watch it work."),
                               isOn: Binding(get: { server.showsWork }, set: { server.showsWork = $0 }), enabled: on) {
                 AgentsArt.showsWork
             }
             // Discussion #1123's marks (Toni Biočić), each its own setting, off until turned on: with them off, as before.
             SettingsCardDivider()
-            SettingsSwitchRow("Show the pill only on pages the agent works in",
-                              detail: "Each page an agent works in gets its own pill.",
+            SettingsSwitchRow(L10n.tr("Show the pill only on pages the agent works in"),
+                              detail: L10n.tr("Each page an agent works in gets its own pill."),
                               isOn: Binding(get: { server.pillPerPage }, set: { server.pillPerPage = $0 }), enabled: on) {
                 AgentsArt.pillPerPage
             }
             SettingsCardDivider()
-            SettingsSwitchRow("Agent card in the sidebar",
-                              detail: "A sidebar card shows what the agent is doing. Click it to go there.",
+            SettingsSwitchRow(L10n.tr("Agent card in the sidebar"),
+                              detail: L10n.tr("A sidebar card shows what the agent is doing. Click it to go there."),
                               isOn: Binding(get: { server.agentCard }, set: { server.agentCard = $0 }), enabled: on) {
                 AgentsArt.agentCard
             }
             SettingsCardDivider()
-            SettingsFeatureRow("Mark in the sidebar",
-                               detail: "How the sidebar marks the tabs an agent works in, besides its face.",
+            SettingsFeatureRow(L10n.tr("Mark in the sidebar"),
+                               detail: L10n.tr("How the sidebar marks the tabs an agent works in, besides its face."),
                                picture: { AgentsArt.sidebarMark }) {
-                Picker("Mark in the sidebar", selection: Binding(get: { server.sidebarMark }, set: { server.sidebarMark = $0 })) {
+                Picker(L10n.tr("Mark in the sidebar"), selection: Binding(get: { server.sidebarMark }, set: { server.sidebarMark = $0 })) {
                     ForEach(MCPAgentPresence.SidebarMark.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .labelsHidden().fixedSize().disabled(!on)

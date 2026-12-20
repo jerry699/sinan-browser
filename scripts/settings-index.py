@@ -119,13 +119,13 @@ def entries():
             # 司南（fork）：每个 mark 同时带出它的中文（title_zh），行再带 detail_zh
             marks = []
             for m in HEADER.finditer(src):
-                marks.append((m.start(), "header", text(m.group(1)), m.end(), zh(m.group(1), bool(m.group(1)))))
+                marks.append((m.start(), "header", text(m.group(2)), m.end(), zh(m.group(2), bool(m.group(1)))))
             for m in ROW.finditer(src):
-                marks.append((m.start(), "row", text(m.group(1)), m.end(), zh(m.group(1), bool(m.group(1)))))
+                marks.append((m.start(), "row", text(m.group(2)), m.end(), zh(m.group(2), bool(m.group(1)))))
             for m in TARGET.finditer(src):
-                marks.append((m.start(), "row", text(m.group(1)), m.end(), zh(m.group(1), bool(m.group(1)))))
+                marks.append((m.start(), "row", text(m.group(2)), m.end(), zh(m.group(2), bool(m.group(1)))))
             for m in LABEL.finditer(src):
-                marks.append((m.start(), "label", text(m.group(1)), m.end(), zh(m.group(1), bool(m.group(1)))))
+                marks.append((m.start(), "label", text(m.group(2)), m.end(), zh(m.group(2), bool(m.group(1)))))
             marks.sort()
             section_zh = ""
             for i, (start, kind, title, end, title_zh) in enumerate(marks):
@@ -154,7 +154,8 @@ def entries():
                 seen.add(key)
                 # A kit row marks itself; a plain button or switch is found through its section's header.
                 # 司南（fork）：中文附着在行上（local），供中文查询命中
-                local = " ".join(x for x in (title_zh, detail_zh, section_zh, ZH.get(TAB_TITLES.get(tab, "")), "")) if (title_zh or detail_zh or section_zh) else ""
+                local = " ".join(x for x in (title_zh, detail_zh, section_zh,
+                                             ZH.get(TAB_TITLES.get(tab.partition("/")[0], ""), "")) if x)
                 out.append((tab, section, title, detail, kind == "row", local))
     return out
 

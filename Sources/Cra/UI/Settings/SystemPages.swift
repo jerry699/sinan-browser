@@ -27,7 +27,7 @@ struct SystemAboutPage: View {
                             Text("Cra \(Self.version)").font(.system(size: 14, weight: .semibold))
                         }
                         .buttonStyle(.plain)
-                        .help("Copy the Cra version")
+                        .help(L10n.tr("Copy the Cra version"))
                         .editorPointer(.link)
                         Text(EngineVersion.label(chromium: CraEngineRuntime.chromiumVersion()))
                             .font(.system(size: 12)).foregroundStyle(.secondary)
@@ -40,27 +40,27 @@ struct SystemAboutPage: View {
             }
             .settingsSearchTarget("About")
 
-            SettingsHeader("Updates").padding(.top, 20)
+            SettingsHeader(L10n.tr("Updates")).padding(.top, 20)
             SettingsFeatureCard {
                 // Arc's General ▸ "Automatically update my Arc".
-                SettingsToggleRow("Automatically update Cra",
-                                  detail: "Download updates in the background and install them on restart.",
+                SettingsToggleRow(L10n.tr("Automatically update Cra"),
+                                  detail: L10n.tr("Download updates in the background and install them on restart."),
                                   isOn: $updater.automaticallyUpdates)
                     .disabled(!updater.isAvailable).opacity(updater.isAvailable ? 1 : 0.5)
                 SettingsCardDivider()
                 SettingsCardRow {
                     HStack(spacing: 8) {
-                        Button("Check for Updates…") { updater.checkForUpdates(nil) }
+                        Button(L10n.tr("Check for Updates…")) { updater.checkForUpdates(nil) }
                             .disabled(!updater.isAvailable)
                         Text(updater.lastCheckSummary).font(.system(size: 11)).foregroundStyle(.secondary)
                     }
                 } trailing: { EmptyView() }
                 SettingsCardDivider()
                 // GitHub #476, not in Arc: a version that breaks something stays on New until it's fixed.
-                SettingsPlainRow("Update channel",
-                                 detail: "New gets each version first. Stable gets it once it has held up.",
+                SettingsPlainRow(L10n.tr("Update channel"),
+                                 detail: L10n.tr("New gets each version first. Stable gets it once it has held up."),
                                  trailing: {
-                                     Picker("Update channel", selection: $updater.channel) {
+                                     Picker(L10n.tr("Update channel"), selection: $updater.channel) {
                                          ForEach(UpdateChannel.allCases, id: \.self) { Text($0.title).tag($0) }
                                      }
                                      .labelsHidden().fixedSize()
@@ -80,25 +80,25 @@ struct SystemAboutPage: View {
 
             // Cra opening and quitting, past General's default browser, login and restored windows: Arc's General (Warn
             // before quitting) and Advanced (window dragging) rows with Dia's onboarding Dock question.
-            SettingsHeader("Opening and quitting").padding(.top, 20)
+            SettingsHeader(L10n.tr("Opening and quitting")).padding(.top, 20)
             SettingsFeatureCard {
                 // Read only: Cra never rewrites or restarts the Dock (#1962), so the Dock's own Keep in Dock adds it.
-                SettingsPlainRow("Dock",
+                SettingsPlainRow(L10n.tr("Dock"),
                                  detail: system.isInDock ? "Cra is in the Dock." : DockTiles.keepInDockHint,
                                  trailing: {
                     if system.isInDock {
-                        Label("In the Dock", systemImage: "checkmark.circle.fill").font(.system(size: 13)).foregroundStyle(.secondary)
+                        Label(L10n.tr("In the Dock"), systemImage: "checkmark.circle.fill").font(.system(size: 13)).foregroundStyle(.secondary)
                     }
                 })
                 SettingsCardDivider()
                 // Arc's Advanced ▸ "Allow window dragging from the top of webpages".
-                SettingsToggleRow("Allow window dragging from the top of webpages",
-                                  detail: "A drag near the top of a page moves the window, as in Arc.",
+                SettingsToggleRow(L10n.tr("Allow window dragging from the top of webpages"),
+                                  detail: L10n.tr("A drag near the top of a page moves the window, as in Arc."),
                                   isOn: $store.settings.pageTopWindowDrag)
                 SettingsCardDivider()
                 // Arc's General ▸ "Warn before quitting". Off while Keep Cra in the menu bar is on: say so rather than
                 // leave a greyed switch to puzzle over.
-                SettingsToggleRow("Warn before quitting",
+                SettingsToggleRow(L10n.tr("Warn before quitting"),
                                   detail: store.settings.keepInMenuBar
                                       ? "Off while Cra stays in the menu bar, where ⌘Q leaves it."
                                       : "⌘Q asks “Quit Cra?” first.",
@@ -106,14 +106,14 @@ struct SystemAboutPage: View {
                     .disabled(store.settings.keepInMenuBar).opacity(store.settings.keepInMenuBar ? 0.5 : 1)
                 SettingsCardDivider()
                 // GitHub #231, not in Arc: ⌘Q puts Cra in the menu bar instead of quitting.
-                SettingsToggleRow("Keep Cra in the menu bar",
+                SettingsToggleRow(L10n.tr("Keep Cra in the menu bar"),
                                   detail: "⌘Q keeps Cra in the menu bar, so \(newLittleWindow) opens at once.",
                                   isOn: $store.settings.keepInMenuBar)
             }
 
             // Arc's Advanced buttons.
             HStack(spacing: 16) {
-                Button("More Settings…") { actions.openURL("chrome://settings") }
+                Button(L10n.tr("More Settings…")) { actions.openURL("chrome://settings") }
                 ResetTranslatedSitesButton(reset: actions.resetTranslatedSitePrompts)
                 Spacer(minLength: 0)
             }
@@ -146,49 +146,49 @@ struct SystemEnvironmentPage: View {
             }
 
             // The page engines past General's Engine menu.
-            SettingsHeader("Web engine").padding(.top, 20)
+            SettingsHeader(L10n.tr("Web engine")).padding(.top, 20)
             SettingsFeatureCard {
                 // `chromeEngine`: Chrome-style page windows rather than embedded views. Its old name, "Chrome engine for
                 // pages", read as the Engine menu above; no usage report had it off (10 Dec 2026).
-                SettingsToggleRow("Chrome extensions and DevTools",
-                                  detail: "Chrome extensions and DevTools in Chromium pages. Needs a restart.",
+                SettingsToggleRow(L10n.tr("Chrome extensions and DevTools"),
+                                  detail: L10n.tr("Chrome extensions and DevTools in Chromium pages. Needs a restart."),
                                   isOn: $store.settings.chromeEngine)
                 SettingsCardDivider()
                 // GitHub #1203, not in Arc: Chromium or Safari's engine for any site, set in its Site Control Center.
-                SettingsPlainRow("Sites with their own engine",
-                                 detail: "Sites you moved to Safari’s engine or back.",
-                                 trailing: { Button("Sites…") { showsSiteEngines = true } })
+                SettingsPlainRow(L10n.tr("Sites with their own engine"),
+                                 detail: L10n.tr("Sites you moved to Safari’s engine or back."),
+                                 trailing: { Button(L10n.tr("Sites…")) { showsSiteEngines = true } })
             }
 
-            SettingsHeader("Memory").padding(.top, 20)
+            SettingsHeader(L10n.tr("Memory")).padding(.top, 20)
             SettingsFeatureCard {
                 // Tab sleeping (GitHub #153): Arc's 4 hours and nothing more unless you ask.
-                SettingsToggleRow("Free memory from unused tabs",
-                                  detail: "Unused tabs are freed from memory and reload when opened.",
+                SettingsToggleRow(L10n.tr("Free memory from unused tabs"),
+                                  detail: L10n.tr("Unused tabs are freed from memory and reload when opened."),
                                   isOn: $store.settings.tabSleepTimerEnabled) {
-                    SettingsInlinePicker(label: "After", selection: $store.settings.tabSleepAfter, enabled: store.settings.tabSleepTimerEnabled) {
+                    SettingsInlinePicker(label: L10n.tr("After"), selection: $store.settings.tabSleepAfter, enabled: store.settings.tabSleepTimerEnabled) {
                         ForEach(TabSleepThreshold.allCases) { Text($0.label).tag($0) }
                     }
                 }
                 SettingsCardDivider()
-                SettingsToggleRow("Free memory when the Mac runs short",
-                                  detail: "When memory runs short, the longest-hidden tabs are freed.",
+                SettingsToggleRow(L10n.tr("Free memory when the Mac runs short"),
+                                  detail: L10n.tr("When memory runs short, the longest-hidden tabs are freed."),
                                   isOn: $store.settings.tabSleepOnMemoryPressure)
                 SettingsCardDivider()
                 // #458: Arc's (and Chrome's) list at arc://settings/performance.
-                SettingsPlainRow("Always keep these sites active", detail: keepActiveDetail) {
-                    Button("Sites…") { showsKeepActiveSites = true }
+                SettingsPlainRow(L10n.tr("Always keep these sites active"), detail: keepActiveDetail) {
+                    Button(L10n.tr("Sites…")) { showsKeepActiveSites = true }
                 }
             }
             SettingsFootnote(tabSleepNote)
 
-            SettingsHeader("Power").padding(.top, 20)
+            SettingsHeader(L10n.tr("Power")).padding(.top, 20)
             SettingsFeatureCard {
                 // GitHub #1068, not in Arc: the see-through window's shadow kept macOS redrawing an idle window on some Macs.
-                SettingsPlainRow("Power saving mode",
-                                 detail: "Windows drop their shadow to save power, like Arc’s Battery Saver.",
+                SettingsPlainRow(L10n.tr("Power saving mode"),
+                                 detail: L10n.tr("Windows drop their shadow to save power, like Arc’s Battery Saver."),
                                  trailing: {
-                                     Picker("Power saving mode", selection: $store.settings.powerSaving) {
+                                     Picker(L10n.tr("Power saving mode"), selection: $store.settings.powerSaving) {
                                          ForEach(PowerSaving.allCases, id: \.self) { Text($0.title).tag($0) }
                                      }
                                      .labelsHidden().fixedSize()

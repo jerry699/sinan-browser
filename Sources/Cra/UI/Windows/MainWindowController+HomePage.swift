@@ -551,7 +551,7 @@ extension MainWindowController {
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.allowedContentTypes = [.image]
-        panel.message = "Choose a picture for this space's home page."
+        panel.message = L10n.tr("Choose a picture for this space's home page.")
         panel.beginSheetModal(for: window) { [weak self] response in
             guard let self, response == .OK, let url = panel.url else { return }
             self.useHomeBackgroundPicture(url)

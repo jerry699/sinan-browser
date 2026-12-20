@@ -15,7 +15,7 @@ struct GeneralPage: View {
         @Bindable var store = store
         SettingsCardPane {
             // #305: onboarding's "Choose where the address bar goes". Arc keeps it in View ▸ Show Toolbar.
-            SettingsHeader("Address bar")
+            SettingsHeader(L10n.tr("Address bar"))
             SettingsFeatureCard {
                 HStack(spacing: 12) {
                     ForEach(AddressBarPlacement.allCases, id: \.self) { placement in
@@ -31,7 +31,7 @@ struct GeneralPage: View {
 
             // Victor, 4 Dec 2026, after Dia (not in Arc): what ⌘T opens (CraCore HomePage). Only Home Page shows the page, in
             // a window with no tab too; Command Bar is Arc throughout (Victor, 12 Dec 2026).
-            SettingsHeader("New tab opens").padding(.top, 20)
+            SettingsHeader(L10n.tr("New tab opens")).padding(.top, 20)
             SettingsFeatureCard {
                 HStack(spacing: 12) {
                     ForEach(NewTabOpens.allCases, id: \.self) { choice in
@@ -42,17 +42,17 @@ struct GeneralPage: View {
                 .padding(.bottom, 8)
                 .frame(maxWidth: .infinity)
             }
-            SettingsFootnote("Right-click the Home Page to add your own sites.")
+            SettingsFootnote(L10n.tr("Right-click the Home Page to add your own sites."))
 
-            SettingsHeader("Browsing").padding(.top, 20)
+            SettingsHeader(L10n.tr("Browsing")).padding(.top, 20)
             SettingsFeatureCard {
-                SettingsPlainRow("Default browser",
+                SettingsPlainRow(L10n.tr("Default browser"),
                                  detail: system.isDefaultBrowser
                                      ? "Links you click in other apps open in Cra."
                                      : "Links you click in other apps open in \(system.defaultBrowserName ?? "another browser"). Cra works best as your default browser.",
                                  trailing: {
                     if system.isDefaultBrowser {
-                        Label("Default", systemImage: "checkmark.circle.fill").font(.system(size: 13)).foregroundStyle(.secondary)
+                        Label(L10n.tr("Default"), systemImage: "checkmark.circle.fill").font(.system(size: 13)).foregroundStyle(.secondary)
                     } else {
                         Button(system.isPromptingDefault ? "Confirm in the Dialog…" : "Make Default") {
                             Task { await system.makeDefaultBrowser() }
@@ -63,13 +63,13 @@ struct GeneralPage: View {
                 SettingsCardDivider()
                 // Arc: Settings ▸ Profiles ▸ Default Search Engine, each profile its own (#1057). Here the Default
                 // profile's; Profiles sets the others'.
-                SettingsPlainRow("Search engine",
+                SettingsPlainRow(L10n.tr("Search engine"),
                                  detail: store.profiles.isEmpty
                                      ? "What the command bar searches with."
                                      : "What \(store.defaultProfileName ?? "Default") searches with. Profiles sets the rest.",
                                  trailing: { SearchEnginePicker(store: store, profileID: nil) })
                 SettingsCardDivider()
-                SettingsPlainRow("Web engine", detail: webEngine == .chromium
+                SettingsPlainRow(L10n.tr("Web engine"), detail: webEngine == .chromium
                                      ? "Chromium, with WebKit for protected video like Netflix."
                                      : "Safari’s engine. Extensions don’t run there.",
                                  trailing: {
@@ -78,20 +78,20 @@ struct GeneralPage: View {
                 })
             }
 
-            SettingsHeader("When Cra opens").padding(.top, 20)
+            SettingsHeader(L10n.tr("When Cra opens")).padding(.top, 20)
             SettingsFeatureCard {
-                SettingsToggleRow("Open Cra at login",
-                                  detail: "Cra opens by itself when you log in to your Mac.",
+                SettingsToggleRow(L10n.tr("Open Cra at login"),
+                                  detail: L10n.tr("Cra opens by itself when you log in to your Mac."),
                                   isOn: Binding(get: { system.launchesAtLogin }, set: { error = system.setLaunchAtLogin($0) }))
                 SettingsCardDivider()
                 // Arc's Advanced ▸ "When opening Arc, restore windows from previous session".
-                SettingsToggleRow("Restore windows from the last session",
-                                  detail: "Reopen every window you had open when you quit.",
+                SettingsToggleRow(L10n.tr("Restore windows from the last session"),
+                                  detail: L10n.tr("Reopen every window you had open when you quit."),
                                   isOn: $store.settings.restoreWindows)
                 SettingsCardDivider()
                 // Not in Arc (X DM 7 Nov 2026): Arc opens on the tab in use last.
-                SettingsToggleRow("Start on a new tab",
-                                  detail: "When Cra opens, it starts on a new tab instead of the tab you used last.",
+                SettingsToggleRow(L10n.tr("Start on a new tab"),
+                                  detail: L10n.tr("When Cra opens, it starts on a new tab instead of the tab you used last."),
                                   isOn: $store.settings.startOnNewTab)
             }
             if let error { SettingsFootnote(error).foregroundStyle(.red) }
