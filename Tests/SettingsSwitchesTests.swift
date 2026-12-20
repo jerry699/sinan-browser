@@ -93,7 +93,11 @@ struct SettingsSwitchesTests {
         precondition(!found.contains { $0.hasPrefix("Short:") }, "a short row fits: \(found)")
         precondition(found.contains { $0.hasPrefix("Tab size:") && $0.contains("lines of text") }, "Tab size’s old text: \(found)")
         precondition(found.contains { $0.hasPrefix("Tab size: text") }, "Tab size taller than its picture: \(found)")
-        precondition(found.contains { $0.hasPrefix("Tab size: control") }, "Tab size’s sliders taller than its picture: \(found)")
+        // 司南（fork）：macOS 15's sliders are shorter than macOS 26's and fit the 62 pt picture; the row it names is a
+        // macOS 26 layout.
+        if #available(macOS 26, *) {
+            precondition(found.contains { $0.hasPrefix("Tab size: control") }, "Tab size’s sliders taller than its picture: \(found)")
+        }
         precondition(found.contains { $0.hasPrefix("Plain:") && $0.hasSuffix("at most 1") }, "a long plain row: \(found)")
 
         host.rootView = AnyView(EmptyView())

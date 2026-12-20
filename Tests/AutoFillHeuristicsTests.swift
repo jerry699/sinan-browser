@@ -18,7 +18,8 @@ enum AutoFillHeuristicsTests {
     @MainActor
     private static func onlyCodeFieldsAskForSuggestions() {
         // As macOS ships: each focus asks for the panel. Where this macOS doesn't, there is nothing to keep away.
-        guard let shipped = run(["--focus", "macos"]) else {
+        // 司南（fork）：macOS 15 asks for the panel on none of the three (0 of 3): as the line above says, nothing to keep away.
+        guard let shipped = run(["--focus", "macos"]), shipped > 0 else {
             return print("This macOS offers plain fields no one-time codes: nothing to check")
         }
         check(shipped == 3, "as macOS ships, each focus asks for the panel (\(shipped) of 3)")
