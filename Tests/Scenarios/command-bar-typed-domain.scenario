@@ -20,8 +20,10 @@ expect-log opens a page for mi\.com
 cra://commandbar?query=192.168.31.1
 wait 2
 cra://debug?commandBarRows=ip
-# 完整地址不出补全、也不被历史行盖过：唯一一行就是输入的 .1，回车归属 typed。
-expect-log command bar rows ip: open=1 mode=newTab selected=0 other:http://192\.168\.31\.1 completion=-$
+# 完整地址不出补全、也不被历史行盖过：第一行就是输入的 .1、选中它、没有内联补全，回车归属 typed。
+# 上游 12-19 起索引常驻、同步就绪：记忆里更长的 .190 会立刻作为可选项列在第二行（kind=history），
+# 按 ↓ 明确选中才生效——这是 fork 快车道的设计（“记忆里更长的地址作为可选项列在下面”），不是回归。
+expect-log command bar rows ip: open=1 mode=newTab selected=0 other:http://192\.168\.31\.1( \| history:\S+)? completion=-$
 cra://debug?commandBarTarget=ip
 expect-log command bar target ip: typed 192\.168\.31\.1 preview=-
 cra://debug?commandBarReturn=ip
