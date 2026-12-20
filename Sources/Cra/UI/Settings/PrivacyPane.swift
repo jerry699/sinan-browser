@@ -54,25 +54,8 @@ struct PrivacyPane: View {
             }
             if let dnsError { SettingsFootnote(dnsError).foregroundStyle(.red) }
 
-            // Not in Arc's settings (Arc leaves it to macOS's prompt): Crest and Ardia show this row, Victor's ask
-            // (8 Dec 2026). PasskeyAccess decides what it says.
-            SettingsHeader(L10n.tr("Passkeys")).padding(.top, 20)
-            SettingsFeatureCard {
-                SettingsPlainRow(L10n.tr("Passkeys saved on this Mac"), detail: passkeys.access.explanation, trailing: {
-                    switch passkeys.access.action {
-                    case .ask:
-                        Button(L10n.tr("Allow Cra to Use Passkeys…")) { passkeys.ask() }.disabled(passkeys.isAsking)
-                    case .openPrivacySettings, .openAutoFillSettings:
-                        Button(L10n.tr("Open System Settings")) { passkeys.access.action.map(passkeys.perform) }
-                    case nil:
-                        EmptyView()
-                    }
-                })
-            }
-            .onAppear { passkeys.refresh() }
-            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-                passkeys.refresh()
-            }
+            // 司南（fork）：上游 12-08 加的「Passkeys」一行不显示（评估单 C#3）——它要苹果批给上游 bundle id 的
+            // 专项权限，源码构建的司南拿不到，未签名时这一行只会说明“这份不能用”。PasskeyAccessService 留着，自然降级。
 
             // GitHub #1311: Google Translate instead of Apple's on-device translation, Victor's yes (7 Dec 2026).
             SettingsHeader(L10n.tr("Translation")).padding(.top, 20)
@@ -87,38 +70,8 @@ struct PrivacyPane: View {
                 SettingsPlainRow(L10n.tr("Clear browsing data"),
                                    detail: L10n.tr("Delete history, cookies and cache for this space’s profile."),
                                    trailing: { Button(L10n.tr("Clear…")) { actions.openURL(BrowsingDataClear.pageURL) } })
-                SettingsCardDivider()
-                // Discussion #1282: one switch that stops everything Cra itself sends.
-                SettingsToggleRow(L10n.tr("Send anonymous data to Cra"),
-                                  detail: L10n.tr("A daily anonymous count. Off, Cra sends nothing about itself."),
-                                  isOn: $store.settings.sendAnonymousData) {
-                    HStack(spacing: 12) {
-                        Button(L10n.tr("Show What’s Sent")) { SharingService.shared.showCheckIn() }
-                        Link(L10n.tr("How Cra handles your data"), destination: URL(string: SiteLinks.tagged("https://crabrowser.app/privacy", from: .privacy))!)
-                    }
-                }
-                SettingsCardDivider()
-                SettingsToggleRow(L10n.tr("Share anonymous usage stats"),
-                                  detail: L10n.tr("Daily rough counts and changed settings. Never sites or searches."),
-                                  isOn: $store.settings.shareUsageStats, enabled: store.settings.sendAnonymousData) {
-                    Button(L10n.tr("Show What’s Sent")) { SharingService.shared.showStats() }
-                        .disabled(!store.settings.sendAnonymousData)
-                }
-                SettingsCardDivider()
-                SettingsPlainRow(L10n.tr("Crash reports"),
-                                   detail: L10n.tr("What Cra was doing when it crashed, with nothing that identifies you."),
-                                   trailing: { EmptyView() }) {
-                    // While sending is off this reads Never send (what happens) and keeps the choice underneath.
-                    Picker(L10n.tr("Crash reports"), selection: Binding(get: { store.settings.crashReportsInEffect },
-                                                               set: { store.settings.crashReports = $0 })) {
-                        Text(L10n.tr("Ask each time")).tag(CrashReportChoice.ask)
-                        Text(L10n.tr("Send automatically")).tag(CrashReportChoice.send)
-                        Text(L10n.tr("Never send")).tag(CrashReportChoice.never)
-                    }
-                    .labelsHidden()
-                    .fixedSize()
-                    .disabled(!store.settings.sendAnonymousData)
-                }
+                // 司南（fork）不向上游上报：上游的「发送匿名数据 / 分享匿名使用统计 / 崩溃报告」三行不显示
+                // （SharingService.mayReport 仅在 CRA_SHARING_ENDPOINT 指向本地测试服务器时为真，12-05 C#2、12-11 C#2）。
             }
         }
         .sheet(isPresented: $showsBlockLists) { BlockListsSheet().environment(store) }
@@ -126,7 +79,6 @@ struct PrivacyPane: View {
 
     @State private var dnsError: String?
     @State private var showsBlockLists = false
-    private let passkeys = PasskeyAccessService.shared
 
     private var dnsFootnote: String? {
         let dns = SecureDNSSetting.shared
@@ -328,8 +280,7 @@ private struct SecureDNSRows: View {
         SettingsPlainRow(L10n.tr("DNS over HTTPS"),
                          detail: footnote ?? "Encrypted lookups of site addresses.",
                          trailing: { EmptyView() }) {
-            DNSProviderMenu(choice: choice)
-            .fixedSize()
+            DNSProviderMenu(choice: choice)            .fixedSize()
             .disabled(dns.prefs == nil || dns.isManaged)
             .onAppear { dns.refresh() }
             .onChange(of: liveCustom, initial: true) { if let liveCustom { customText = liveCustom } }

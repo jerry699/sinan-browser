@@ -125,6 +125,14 @@ final class SettingsNavigation {
 /// has them, so the page beside it keeps Arc's width (Pacct's mockups, 11 Dec 2026). The tabs are drawn by the content view under a transparent title
 /// bar: macOS 26 would wrap toolbar items in a glass capsule that Arc's don't have.
 @MainActor
+
+/// SettingsTab.title lives in CraCore where L10n is out of reach (App-only): the fixed English
+/// names translate here at the display site; a user's first name passes through L10n.tr
+/// unchanged (unknown keys fall back to the text itself).
+private func tabTitle(_ tab: SettingsTab) -> String {
+    L10n.tr(tab.title(fullName: NSFullUserName()))
+}
+
 final class SettingsWindowController: NSWindowController {
     private let nav: SettingsNavigation
     private let toast = ShinyToast()
@@ -178,7 +186,7 @@ final class SettingsWindowController: NSWindowController {
         nav.gateState = { [weak store] in
             SettingsGate.State(settings: store?.settings ?? AppSettings(), localAgents: MCPServer.shared.enabled)
         }
-        window.title = SettingsTab.first.title(fullName: store.memberFullName)
+        window.title = L10n.tr(SettingsTab.first.title(fullName: store.memberFullName))
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.titlebarSeparatorStyle = .none
@@ -188,7 +196,7 @@ final class SettingsWindowController: NSWindowController {
         // do, instead of macOS swiping back to a Desktop to show it; one shown before follows to the active Space (#431).
         window.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
         let root = SettingsRoot(nav: nav, actions: actions) { [weak window, weak store] tab in
-            window?.title = tab.title(fullName: store?.memberFullName ?? NSFullUserName())
+            window?.title = L10n.tr(tab.title(fullName: store?.memberFullName ?? NSFullUserName()))
         }
             .environment(store).environment(bindings).environment(sync)
         let host = NSHostingController(rootView: root)
@@ -273,7 +281,7 @@ struct SettingsRoot: View {
         .environment(\.settingsHighlight, nav.highlight)
         // Arc's title, the tab's name, centred and dimmed in the title bar (the system's would sit beside the buttons).
         .overlay(alignment: .top) {
-            Text(nav.searching ? "Search Settings" : nav.tab.title(fullName: store.memberFullName))
+            Text(nav.searching ? L10n.tr("Search Settings") : L10n.tr(nav.tab.title(fullName: store.memberFullName)))
                 .font(.system(size: 13, weight: .bold)).foregroundStyle(.secondary)
                 .frame(height: 28)
                 .allowsHitTesting(false)
@@ -313,6 +321,18 @@ struct SettingsRoot: View {
         case .views: LinksPane()
         case .containers: ContainersPage(actions: actions)
         case .max: MaxPane()
+        case .links: LinksPane()
+        case .shortcuts: ShortcutsPane(nav: nav, actions: actions)
+        case .icon: IconPane()
+        case .advanced:
+            // Performance is Cra's own, in no Arc tab: what the recorder saw, at the foot of Advanced.
+            SettingsCardPane {
+                AdvancedPane(actions: actions).settingsNested()
+                SettingsHeader(L10n.tr("Performance")).padding(.top, 20)
+                PerformancePane(nav: nav, actions: actions).settingsNested()
+            }
+        case .privacy: PrivacyPane(actions: actions)
+        case .extensions: ExtensionsPane(actions: actions)
         case .agents: AgentsPane(actions: actions)
         case .about: SystemAboutPage(actions: actions)
         case .environment: SystemEnvironmentPage()
@@ -407,7 +427,7 @@ private struct SettingsTabButton: View {
                 Image(systemName: tab.symbol)
                     .font(.system(size: 19))
                     .frame(height: 24)
-                Text(tab.title(fullName: store.memberFullName)).font(.system(size: 12))
+                Text(L10n.tr(tab.title(fullName: store.memberFullName))).font(.system(size: 12))
             }
             .foregroundStyle(selected ? Color.settingsAccent : Color.secondary)
             .padding(.horizontal, 5.5)
@@ -424,7 +444,7 @@ private struct SettingsTabButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(tab.title(fullName: store.memberFullName))
+        .accessibilityLabel(L10n.tr(tab.title(fullName: store.memberFullName)))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -544,10 +564,10 @@ private struct SettingsSearchRow: View {
                     .foregroundStyle(Color.settingsAccent)
                     .frame(width: 22, height: 18)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.title).font(.system(size: 13))
+                    Text(L10n.tr(entry.title)).font(.system(size: 13))
                     Text(place).font(.system(size: 11)).foregroundStyle(.secondary)
                     if !entry.detail.isEmpty {
-                        Text(entry.detail).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
+                        Text(L10n.tr(entry.detail)).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

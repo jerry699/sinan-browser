@@ -156,6 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             }
         }
         installURLEventHandler()
+        SinanMenuBridge.startReceiving(app: self)
         observeFrontmostApp()
         PerfEngine.install(app: self)
         // The same favorites can appear in several windows and spaces, including spaces with no grid on screen.
@@ -897,7 +898,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// behind the page as in Arc unless Settings ▸ Tabs says to switch (#276). It and the image
     /// search item read in Chromium's language, as Arc's do.
     private func observeLinkMenu() {
-        let newTab = CraEngineRuntime.chromiumString(.openLinkInNewTab) ?? LinkMenu.newTabTitle
+        let newTab = CraEngineRuntime.chromiumString(.openLinkInNewTab) ?? L10n.tr(LinkMenu.newTabTitle)
         observeChanges(of: { [store] in store.settings.openLinksInForeground }) { switches in
             let item = LinkMenu.item(switchesToTab: switches, newTabTitle: newTab)
             CraEngineRuntime.setLinkMenuTitle(item.title, opensInBackground: item.opensInBackground)
@@ -1174,12 +1175,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // Before Chromium's NSApplicationWillTerminateNotification, whose AppKit observer would ask a finished drag's
         // file promise for a file name it no longer has (crash-quit-file-promise).
         DragPasteboardPromises.dropBeforeQuit()
+        // 体感第一响应（2026-12-03 用户仍报退出迟钝）：账面 0.6s 里最伤体感的是确认后
+        // 窗口还挂在屏幕上等 0.2s 历史 IPC + 拆卸——先整窗隐藏（Cmd+H 同款，瞬时），
+        // 清理在黑屏后台走完。
+        NSApp.hide(nil)
         // A Web Store install the quit cuts short isn't the store's answer (#491).
         ExtensionStore.shared.isQuitting = true
         // Little Windows are not in the sidebar; keep their pages in the Library.
         for w in littleWindows { w.archivePage() }
         for w in mainWindows { w.saveFrameNow() }
+        let saveStart = Date()
         store.saveAll()
+        CraLog.note(String(format: "quit: stores saved in %d ms", Int(Date().timeIntervalSince(saveStart) * 1000)))
         PageWatchService.shared.flush()
         // Each page's back and forward list, scroll positions included, as it is now (PageHistory,
         // #273). A page that doesn't answer in time keeps what was saved after its last load.
@@ -1367,10 +1374,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             return
         }
         if let u = URL(string: url), u.scheme?.lowercased() == "cra" {
-            if Self.isUserFacing(u) || UserDefaults.standard.bool(forKey: "scriptingURLs") {
+            if Self.isUserFacing(u) {
                 handleInternalURL(u)
             } else {
-                NSLog("Cra: ignored %@ from another app (defaults write dk.kildahl.cra scriptingURLs -bool YES allows it)", url)
+                // Audit fix 2026-11-16: the scripting backdoor (cra://debug → applescript/
+                // pageJS/installExtension) was guarded only by a UserDefaults key that any
+                // local process can set, letting a web page run AppleScript as Cra and skip
+                // the TCC consent prompt. Release builds close it entirely; debug builds
+                // keep the old opt-in for the test-copy workflow (docs/development.md).
+                #if DEBUG
+                if UserDefaults.standard.bool(forKey: "scriptingURLs") {
+                    handleInternalURL(u)
+                } else {
+                    NSLog("Cra: ignored %@ from another app (defaults write dk.kildahl.cra scriptingURLs -bool YES allows it)", url)
+                }
+                #else
+                NSLog("Cra: ignored %@ from another app (scripting URLs are debug-build only)", url)
+                #endif
             }
             return
         }
@@ -2997,14 +3017,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 self?.settingsController?.show(SettingsPlace(.shortcuts))
             }
         case "revealData": NSWorkspace.shared.activateFileViewerSelecting([AppPaths.supportDir])
-        // Arc's Release Notes (#1025): Cra's, in a new tab, from the Help menu or the ⌘T bar.
+        // Arc's Release Notes (#1025): 司南's own Releases page, in a new tab, from the Help menu or the ⌘T bar.
+        // (Upstream's crabrowser.app page and its visit counting are not ours; the address is the Help link's.)
         case "releaseNotes":
             useNormalWindow()
-            store.createTab(url: SiteLinks.tagged("https://crabrowser.app/release-notes", from: .helpMenu), select: true)
+            store.createTab(url: SiteLinks.tagged("https://github.com/jerry699/sinan-browser/releases", from: .helpMenu), select: true)
             main.showWindow(nil)
         case "copyAppInfo":
             copy(appInfo())
-            main.showToast("Copied Cra Info!")  // Arc's `basicInfoCopied` toast, "Copied Arc Info!"
+            main.showToast("Copied 司南 Info!")  // Arc's `basicInfoCopied` toast, "Copied Arc Info!"
         case "print": main.currentBrowser?.print()
         case "capturePage": main.capturePage()
         case ChatGPTCommandBar.actionID: main.newChatGPTMessage()
@@ -3186,7 +3207,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         copy(CraVersion.line(short: info?["CFBundleShortVersionString"] as? String ?? "dev",
                              build: info?["CFBundleVersion"] as? String ?? "",
                              engine: EngineVersion.label(chromium: CraEngineRuntime.chromiumVersion())))
-        settingsController?.showToast("Cra version copied to clipboard", colors: ShinyToast.colors(main.focusedSpace.theme))
+        settingsController?.showToast("司南 version copied to clipboard", colors: ShinyToast.colors(main.focusedSpace.theme))
     }
 
     /// The clipboard, or a test copy's own (CRA_TEST_PASTEBOARD), so a scenario's Copy URL never replaces what the
@@ -3472,12 +3493,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         help.addItem(withTitle: EngineVersion.label(chromium: CraEngineRuntime.chromiumVersion()), action: nil, keyEquivalent: "")
         help.addItem(.separator())
         help.addItem(item("essentialShortcuts"))
-        for entry in HelpMenuLinks.all {
+        // 司南: help lives on our fork (README anchors + Releases + Issues) — upstream's
+        // crabrowser.app pages are English and unreachable-first for China users, and its
+        // Star / Support / Discord rows and their go-links are upstream's, not ours.
+        for (title, url) in [("Sinan Help", "https://github.com/jerry699/sinan-browser/blob/main/docs/HELP.md"), ("Release Notes", nil),
+                             ("Report an Issue…", "https://github.com/jerry699/sinan-browser/issues"), ("Project Home", "https://github.com/jerry699/sinan-browser")] {
             // Release Notes is a command, so the ⌘T bar finds it too (#1025).
-            guard let url = entry.url else { help.addItem(item("releaseNotes")); continue }
-            let link = NSMenuItem(title: entry.title, action: #selector(openHelpLink(_:)), keyEquivalent: "")
+            guard let url else { help.addItem(item("releaseNotes")); continue }
+            let link = NSMenuItem(title: L10n.tr(title), action: #selector(openHelpLink(_:)), keyEquivalent: "")
             link.target = self
-            link.representedObject = url
+            link.representedObject = SiteLinks.tagged(url, from: .helpMenu)
             help.addItem(link)
         }
         help.addItem(.separator())
@@ -3512,7 +3537,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let version = info?["CFBundleShortVersionString"] as? String ?? ""
         let build = info?["CFBundleVersion"] as? String ?? ""
         NSApp.orderFrontStandardAboutPanel(options: [
-            .applicationName: "Cra",
+            .applicationName: "司南",
             .applicationVersion: version,
             .version: "\(build) · Chromium \(CraEngineRuntime.chromiumVersion())",
         ])

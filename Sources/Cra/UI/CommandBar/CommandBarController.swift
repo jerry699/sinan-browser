@@ -145,6 +145,9 @@ extension CommandBarController {
     func open(mode: CommandBarMode, prefill: String?, group: UUID? = nil) {
         openings += 1
         let hasPrefill = !(prefill?.trimmingCharacters(in: .whitespaces).isEmpty ?? true)
+        // 司南（fork）：the embedding helper's GGUF cold-start (seconds) moves before the first keystroke:
+        // idle-exit is the memory design, prewarm is the latency answer (打字卡顿 2026-11-30).
+        EmbeddingService.shared.prewarm()
         engine.beginSession(spaceShown: spaceShown, prepareAsync: !hasPrefill) { [weak self] in
             guard let self, self.isOpen else { return }
             self.relist()

@@ -182,15 +182,15 @@ struct PerformancePane: View {
     @ViewBuilder private func export(_ hideSites: Binding<Bool>) -> some View {
         SettingsCard {
             SettingsCardRow {
-                Text("Hide site names").font(.system(size: 13))
+                Text(L10n.tr("Hide site names")).font(.system(size: 13))
             } trailing: {
-                Toggle("Hide site names", isOn: hideSites).settingsSwitch().labelsHidden()
+                Toggle(L10n.tr("Hide site names"), isOn: hideSites).settingsSwitch().labelsHidden()
             }
         }
-        SettingsFootnote("Sites in the exported files become site-1, site-2… in every file, logs included. Without it they keep their host name (never the full address), as Cra's logs always have.")
+        SettingsFootnote(L10n.tr("Sites in the exported files become site-1, site-2… in every file, logs included. Without it they keep their host name (never the full address), as Cra's logs always have."))
         HStack(spacing: 8) {
-            Button("Export Diagnostics…") { actions.exportDiagnostics() }
-            Button(copied ? "Copied" : "Copy Summary") {
+            Button(L10n.tr("Export Diagnostics…")) { actions.exportDiagnostics() }
+            Button(copied ? L10n.tr("Copied") : L10n.tr("Copy Summary")) {
                 guard let r = report else { return }
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(PerfSummary.text(r), forType: .string)

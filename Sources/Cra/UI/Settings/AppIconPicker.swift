@@ -90,7 +90,7 @@ struct IconPane: View {
             "Ready-made"
         }
         return VStack(spacing: 2) {
-            IconArt(image: icons.dockLook(for: current), canvas: previewCanvas)
+            IconArt(image: own ? (seal ?? icons.dockLook(for: current)) : icons.dockLook(for: current), canvas: previewCanvas)
             Text(L10n.tr("CURRENT ICON")).font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.settingsAccent)
             Text(name).font(.system(size: 14, weight: .semibold))
             Text(detail).font(.system(size: 11)).foregroundStyle(.secondary)

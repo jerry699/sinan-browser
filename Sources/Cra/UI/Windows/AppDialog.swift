@@ -354,6 +354,8 @@ private struct AppDialogView: View {
         case .extensionInstall: return 16.5
         case .passwordKey: return 17.5
         case .application: return 18
+        // 司南: a caller's own picture sits as the seal mark does.
+        case .image: return 17.5
         case .mark: return 17.5
         }
     }

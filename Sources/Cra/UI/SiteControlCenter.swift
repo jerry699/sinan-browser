@@ -262,8 +262,7 @@ final class SiteControlCenterView: NSView {
         let store = store, url = url
         var rowsSpec: [(String, String, String, Bool, () -> Void)] = [
             ("hammer.fill", "Developer Mode", developer ? "On" : "Off", developer, { store.settings.toggleDeveloperMode(url: url) }),
-            ("gearshape.fill", "Automatic Picture-In-Picture", autoPiP ? "Allowed" : "Disabled",
-             autoPiP, { store.settings.toggleAutoPictureInPicture(url: url) }),
+            ("gearshape.fill", "Automatic Picture-In-Picture", autoPiP ? "Allowed" : "Disabled",             autoPiP, { store.settings.toggleAutoPictureInPicture(url: url) }),
         ]
         // WebKit pages block with the same lists (WebKitContentBlocking), so the switch is on both engines.
         if let host = AppSettings.filterHost(url) {

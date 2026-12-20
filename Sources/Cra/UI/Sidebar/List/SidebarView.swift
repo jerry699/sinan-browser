@@ -1243,6 +1243,8 @@ final class SidebarTopBarView: NSView {
         // Row 1: 71 pt for the traffic lights, then the toggle. In fullscreen the lights are gone and
         // Arc draws it from 20 pt in (glyph 20–38.5 pt), in the floating panel too (#315); a windowed
         // floating panel draws stand-in lights.
+        // 司南（fork）：macOS 15 及更早的全屏里系统浮动灯**常驻**左上（上游参照的 macOS 26 才
+        // 隐藏）——行按钮照旧让位 71 pt，否则灯正好叠在折叠按钮上（用户 2026-11-28 截图实证）。
         // It moves left to stay 2 pt clear of ← when the sidebar is just wide enough for both.
         // Every glyph in the row is centred on the lights, as in Arc (#876: Cra drew them 1 pt higher).
         let nav = toggleShown ? Array(rowButtons.dropFirst()) : rowButtons

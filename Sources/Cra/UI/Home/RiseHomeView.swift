@@ -104,7 +104,7 @@ final class RiseHomeView: HomeDesignView {
         bar.addSubview(divider)
         target.onClick = { [weak self] in self?.host?.designSearch() }
         target.setAccessibilityRole(.button)
-        target.setAccessibilityLabel("Search or enter address")
+        target.setAccessibilityLabel(L10n.tr("Search or enter address"))
         bar.addSubview(target)
         // Arc's short-handled glass, as the ⌘T bar's (#1400, #1441), at the size setGlyph draws it.
         glyph.image = SidebarSymbols.addressImage("magnifyingglass", size: 15)
@@ -136,7 +136,7 @@ final class RiseHomeView: HomeDesignView {
         bar.addSubview(chip)
         mic.kind = .mic
         mic.symbol = "mic"
-        mic.toolTip = "Dictate"
+        mic.toolTip = L10n.tr("Dictate")
         mic.onPress = { [weak self] in self?.dictate() }
         bar.addSubview(mic)
         go.title = L10n.tr("Go")
@@ -331,7 +331,7 @@ final class RiseHomeView: HomeDesignView {
         super.searchBegan(search)
         search.setFont(size: 17, weight: .medium)
         // Ending in "…" on a narrow bar rather than cut through a letter.
-        setPlaceholder("Search or enter address")
+        setPlaceholder(L10n.tr("Search or enter address"))
         bar.addSubview(search.field)
         let list = search.list
         list.style = .light(height: 36, pitch: 40, radius: 8, titleSize: 15)
@@ -397,7 +397,7 @@ final class RiseHomeView: HomeDesignView {
     }
 
     private func syncGo() {
-        setPlaceholder(search?.controller.scope == nil ? "Search or enter address" : search?.controller.placeholder ?? "")
+        setPlaceholder(search?.controller.scope == nil ? L10n.tr("Search or enter address") : search?.controller.placeholder ?? "")
         guard let c = search?.controller, c.isOpen else {
             go.title = L10n.tr("Go")
             go.enabled = false

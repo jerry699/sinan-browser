@@ -179,7 +179,7 @@ struct ProfilesPane: View {
                 Image(systemName: page.symbol).font(.system(size: 12)).foregroundStyle(.white)
                     .frame(width: 24, height: 24)
                     .background(RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(page.color))
-                Text(page.title).font(.system(size: 13))
+                Text(L10n.tr(page.title)).font(.system(size: 13))
                 Spacer(minLength: 8)
                 Image(systemName: "arrow.right").font(.system(size: 11)).foregroundStyle(Color.settingsAccent)
             }
@@ -276,7 +276,7 @@ struct ProfilesPane: View {
         } trailing: {
             Toggle(L10n.tr("Check spelling while typing"), isOn: on).settingsSwitch().labelsHidden()
                 .disabled(!hasSpace)
-                .help(hasSpace ? "" : "Set this Profile on a Space first.")
+                .help(hasSpace ? "" : L10n.tr("Set this Profile on a Space first."))
         }
     }
 

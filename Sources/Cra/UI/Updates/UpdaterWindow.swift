@@ -73,7 +73,7 @@ struct UpdaterWindowView: View {
                 .frame(width: 64, height: 64)
                 .padding(10)
                 .padding(.top, 53)
-            Text(L10n.tr("Cra"))
+            Text("司南")
                 .font(.system(size: 24, weight: .bold))
                 .frame(height: 30)
                 .padding(.top, 10)
@@ -97,10 +97,10 @@ struct UpdaterWindowView: View {
     @ViewBuilder private var content: some View {
         switch updater.phase {
         case .idle, .checking:
-            status("Checking for updates…")
+            status(L10n.tr("Checking for updates…"))
             UpdaterButton(title: L10n.tr("Cancel")) { updater.dismissWindowAction() }
         case .upToDate:
-            status("Your browser is up to date")
+            status(L10n.tr("Your browser is up to date"))
             UpdaterButton(title: L10n.tr("Close")) { updater.dismissWindowAction() }
         case .found(_, let downloaded):
             offer(downloaded: downloaded)
@@ -109,17 +109,17 @@ struct UpdaterWindowView: View {
                      expected > 0 ? "\(Self.bytes(received)) of \(Self.bytes(expected))" : "Downloading…")
             UpdaterButton(title: L10n.tr("Cancel")) { updater.dismissWindowAction() }
         case .extracting:
-            progress(nil, "Preparing update…")
+            progress(nil, L10n.tr("Preparing update…"))
             UpdaterButton(title: L10n.tr("Install and Relaunch")) {}.disabled(true)
         case .readyToInstall:
             if release != nil {
                 offer(downloaded: true)
             } else {
-                status("Ready to Install")
+                status(L10n.tr("Ready to Install"))
                 UpdaterButton(title: L10n.tr("Install and Relaunch")) { updater.installAndRelaunch() }
             }
         case .installing:
-            progress(nil, "Installing update…")
+            progress(nil, L10n.tr("Installing update…"))
             UpdaterButton(title: L10n.tr("Install and Relaunch")) {}.disabled(true)
         case .failed(let message):
             status(message)
@@ -130,8 +130,8 @@ struct UpdaterWindowView: View {
 
     @ViewBuilder private func offer(downloaded: Bool) -> some View {
         let action = downloaded ? "install" : "download"
-        status("You have v\(current). Would you like to \(action) v\(subtitle) now?")
-        UpdaterButton(title: downloaded ? "Install and Relaunch" : "Download") { updater.installAndRelaunch() }
+        status(L10n.tr("You have v\(current). Would you like to \(action) v\(subtitle) now?"))
+        UpdaterButton(title: downloaded ? L10n.tr("Install and Relaunch") : L10n.tr("Download")) { updater.installAndRelaunch() }
         LaterButton(title: L10n.tr("Remind me Later")) { updater.dismissWindowAction() }
     }
 

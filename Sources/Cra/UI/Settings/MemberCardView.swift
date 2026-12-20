@@ -83,7 +83,7 @@ private struct DefaultBrowserBanner: View {
         HStack(spacing: 12) {
             Text(L10n.tr("Cra isn’t your default browser.")).font(.system(size: 13))
             Button(action: action) {
-                Label(prompting ? "Confirm in the Dialog…" : "Make Cra your default", systemImage: "heart.fill")
+                Label(prompting ? L10n.tr("Confirm in the Dialog…") : L10n.tr("Make Cra your default"), systemImage: "heart.fill")
                     .font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
                     .padding(.horizontal, 10).frame(height: 24)
                     .background(RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(Color.settingsAccent))
@@ -122,7 +122,7 @@ private struct MemberCardColumn: View {
             TiltingMemberCard(card: card)
             HStack(spacing: 34) {
                 if let image = Self.render(card) {
-                    ShareLink(item: Image(nsImage: image), message: Text(ShareCra.text),
+                    ShareLink(item: Image(nsImage: image), message: Text(SinanShare.text),
                               preview: SharePreview(L10n.tr("My Cra card"), image: Image(nsImage: image))) {
                         Image(systemName: "square.and.arrow.up")
                     }

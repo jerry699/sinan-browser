@@ -29,8 +29,7 @@ struct SyncSection: View {
                 }
                 Button(L10n.tr("Cancel"), role: .cancel) {}
             } message: {
-                if let (_, s) = importing { Text(Self.describe(s) + " Importing replaces this Mac’s sidebar, settings and shortcuts, and adds its easels without removing any of this Mac’s.") }
-            }
+                if let (_, s) = importing { Text(Self.describe(s) + " Importing replaces this Mac’s sidebar, settings and shortcuts, and adds its easels without removing any of this Mac’s.") }            }
     }
 
     @ViewBuilder private var content: some View {
@@ -87,7 +86,7 @@ struct SyncSection: View {
                     Text(status).font(.system(size: 13)).foregroundStyle(sync.error == nil ? .secondary : Color.red)
                 } trailing: {
                     if !sync.otherDevices.isEmpty {
-                        Text(L10n.tr("Also on ") + sync.otherDevices.joined(separator: ", ")).font(.system(size: 13)).foregroundStyle(.secondary)
+                        Text(L10n.tr("Also on %@", sync.otherDevices.joined(separator: ", "))).font(.system(size: 13)).foregroundStyle(.secondary)
                     }
                     // CloudKit: what the rounds did, Copy Report and Fetch Everything Again (#1670).
                     if sync.cloud != nil, sync.location == .iCloud {
@@ -105,24 +104,24 @@ struct SyncSection: View {
                     .disabled(sync.transferring)
             }
         }
-        SettingsFootnote(notice ?? "Spaces, tabs, settings and shortcuts sync. Logins and history stay on each Mac.")
+        SettingsFootnote(notice ?? L10n.tr("Spaces, tabs, settings and shortcuts sync. Logins and history stay on each Mac."))
     }
 
     static let appleAccountSettings = URL(string: "x-apple.systempreferences:com.apple.systempreferences.AppleIDSettings")!
 
     /// With iCloud Drive off, it points at Sync through CloudKit when that could turn on.
     private var iCloudUnavailableReason: String {
-        sync.cloudKitSwitch.unavailableLine(hasIdentity: FileManager.default.ubiquityIdentityToken != nil)
+        L10n.tr(sync.cloudKitSwitch.unavailableLine(hasIdentity: FileManager.default.ubiquityIdentityToken != nil))
     }
 
     private var status: String {
         if let error = sync.error { return error }
-        if sync.awaitingDownload { return "Waiting for iCloud to download your other Mac’s sidebar…" }
-        if sync.pendingChoice != nil { return "Waiting for your choice" }
+        if sync.awaitingDownload { return L10n.tr("Waiting for iCloud to download your other Mac’s sidebar…") }
+        if sync.pendingChoice != nil { return L10n.tr("Waiting for your choice") }
         // CloudKit: "Synced" only once every change here is in iCloud (CloudSyncProgress).
-        if sync.location == .iCloud, let line = sync.cloudProgress?.line { return line }
-        guard let date = sync.lastSync else { return "Not synced yet" }
-        return "Synced " + Self.relative.localizedString(for: date, relativeTo: Date())
+        if sync.location == .iCloud, let line = sync.cloudProgress?.line { return L10n.tr(line) }
+        guard let date = sync.lastSync else { return L10n.tr("Not synced yet") }
+        return L10n.tr("Synced %@", Self.relative.localizedString(for: date, relativeTo: Date()))
     }
 
     private static let relative: RelativeDateTimeFormatter = {

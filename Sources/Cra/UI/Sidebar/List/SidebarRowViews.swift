@@ -3971,6 +3971,8 @@ final class DividerRowView: SidebarRowView {
     private let squiggle = SquiggleLayer()
     private var hasToday = false
     private var tidy = DividerTidy.none
+    /// The fork: Tidy's stage or its pause reason, in Clear's place while it has one.
+    private var status: NSTextField?
 
     override init(key: SpaceListView.RowKey, list: SpaceListView, colors: SidebarColors) {
         super.init(key: key, list: list, colors: colors)
@@ -4033,8 +4035,12 @@ final class DividerRowView: SidebarRowView {
         // The squiggle stands in for the line while Tidy works.
         line.alphaValue = hasToday && !squiggle.isShowing ? 1 : 0
         let inSidebar = list?.ui.pointerInSidebar == true, onCard = list?.showsNewTab == false
-        let show = TodayClear.buttonShown(todayHasRows: hasToday, pointerInSidebar: inSidebar, pointerOnLine: isHovered,
-                                          tidying: tidy.isRunning, onSpacesCard: onCard)
+        let clearWanted = TodayClear.buttonShown(todayHasRows: hasToday, pointerInSidebar: inSidebar, pointerOnLine: isHovered,
+                                                 tidying: tidy.isRunning, onSpacesCard: onCard)
+        // The fork: while Tidy runs its stage takes Clear's place wherever Clear would show, and a pause's reason does
+        // the same; Clear comes back with the answer, or after the notice has gone.
+        let hasStatus = tidy.statusText != nil
+        let show = clearWanted && !hasStatus
         if show, clearButton == nil, let list {
             let b = ClearButton(colors: colors) { [weak list] in
                 guard let list else { return }
@@ -4049,10 +4055,10 @@ final class DividerRowView: SidebarRowView {
             fadeKept(b, in: show, stillShown: { [weak self] in self?.clearReveal.buttonsOpaque == true }, beforeShow: { b.readKeys() },
                      gone: { [weak self] in self?.clearReveal.fadedOut() })
         }
-        // A Spaces card shows Clear whenever its Today has tabs, and Tidy only while it sorts (Arc).
-        let showTidy = tidy != .none && TodayClear.buttonShown(todayHasRows: hasToday, pointerInSidebar: inSidebar,
-                                                               pointerOnLine: isHovered, tidying: tidy.isRunning,
-                                                               onSpacesCard: onCard, forTidy: true)
+        // A Spaces card shows Clear whenever its Today has tabs, and Tidy only while it sorts (Arc). The fork: in the
+        // sidebar the broom stays while Tidy can tidy, offered or sorting, not only under the pointer: hidden behind the
+        // hover, the feature was undiscoverable.
+        let showTidy = hasToday && tidy.showsButton && (!onCard || tidy.isRunning)
         if showTidy, tidyButton == nil, let list {
             let b = TidyButton(colors: colors) { [weak list] in
                 guard let list else { return }
@@ -4073,7 +4079,35 @@ final class DividerRowView: SidebarRowView {
         }
         clearButton?.colors = colors
         tidyButton?.colors = colors
+        refreshStatus(clearWanted && hasStatus)
         needsLayout = true
+    }
+
+    /// The fork: "Naming groups…" or "Sorting tabs…" in Clear's place while the local 2B works, or why it is paused
+    /// ("Mac is warm — Tidy paused"), wherever Clear would show.
+    private func refreshStatus(_ show: Bool) {
+        guard show, let text = tidy.statusText else {
+            if let s = status { status = nil; fadeOut(s) }
+            return
+        }
+        let label: NSTextField
+        if let s = status {
+            label = s
+        } else {
+            label = NSTextField.sidebarLabel(size: 11, weight: .regular)
+            addSubview(label)
+            status = label
+        }
+        label.stringValue = L10n.tr(text)
+        label.textColor = colors.textSecondary
+        label.sizeToFit()
+    }
+
+    private func fadeOut(_ v: NSView) {
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.15
+            v.animator().alphaValue = 0
+        } completionHandler: { v.removeFromSuperview() }
     }
 
     /// Only the button's alpha changes, both ways over the URL field's fade so the two move as one (#1748). Faded out, it
@@ -4103,21 +4137,34 @@ final class DividerRowView: SidebarRowView {
         super.layout()
         // Arc 1.171 at 1x (GitHub #139): the line runs 18 pt in from both edges; "Clear" ends 20 pt in.
         var right = bounds.width - 18
-        if let clear {
-            let s = clear.fittingSize
+        let t = tidyButton.map { $0.fittingSize }
+        func broom(before edge: CGFloat) {
+            guard let tidy = tidyButton, let t, tidyReveal.covered else { return }
+            // Arc 1.171, 2x capture of a 347 pt sidebar: the hairline 11 pt before "Clear", the
+            // line 9.5 pt before the broom.
+            tidy.frame = NSRect(x: edge - TidyButton.trailingGap - t.width, y: (bounds.height - t.height) / 2,
+                                width: t.width, height: t.height)
+            right = tidy.frame.minX + TidyButton.broomInkInset - 9.5
+        }
+        func word(_ v: NSView, size: NSSize) -> NSRect {
             // On whole pixels, so the word lands on them too: a dragged sidebar width is fractional.
-            clear.frame = backingAlignedRect(NSRect(x: bounds.width - 20 - s.width, y: (bounds.height - s.height) / 2, width: s.width,
-                                                    height: s.height), options: .alignAllEdgesNearest)
+            backingAlignedRect(NSRect(x: bounds.width - 20 - size.width, y: (bounds.height - size.height) / 2, width: size.width,
+                                      height: size.height), options: .alignAllEdgesNearest)
+        }
+        if let clear {
+            clear.frame = word(clear, size: clear.fittingSize)
             // Arc 1.177 at 1x (#1748): the line ends 11 pt before the "C"'s ink.
             right = clear.frame.minX + SidebarText.inset + 0.6 - 11
-            if let tidy = tidyButton, tidyReveal.covered {
-                // Arc 1.171, 2x capture of a 347 pt sidebar: the hairline 11 pt before "Clear", the
-                // line 9.5 pt before the broom.
-                let t = tidy.fittingSize
-                tidy.frame = NSRect(x: clear.frame.minX - TidyButton.trailingGap - t.width, y: (bounds.height - t.height) / 2,
-                                    width: t.width, height: t.height)
-                right = tidy.frame.minX + TidyButton.broomInkInset - 9.5
-            }
+            broom(before: clear.frame.minX)
+        } else if let status {
+            // The fork: Tidy's stage or its pause reason stands where Clear does, and the broom before it.
+            status.frame = word(status, size: status.fittingSize)
+            right = status.frame.minX - 8
+            broom(before: status.frame.minX)
+        } else if let tidy = tidyButton, let t, tidyReveal.covered {
+            // The fork: with neither Clear nor a status, the resting broom sits where Clear's text ends.
+            tidy.frame = NSRect(x: bounds.width - 20 - t.width, y: (bounds.height - t.height) / 2, width: t.width, height: t.height)
+            right = tidy.frame.minX + TidyButton.broomInkInset - 9.5
         }
         let y = (bounds.height - 1) / 2
         line.frame = NSRect(x: 18, y: y, width: max(0, right - 18), height: 1)
@@ -4155,7 +4202,7 @@ final class DividerRowView: SidebarRowView {
         func readKeys() {
             guard let tip else { return }
             let keys = KeyBindingRegistry.shared.action("clearToday")?.primary?.display
-            (tip.text, tip.keys) = ArcTooltipLabel.split("Clear Today tabs" + (keys.map { " (\($0))" } ?? ""))
+            (tip.text, tip.keys) = ArcTooltipLabel.split(L10n.tr("Clear Today tabs") + (keys.map { " (\($0))" } ?? ""))
         }
 
         /// A press a test posted (`TestGesture.posted`) is taken, as on the rows: with the floating sidebar drawn in the
@@ -4692,7 +4739,7 @@ final class GroupHeaderRowView: SidebarRowView, NSTextFieldDelegate {
             let id = m.id
             // On cards Create Group, as cards draw the folder it makes as a group (TabGroupEdits.createFolderHelp).
             let folder = SidebarGlyphButton(symbol: "folder.badge.plus", size: 26, iconSize: 13, weight: .regular,
-                                            help: TabGroupEdits.createFolderHelp(cards: m.cards), colors: colors) { [weak list] in
+                                            help: L10n.tr(TabGroupEdits.createFolderHelp(cards: m.cards)), colors: colors) { [weak list] in
                 guard let list, let f = list.store.folderFromGroup(id) else { return }
                 list.store.setExpanded(f.id, true, window: list.ui.windowID)
             }

@@ -404,10 +404,8 @@ extension KeyBindingRegistry {
             KeyAction(id: "settings", name: "Settings…", section: .app, shortcuts: [Shortcut(",", cmd)], triggers: ["preferences", "settings"]),
             KeyAction(id: "quickActions", name: "Quick Actions…", section: .none, shortcuts: [],
                       triggers: ["manage quick actions", "aliases", "url aliases"], symbol: "bolt.fill"),
-            // Arc's app menu: Share Arc, its "Share Arc with a friend" sheet (AppMenu, ShareCra).
-            KeyAction(id: "shareCra", name: ShareCra.menuTitle, section: .app, shortcuts: [],
-                      triggers: ["share cra", "invite", "invite a friend", "gift", "tell a friend", "refer a friend", "share with a friend"],
-                      symbol: "gift"),
+            // 司南（fork）：上游 12-11 给应用菜单和命令栏加的「Share Cra」入口不取（指向上游站点的推广，
+            // 评估单 C#5）；资料库的礼物按钮和分享卡片保持 fork 合并前的样子。
             // Arc's app menu shows ⌘♡ beside it, a glyph no key types (see buildMenus).
             KeyAction(id: "setDefaultBrowser", name: "Set as Default Browser", section: .app, shortcuts: [], triggers: ["default browser"]),
             KeyAction(id: "importData", name: "Import from Arc or Dia…", section: .app, shortcuts: [], triggers: ["import", "arc", "dia"]),

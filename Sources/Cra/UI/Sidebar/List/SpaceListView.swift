@@ -714,7 +714,7 @@ final class SpaceListView: NSView, NSDraggingSource {
                 let peeked = expanded ? [] : peekedOrLoaded(in: item.id)
                 let tones = palette.folderColors(nil)
                 row.color = GroupColor.drawn(item.id, cards: cards, item: store.item)
-                row.eager = .groupHeader(GroupHeaderRowModel(id: item.id, title: item.title ?? "Untitled", cards: cards, expanded: expanded,
+                row.eager = .groupHeader(GroupHeaderRowModel(id: item.id, title: item.title ?? "Untitled", editing: renaming == item.id, cards: cards, expanded: expanded,
                                                              peeked: !peeked.isEmpty, tint: NSColor(tones.tint), fill: NSColor(tones.fill),
                                                              back: NSColor(tones.back), color: row.color))
                 row.kind = .groupHeader
@@ -873,8 +873,21 @@ final class SpaceListView: NSView, NSDraggingSource {
         let pinnedCount = out.count
         let todayKids = store.item(space.todayContainerID)?.children ?? []
         out.reserveCapacity(out.count + todayKids.count + 4)
-        let tidy: DividerTidy = blank ? .none : store.tidyingSpaces.contains(spaceID) ? .running(nil)
-            : TidyTabsService.shared.offers(spaceID, store: store) ? .offered : .none
+        // A pause only means something where Tidy would otherwise show: the feature on, enough
+        // loose tabs today (the fork: stages, notices and pause reasons reach the divider).
+        let canTidy = !blank && store.settings.tidyTabs && store.canTidy(spaceID)
+        let tidy: DividerTidy
+        if blank {
+            tidy = .none
+        } else if store.tidyingSpaces.contains(spaceID) {
+            tidy = .running(store.tidyStages[spaceID])
+        } else if canTidy, let notice = store.tidyNotices[spaceID] {
+            tidy = .paused(notice)
+        } else if canTidy, let pause = TidyTabsService.shared.pauseReason {
+            tidy = .paused(pause)
+        } else {
+            tidy = TidyTabsService.shared.offers(spaceID, store: store) ? .offered : .none
+        }
         out.append(Row(key: .divider, content: .divider(hasToday: !todayKids.isEmpty && !blank, tidy: tidy)))
         let newTab = Content.newTab(active: placeholder, glassOpacity: placeholder ? glassOpacity : nil)
         let atTop = store.settings.newTabButtonAtTop

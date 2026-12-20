@@ -36,11 +36,14 @@ case "$ARCH" in
   *) echo "CRA_ARCH must be arm64 or x86_64, not $ARCH" >&2; exit 1 ;;
 esac
 if [ "$ARCH" = "$(uname -m)" ]; then
-  FINAL_APP="$ROOT/build/Cra.app"
+  FINAL_APP="$ROOT/build/司南.app"
 else
-  FINAL_APP="$ROOT/build/$ARCH/Cra.app"
+  FINAL_APP="$ROOT/build/$ARCH/司南.app"
 fi
-EXE=Cra
+# 司南 rebrand: the crash reporter, Activity Monitor and the process list show the
+# executable's name — "Cra quit unexpectedly" was the old name in the crash dialog
+# (the user's screenshot); the bundle's display name was already 司南.
+EXE=司南
 ENGINE_CPU=$([ "$ARCH" = x86_64 ] && echo x64 || echo arm64)
 if [ -n "${CRA_ENGINE_OUT:-}" ]; then
   FRAMEWORKS="$CRA_ENGINE_OUT/Cra.app/Contents/Frameworks"
@@ -54,10 +57,15 @@ export CRA_ENGINE_FRAMEWORKS="$FRAMEWORKS"  # read by Package.swift
 # Each CPU has its own SwiftPM folder.
 SWIFT_ARGS=(-c "$CONFIG" --arch "$ARCH" --scratch-path "$ROOT/build/swiftpm-engine-$ARCH")
 if [ "${CRA_ENGINE_TEST:-}" = 1 ]; then
-  FINAL_APP="$ROOT/build/engine$([ "$ARCH" = "$(uname -m)" ] || echo "-$ARCH")/Cra.app"
+  FINAL_APP="$ROOT/build/engine$([ "$ARCH" = "$(uname -m)" ] || echo "-$ARCH")/司南.app"
   EXE=CraEngine
 fi
 scripts/fetch-sparkle.sh
+
+# The C helpers' static libraries are per-arch: build-llama.sh/build-whisper.sh leave the
+# host CPU's in build/, the other CPU's in build-<arch>/ (Package.swift reads these).
+export CRA_LLAMA_BUILD="$ROOT/vendor/llama.cpp/build$([ "$ARCH" = "$(uname -m)" ] || echo "-$ARCH")"
+export CRA_WHISPER_BUILD="$ROOT/vendor/whisper.cpp/build$([ "$ARCH" = "$(uname -m)" ] || echo "-$ARCH")"
 
 # The link step gets the SDK as -isysroot, or Cra records SDK 14.0 and gets macOS 14's windows (#876).
 # check-sdk-version.sh below fails the build if any of Cra's own binaries still says otherwise.
@@ -108,31 +116,21 @@ sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" resources/Info.
 # Only release builds (scripts/release.sh) check the update feed; a dev build would
 # otherwise replace itself with the latest release. Intel copies have their own feed,
 # since each update archive holds one CPU's app (scripts/appcast.sh).
-[ "$ARCH" = x86_64 ] && /usr/libexec/PlistBuddy -c "Set :SUFeedURL https://github.com/VictorKildahl/cra/releases/latest/download/appcast-intel.xml" "$APP/Contents/Info.plist"
+[ "$ARCH" = x86_64 ] && /usr/libexec/PlistBuddy -c "Set :SUFeedURL https://github.com/jerry699/sinan-browser/releases/latest/download/appcast-intel.xml" "$APP/Contents/Info.plist"
 [ "${CRA_RELEASE:-}" = 1 ] || /usr/libexec/PlistBuddy -c "Delete :SUFeedURL" "$APP/Contents/Info.plist"
 # Google API key for Safe Browsing (docs/release.md); the engine hands it to Chromium.
 [ -n "${CRA_GOOGLE_API_KEY:-}" ] && /usr/libexec/PlistBuddy -c "Add :CraGoogleAPIKey string $CRA_GOOGLE_API_KEY" "$APP/Contents/Info.plist"
 if [ "$EXE" = CraEngine ]; then
-  /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier dk.kildahl.cra.engine" -c "Set :CFBundleExecutable $EXE" "$APP/Contents/Info.plist"
+  /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier cn.sinanbrowser.sinan.engine" "$APP/Contents/Info.plist"
 fi
+# The executable's name must match Info.plist or macOS shows the stale one everywhere.
+/usr/libexec/PlistBuddy -c "Set :CFBundleExecutable $EXE" "$APP/Contents/Info.plist"
 echo -n "APPL????" > "$APP/Contents/PkgInfo"
-# Cra's icon is Gilad's Icon Composer icon (resources/AppIcon.icon, PR #690). macOS 26 and later draw it in the Dark,
-# Clear and Tinted icon styles only from the bundle's catalog (Assets.car, named by CFBundleIconName, GitHub #739); the
-# .icns actool renders from it is the icon on macOS 14 and 15, the Alerts helper's and the DMG's.
-# The stamp reads Xcode's version.plist: `xcodebuild -version` took about 12 s on a fresh CI runner, then aborted.
-ICON_OUT="build/app-icon"
-ICON_STAMP="$({ cat "$(xcode-select -p)/../version.plist" 2>/dev/null; sw_vers -productVersion; printf '%s\n' "${CRA_RELEASE:-}"; \
-  find resources/AppIcon.icon -type f | sort | while IFS= read -r f; do printf '%s\n' "$f"; cat "$f"; done; \
-  cat scripts/compile-app-icon.sh scripts/render-icon-as-macos.sh scripts/icon-without-macos27-features.py; } | shasum | cut -c1-16)"
-if [ "$(cat "$ICON_OUT/.stamp" 2>/dev/null)" != "$ICON_STAMP" ] || \
-   [ ! -s "$ICON_OUT/Assets.car" ] || [ ! -s "$ICON_OUT/AppIcon.icns" ] || [ ! -s "$ICON_OUT/segments-glass.png" ]; then
-  rm -rf "$ICON_OUT"
-  scripts/compile-app-icon.sh "$ICON_OUT" > /dev/null
-  printf '%s\n' "$ICON_STAMP" > "$ICON_OUT/.stamp"
-fi
-cp "$ICON_OUT/Assets.car" "$ICON_OUT/AppIcon.icns" "$APP/Contents/Resources/"
-/usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$APP/Contents/Info.plist" 2>/dev/null || true
-/usr/libexec/PlistBuddy -c "Add :CFBundleIconName string AppIcon" "$APP/Contents/Info.plist"
+# 司南（fork）的图标走自己的 .icns（印章图），不用上游的 Icon Composer 管线：
+# 上游从 resources/AppIcon.icon 经 compile-app-icon.sh（需 Xcode 26 的 ictool）产出
+# Assets.car + AppIcon.icns，再由 layered-app-icons.sh 合成「标记 + 背景」的各种图标；
+# fork 的 AppIcon.icon 是 Cra 的图，编出来会顶掉司南的印章，且本机没有 ictool。
+[ -f resources/AppIcon.icns ] && cp resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 # The AppleScript dictionary (Arc's, same terms and codes: Info.plist OSAScriptingDefinition).
 cp resources/Cra.sdef "$APP/Contents/Resources/Cra.sdef"
 [ -d resources/web ] && cp -R resources/web "$APP/Contents/Resources/web"
@@ -166,6 +164,12 @@ else
   for helper in "$APP/Contents/Frameworks/$FW_NAME.framework/Versions/"*/Helpers/*.app; do
     rm -f "$helper/Contents/Resources/Assets.car"
     /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$helper/Contents/Info.plist" 2>/dev/null || true
+    # 司南 rebrand: the helpers' own display names reach the user in the notification
+    # permission prompt ("Cra Helper (Alerts)", the user's screenshot). Folder and
+    # executable names stay — Chromium's child-process launcher addresses them by path.
+    /usr/libexec/PlistBuddy -c "Set :CFBundleName 司南浏览器" -c "Set :CFBundleDisplayName 司南浏览器" \
+      "$helper/Contents/Info.plist" 2>/dev/null || true
+      [ -f "$helper/Contents/Resources/app.icns" ] && cp resources/AppIcon.icns "$helper/Contents/Resources/app.icns"
   done
   # What the next ad-hoc build compares to reuse this signed copy; never in a Developer ID build.
   if [ "$IDENTITY" = "-" ] && [ -f "$ENGINE_STAMP_SRC" ]; then cp "$ENGINE_STAMP_SRC" "$APP/Contents/Resources/.engine-source"; fi
@@ -203,6 +207,7 @@ sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" resources/DockT
 
 # Every executable must run on the CPU this build is for (Sparkle was thinned above).
 for exe in "$APP/Contents/MacOS/$EXE" "$APP/Contents/MacOS/CraPluginHost" \
+           "$APP/Contents/MacOS/CraNativeHost" "$APP/Contents/MacOS/CraInferenceHelper" "$APP/Contents/MacOS/CraWhisper" \
            "$DOCK_TILE/Contents/MacOS/CraDockTile" \
            "$APP/Contents/Frameworks/$FW_NAME.framework/$FW_NAME" \
            "$APP/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle"; do
@@ -242,6 +247,7 @@ for pid in "${CHECK_PIDS[@]}"; do wait "$pid" || CHECKS_FAILED=1; done
 # macOS's malware check could fail on a Mac without that Xcode (GitHub #720, 0.1.54 for Intel). It goes before
 # signing; nothing in the bundle may point outside it and the system after that.
 scripts/check-load-paths.sh --strip "$APP/Contents/MacOS/$EXE" "$APP/Contents/MacOS/CraPluginHost" \
+  "$APP/Contents/MacOS/CraNativeHost" "$APP/Contents/MacOS/CraInferenceHelper" "$APP/Contents/MacOS/CraWhisper" \
   "$DOCK_TILE/Contents/MacOS/CraDockTile"
 scripts/check-load-paths.sh "$APP"
 
@@ -258,6 +264,10 @@ for plist in $(find "$APP" -path '*.app/Contents/Info.plist' | tr ' ' '\001'); d
     exit 1
   fi
 done
+
+# FinderInfo and a file provider's xattrs (a vendor/ tree under ~/Documents picks
+# them up on extraction) make codesign reject a framework; they mean nothing here.
+xattr -cr "$APP"
 
 # Code signing, innermost first. Ad-hoc by default; set CRA_SIGN_IDENTITY to a
 # "Developer ID Application: …" identity for a distributable build with the
@@ -308,6 +318,9 @@ if [ "$REUSE_SPARKLE" = 0 ]; then
   sign_bg "$SPARKLE/Versions/B/Updater.app"
 fi
 sign_bg "$APP/Contents/MacOS/CraPluginHost"
+sign_bg "$APP/Contents/MacOS/CraNativeHost"
+sign_bg "$APP/Contents/MacOS/CraInferenceHelper"
+[ -f "$APP/Contents/MacOS/CraWhisper" ] && sign_bg "$APP/Contents/MacOS/CraWhisper"
 sign_bg "$DOCK_TILE"
 sign_wait
 # Wave 2: enclosing frameworks (after their inner dylibs/helpers are signed).
