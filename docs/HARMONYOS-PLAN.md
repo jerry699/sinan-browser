@@ -244,6 +244,30 @@ controller 未附着时会抛，探针要 try/catch。
   靠 Mobile UA + viewport + 系统字号 + 强制缩放，已经覆盖。
 ⚠️ 这次修复本身**没有在真机上复验**，是下一次插线的第一项。
 
+### 7.11 H2 第六轮（2026-12-21）：页面能力缺口（`d1055ad`，构建通过，待真机验收）
+按代码盘出来的缺口——这些 Web 回调此前一个都没接，网页相应功能"点了没反应"。全部以本机 SDK 的 d.ts 为准核对过签名：
+- **网页对话框**：`alert` / `confirm` / `onbeforeunload` 用系统 `showAlertDialog`，`prompt` 用带输入框的
+  `@CustomDialog`；用户的选择经 `JsResult` 应答，且一个 `JsResult` 只应答一次（按钮、遮罩、返回键可能先后都来）。
+- **上传**：只收图片/视频的 `<input accept>` 走图库（`photoAccessHelper.PhotoViewPicker`），其余走
+  `DocumentViewPicker`；`FileSaveMode` 走保存面板。
+- **下载**：API 11 起的委托模型——`onDownloadStart` 里 `controller.startDownload(url)`，
+  `WebDownloadDelegate.onBeforeDownload` 里 `item.start(沙盒路径)`。**公共下载目录要受限权限，普通应用拿不到**，
+  所以先落应用沙盒，随即弹系统"保存"面板选转存位置；面板里取消 = 取消下载；小文件比用户点得快的情况有补做。
+  委托是进程级的，引擎没起来时可能设不上——`aboutToAppear` 试一次，首个标签附着时没设上就补设。
+- **摄像头 / 麦克风**：`onPermissionRequest` 的文档写明应用必须自己声明这两个权限（已加进 `module.json5`，
+  连同定位的 `APPROXIMATELY_LOCATION` / `LOCATION` 与三语言的理由文案）；系统授权过了才 `grant`，其它资源一律 `deny`。
+- **定位**：独立的 `onGeolocationShow`；系统授权过了才答复允许，决定不存进系统（应用没有撤回入口，存了反而收不回）。
+- **mailto: / tel: / 各家 App 的 scheme**：`onLoadIntercept` 里交给 `openLink`；**只有 `isRequestGesture()` 为真的
+  才真的唤起**，页面脚本自己跳 scheme（国内站点常见的"自动唤起 App"）静默拦下。
+- **证书错误**（探针项）：`onSslErrorEvent` 主文档弹"返回 / 继续访问"，子资源一律取消；日志只记域名。
+- **第一个测试**：`scripts/pure-check.mjs` 把 `Index.ets` 里 `[pure-begin] … [pure-end]` 的纯函数抽出来，用 DevEco
+  自带的 TypeScript 转译后在本机跑断言（34 项）。一上来就抓到真 bug：`accept="image/*"` 被判成"不是媒体"。
+  `DEVECO_SDK_HOME=<DevEco>/sdk <DevEco>/tools/node/bin/node scripts/pure-check.mjs`
+- ArkTS 坑（本轮新增）：没有 `TextEncoder`；`Permissions` / `PermissionRequestResult` 是 `@kit.AbilityKit` 的**具名**
+  导出，不是 `abilityAccessCtrl` 命名空间的成员；tokenID 在 `BundleInfo.signatureInfo.appId`，取时要带
+  `GET_BUNDLE_INFO_WITH_SIGNATURE_INFO`；`photoAccessHelper.PhotoViewPicker` 构造函数**不收参数**，`file.picker` 里的
+  同名类已弃用；文件选择模式是 `FileSelectorMode.FileOpenMultipleMode`（不是 `MULTIPLE`）。
+
 ## 九、现状盘点与路线（2026-12-21 重订）
 
 ### 9.1 盘点（以代码为准，`~/Projects/sinan-harmony` @ 63bca3b，约 1475 行 ArkTS）
@@ -257,14 +281,15 @@ controller 未附着时会抛，探针要 try/catch。
 | 开新窗口→新标签、元素全屏、系统返回（7aa0902） | 🔶 只过编译 |
 | 视口/字号自适应（1de6d3a）、按站点电脑版 UA（e404b19） | 🔶 只过编译 |
 | 12-18 的两项真机 bug 修复（63bca3b） | 🔶 **修复未复验** |
-| 页面能力：下载、文件上传、定位/摄像头授权、JS 对话框、证书错误、mailto/tel 链接 | ❌ 未做（代码里没有对应的 Web 回调） |
+| 页面能力：JS 对话框、文件上传、下载、摄像头/麦克风/定位授权、mailto/tel 链接、证书错误 | 🔶 只过编译（第 6 轮 `d1055ad`） |
 | 收藏夹 | ❌ 未做（0 行） |
 | 页内查找、长按链接菜单、滚动位置恢复 | ❌ 未做 |
 | A 组底栏手势、B 组 sheet 拖拽手感 | ❌ 未做（计划里"最先复刻"，实际被基础缺口排在前面） |
 | G 组内容拦截 | ❌ 未做；`setCustomDnsRule` 在本机 SDK 里**不存在**，只能走 `onInterceptRequest`，先做性能探针再定 |
 | H3 系统 AI（翻译/摘要）、H4 自持模型 | ❌ 未开始（按里程碑排在 H2 之后） |
 
-**工程债**：`Index.ets` 1141 行单体；零测试；`.hvigor` 的缓存与报告 18 个文件进了版本库。
+**工程债**：`Index.ets` 1700 行单体（第 6 轮加了 570 行，拆分更紧迫）；测试只有纯函数块（`scripts/pure-check.mjs`）；
+`getContext` 已弃用（14 处，随拆分一并换成 `this.getUIContext().getHostContext()`）。
 
 ### 9.2 路线
 
@@ -273,10 +298,10 @@ controller 未附着时会抛，探针要 try/catch。
 
 | 轮次 | 内容 | 需要真机？ |
 |---|---|---|
-| 6（今天） | 页面能力缺口：JS 对话框、文件上传、下载、授权请求、mailto/tel 链接；证书错误先探针 | 否（构建即可） |
-| 清理（今天） | `.hvigor` 出库；下方真机清单合并成一份 | 否 |
+| ~~6~~ | 页面能力缺口：JS 对话框、文件上传、下载、授权请求、mailto/tel 链接；证书错误 | 已做（`d1055ad`，待真机） |
+| ~~清理~~ | `.hvigor` 出库；真机清单合并成一份 | 已做 |
 | 真机清单 | 9.3 的 15 项，插线后一次验完 | **是** |
-| 7 | 收藏夹（存储 + 搜索 sheet 入口）；`Index.ets` 按"视图/模型/网页控制"拆分 | 清单过半后 |
+| 7 | 收藏夹（存储 + 搜索 sheet 入口）；`Index.ets` 按"视图/模型/网页控制"拆分（随拆分换掉弃用的 `getContext`） | 清单过半后 |
 | 8 | 手感：A 组底栏唤回/快切、B 组 sheet 拖拽；页内查找、长按链接菜单 | 是（手感项只能你验） |
 | 9 | 内容拦截（先探针 `onInterceptRequest` 每页请求回调的开销）；滚动位置恢复 | 是 |
 | H3 | 系统 AI：划选翻译、整页摘要（Intents Kit 需企业账号，见 H0） | 是 |
@@ -297,9 +322,12 @@ controller 未附着时会抛，探针要 try/catch。
 10. 系统字号调大 → 网页正文跟着大（回桌面再回来仍保持）
 11. 被 viewport 禁缩放的站点双指仍可缩放；手机版站点铺满屏宽
 12. 长按地址栏出菜单 → 本页以电脑版重载 → 切回手机版立即生效；重启后按站点记忆仍在
-13. 第 6 轮：网页里 `alert`/`confirm` 弹得出、能点；上传按钮能选文件；点下载链接有反应；定位站点弹系统授权框
-14. 第 6 轮：`mailto:`/`tel:` 链接唤起邮件/拨号，而不是失败页
-15. 自签证书站点：给出明确提示（不做"继续访问"直到探针证实可行）
+13. 第 6 轮：网页里 `alert` / `confirm` 弹得出、能点（标题是来源站点）；带表单的页面离开时问一次；上传按钮能选文件
+    （相册里的图、文件 App 里的文档各试一次）；点下载链接 → 弹系统"保存"面板 → 选位置 → 提示"已保存"、文件 App 里看得到；
+    面板里取消 → 没有残留；视频通话站点弹系统摄像头/麦克风授权框
+14. 第 6 轮：`mailto:` / `tel:` 链接唤起邮件/拨号，而不是失败页；地图站点弹定位授权框后能定位；
+    会"自动唤起 App"的站点不弹系统的打开确认
+15. 第 6 轮：自签证书站点弹"证书无效"对话框，"返回"停在原处、"继续访问"能打开（hilog `web ssl error` 有记录）
 
 ### 9.4 等你定的三件事（不阻塞今天的第 6 轮）
 
