@@ -257,10 +257,11 @@ controller 未附着时会抛，探针要 try/catch。
   `@CustomDialog`；用户的选择经 `JsResult` 应答，且一个 `JsResult` 只应答一次（按钮、遮罩、返回键可能先后都来）。
 - **上传**：只收图片/视频的 `<input accept>` 走图库（`photoAccessHelper.PhotoViewPicker`），其余走
   `DocumentViewPicker`；`FileSaveMode` 走保存面板。
-- **下载**：API 11 起的委托模型——`onDownloadStart` 里 `controller.startDownload(url)`，
-  `WebDownloadDelegate.onBeforeDownload` 里 `item.start(沙盒路径)`。**公共下载目录要受限权限，普通应用拿不到**，
-  所以先落应用沙盒，随即弹系统"保存"面板选转存位置；面板里取消 = 取消下载；小文件比用户点得快的情况有补做。
-  委托是进程级的，在**首个标签的 `onControllerAttached`** 里设（见下面的启动崩溃）。
+- **下载**：API 11 起的委托模型——委托挂在每个 Web 的控制器上（`controller.setDownloadDelegate`，在
+  `onControllerAttached` 里挂，所有标签共用一个），页面点出来的下载由 Web 组件自己下，`onBeforeDownload` 里
+  `item.start(沙盒路径)` 只是指定落点。**不接已弃用的 `onDownloadStart`**（见下面的"下载自激循环"）。
+  **公共下载目录要受限权限，普通应用拿不到**，所以先落应用沙盒，随即弹系统"保存"面板选转存位置；面板里取消 =
+  取消下载并删沙盒文件；小文件比用户点得快的情况有补做；启动时清空沙盒下载目录。
 - **摄像头 / 麦克风**：`onPermissionRequest` 的文档写明应用必须自己声明这两个权限（已加进 `module.json5`，
   连同定位的 `APPROXIMATELY_LOCATION` / `LOCATION` 与三语言的理由文案）；系统授权过了才 `grant`，其它资源一律 `deny`。
 - **定位**：独立的 `onGeolocationShow`；系统授权过了才答复允许，决定不存进系统（应用没有撤回入口，存了反而收不回）。
@@ -287,6 +288,20 @@ Web 组件附着时才加载**；在那之前任何 `webview.*` 静态调用都�
 出现新的 `web UA` 探针行、FaultLogger 里没有该包的新崩溃日志——分别报 `RUNNING` / `CRASHED`（附原因和栈顶）/ `NOT CONFIRMED`；
 锁屏时系统拒绝启动（开发者模式下不能自动解锁，`Error Code:10106102`），报 `LAUNCH REFUSED`，不算装好。
 崩溃日志的读法：`hdc shell "hidumper -s 1201 -a '-p Faultlogger -l'"` 列表，`-f <文件名>` 看内容。
+
+**真机：点下载链接 → 应用死机（12-21 晚，用户报）**。证据在清单站点的访问日志里：`/d/hello.txt` 被请求了 1548 次、
+每秒约 20 次，两段（19:06–19:09、20:07–20:08），都是点一下"小文件"之后立刻开始，直到应用被切到后台；FaultLogger
+里没有新日志（主线程不是卡住，是被回调灌满）。**根因**：第六轮把两套机制叠在一起用了——已弃用的 `onDownloadStart`
+里调 `controller.startDownload(url)`（官方语义：**应用主动发起**一个下载任务），同时注册了下载委托；每调一次再触发
+一轮，自己咬住自己。每轮还在起系统保存面板、给文件名找空位（第 N 轮要做 N 次文件存在性检查），界面就死了。
+**官方指南**（OpenHarmony docs `web/web-download.md`）：注册委托后"页面触发的下载由 Web 组件来下载，通过
+DownloadDelegate 通知应用"；"`WebDownloadItem.start` 并非启动下载，下载过程实际上在用户点击页面链接时即已开始"；
+"监听页面触发的下载"示例用的是 `controller.setDownloadDelegate`，全程没有 `onDownloadStart`。
+修（`d2bfb65`，构建过、**待真机核对**）：去掉 `onDownloadStart`；委托改挂到每个标签的控制器上；簿记先登记再
+`item.start`（小文件可能立刻回调完成）；取消/失败/转存后都删沙盒文件；启动时清空沙盒下载目录（循环留下了上千个
+文件）；每个环节按 guid 打 `testTag` 日志。**规则：委托模型下不接 `onDownloadStart`，不调 `controller.startDownload`**
+（那是"应用主动发起下载"，另一条路）。**方法教训**：我先看到的是真手指触摸和回桌面手势，判断成"用户在用手机"而停手，
+其实是用户点中了这个链接、应用已经死住，他在想办法脱身——"有人在碰手机"不等于"问题不在应用里"。
 
 ## 九、现状盘点与路线（2026-12-21 重订）
 
@@ -360,7 +375,7 @@ Web 组件附着时才加载**；在那之前任何 `webview.*` 静态调用都�
     会"自动唤起 App"的站点不弹系统的打开确认
 15. 第 6 轮：自签证书站点弹"证书无效"对话框，"返回"停在原处、"继续访问"能打开（hilog `web ssl error` 有记录）
 
-### 9.3.1 首轮真机结果（12-21 晚；自动化跑到一半停下——手机主人在用手机）
+### 9.3.1 首轮真机结果（12-21 晚；自动化跑到一半停下）
 
 **已过（自动化证据）**：
 - 0 启动不崩：修复包 `67d6d9b` 经 `device.sh start` 核对 `RUNNING`（任务在栈、UA 探针出现、无新崩溃日志）。
@@ -368,15 +383,20 @@ Web 组件附着时才加载**；在那之前任何 `webview.*` 静态调用都�
 - 11 的后半：手机版页面铺满屏宽（清单页横条 1248 / 1320 px）；4 的前半：强停重启后原标签恢复。标签标题随导航更新。
 - 清单站点经 USB 反向转发可加载（`http://127.0.0.1` 明文也能开）；点地址栏出搜索 sheet 与最近历史。
 
-**新发现，已改、未真机核对**（`4291b68`，构建过）：
+**新发现，已改、未真机核对**（`4291b68`、`d2bfb65`，构建过；`d2bfb65` 的包 20:17 已装到手机，但装完时屏幕已熄、
+启动被拒，**存活未经核对**——下次 `device.sh start` 先核对它）：
+- 点下载链接 → 应用死机：下载自激循环（详见 §7.11"真机：点下载链接 → 应用死机"）。19:06 那一段循环其实在我自动化
+  的整段时间里都在跑——当时看到的页面乱滚、地址栏点不进去，都是它造成的。
 - 点地址栏光标落在点击处、不全选——输入的字插进了旧网址中间 → 聚焦后全选（延后 60 ms，避开同一次点击落光标）。
 - 标签条右上的「+」「🕶」自多标签那轮（`c9e697b`）起一直是**空圆**（截图为证）→ `padding(0)`（推测是 Button
   默认左右内边距把文字挤出去）。
 
 **没跑**：清单其余各项（3、5–8、10、12–15，4 的无痕半项）。
 **驱动方法**（已验证可用）：`uitest uiInput click / inputText / keyEvent`（Ctrl+A = `2072 2017`、退格 `2055`、
-回车 `2054`）+ `dumpLayout` 读文字节点；键盘弹起要等约 1.5 s 再发按键。**手机主人在用时不驱动**——hilog 里
-`osfingersense` 的触摸分类和 `minimizeAllScene gesture into home` 能分辨真手指与注入事件。
+回车 `2054`）+ `dumpLayout` 读文字节点；键盘弹起要等约 1.5 s 再发按键。hilog 里 `osfingersense` 的触摸分类和
+`minimizeAllScene gesture into home` 能分辨真手指与注入事件——看到真手指时先查应用是不是已经死住，再决定停不停。
+**屏幕熄了就别截图**（12-17、12-21 两次黑帧）；熄屏后 `aa start` 可能"成功"但应用起不来，`device.sh start` 会报
+`NOT CONFIRMED` 或 `LAUNCH REFUSED(10106102)`，都要等用户解锁。
 
 ### 9.4 等你定的三件事（不阻塞今天的第 6 轮）
 
