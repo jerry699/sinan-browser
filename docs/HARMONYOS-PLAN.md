@@ -310,6 +310,9 @@ controller 未附着时会抛，探针要 try/catch。
 
 ### 9.3 真机清单（插线后一次验完；我可以用 hdc 装 hap、跑自动化部分，手感项你来点）
 
+装包与看探针日志：`DEVECO_SDK_HOME=<DevEco>/sdk scripts/device.sh install`（覆盖安装，数据保留，随后启动）、
+`scripts/device.sh log`（`testTag` 下的 UA 探针、ssl error）。装机会打断手机上正在用的应用，所以只在你在场时跑。
+
 1. **63bca3b**：连续打开三个没访问过的新站，都能加载（"只有百度能打开"已消失）
 2. 地址栏只有一个"前往"按钮
 3. 断网打开网页 → 原生失败页给出原因 → 恢复网络后点重试能回到网页；⟳ 也能回去
