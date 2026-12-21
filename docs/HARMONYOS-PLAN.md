@@ -333,7 +333,13 @@ Web 组件附着时才加载**；在那之前任何 `webview.*` 静态调用都�
 装包与看探针日志：`DEVECO_SDK_HOME=<DevEco>/sdk scripts/device.sh install`（覆盖安装，数据保留，启动后自动核对
 "任务在栈 / UA 探针出现 / 没有新崩溃日志"才报 `RUNNING`；锁屏时报 `LAUNCH REFUSED`，先解锁再跑）、
 `scripts/device.sh log`（`testTag` 下的 UA 探针、ssl error）。装机会打断手机上正在用的应用，所以只在你在场时跑。
-第 0 项（应用启动不崩）已经并进 `install` 的核对里——12-21 的启动崩溃就是这么漏过去的。
+第 0 项（应用启动不崩）已经并进 `install` / `start` 的核对里——12-21 的启动崩溃就是这么漏过去的。
+**清单页**（12-21 建，`sinan-harmony` `f7cbbef`；手机侧还没验，建完时手机已拔线）：`scripts/device.sh serve` 在 Mac 上起
+本地测试站点（`scripts/checklist/serve.py`）并做 USB 反向端口转发，手机浏览器开 `http://127.0.0.1:8787/`，不出网。
+第 6 / 7 / 11 / 13 / 14 / 15 项要的页面都在上面：对话框、带表单页、四种上传、三种下载（秒完 / 40 MB 约 20 s / 中文名带
+空格）、摄像头 + 麦克风、定位、mailto / tel / 未知 scheme、"自动唤起 App"页、`target="_blank"` ×13、ffmpeg 现生成的
+20 秒视频、禁缩放页、自签证书 `https://127.0.0.1:8443/`。结果写进页面标题，`uitest dumpLayout` 就能读，不必截图。
+`serve stop` 收尾。
 
 1. **63bca3b**：连续打开三个没访问过的新站，都能加载（"只有百度能打开"已消失）
 2. 地址栏只有一个"前往"按钮
