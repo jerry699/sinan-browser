@@ -260,7 +260,7 @@ controller 未附着时会抛，探针要 try/catch。
 - **下载**：API 11 起的委托模型——`onDownloadStart` 里 `controller.startDownload(url)`，
   `WebDownloadDelegate.onBeforeDownload` 里 `item.start(沙盒路径)`。**公共下载目录要受限权限，普通应用拿不到**，
   所以先落应用沙盒，随即弹系统"保存"面板选转存位置；面板里取消 = 取消下载；小文件比用户点得快的情况有补做。
-  委托是进程级的，引擎没起来时可能设不上——`aboutToAppear` 试一次，首个标签附着时没设上就补设。
+  委托是进程级的，在**首个标签的 `onControllerAttached`** 里设（见下面的启动崩溃）。
 - **摄像头 / 麦克风**：`onPermissionRequest` 的文档写明应用必须自己声明这两个权限（已加进 `module.json5`，
   连同定位的 `APPROXIMATELY_LOCATION` / `LOCATION` 与三语言的理由文案）；系统授权过了才 `grant`，其它资源一律 `deny`。
 - **定位**：独立的 `onGeolocationShow`；系统授权过了才答复允许，决定不存进系统（应用没有撤回入口，存了反而收不回）。
@@ -274,6 +274,19 @@ controller 未附着时会抛，探针要 try/catch。
   导出，不是 `abilityAccessCtrl` 命名空间的成员；tokenID 在 `BundleInfo.signatureInfo.appId`，取时要带
   `GET_BUNDLE_INFO_WITH_SIGNATURE_INFO`；`photoAccessHelper.PhotoViewPicker` 构造函数**不收参数**，`file.picker` 里的
   同名类已弃用；文件选择模式是 `FileSelectorMode.FileOpenMultipleMode`（不是 `MULTIPLE`）。
+
+**真机：启动即崩（12-21 中午，`d1055ad` 装上后）**——两次 `cppcrash`（12:34:42 / 12:38:02），栈顶
+`WebDownloader_SetDownloadBeforeStart` ← `WebDownloadManager::RegisterDownloadCallback` ← `NapiWebDownloadManager::JS_SetDownloadDelegate`，
+前一行日志 `LoadNWebSDK: web engine is nullptr`。根因：原实现在 `aboutToAppear` 里先设了一次下载委托，而**网页引擎到第一个
+Web 组件附着时才加载**；在那之前任何 `webview.*` 静态调用都是在空引擎上取函数指针，`not found` 后直接 SIGSEGV——
+原生崩溃，`try/catch` 接不住，ArkTS 编译器和 hvigor 都不报。修（`67d6d9b`）：去掉 `aboutToAppear` 的调用，只在
+`onControllerAttached` 里设，带置位守卫。**规则：首个 Web 附着之前不碰 `webview.*`**（`WebDownloadManager`、
+`webview.WebviewController.setWebDebuggingAccess` 之类都算）。
+**连带教训（流程）**：当时我按 `aa start` 返回的 "start ability successfully" 报了"应用启动成功"，实际把用户能用的
+旧包换成了启动即崩的包。`scripts/device.sh install` 现在启动后自动核对三样——任务在 AbilityManager 栈里、hilog 里
+出现新的 `web UA` 探针行、FaultLogger 里没有该包的新崩溃日志——分别报 `RUNNING` / `CRASHED`（附原因和栈顶）/ `NOT CONFIRMED`；
+锁屏时系统拒绝启动（开发者模式下不能自动解锁，`Error Code:10106102`），报 `LAUNCH REFUSED`，不算装好。
+崩溃日志的读法：`hdc shell "hidumper -s 1201 -a '-p Faultlogger -l'"` 列表，`-f <文件名>` 看内容。
 
 ## 九、现状盘点与路线（2026-12-21 重订）
 
@@ -317,8 +330,10 @@ controller 未附着时会抛，探针要 try/catch。
 
 ### 9.3 真机清单（插线后一次验完；我可以用 hdc 装 hap、跑自动化部分，手感项你来点）
 
-装包与看探针日志：`DEVECO_SDK_HOME=<DevEco>/sdk scripts/device.sh install`（覆盖安装，数据保留，随后启动）、
+装包与看探针日志：`DEVECO_SDK_HOME=<DevEco>/sdk scripts/device.sh install`（覆盖安装，数据保留，启动后自动核对
+"任务在栈 / UA 探针出现 / 没有新崩溃日志"才报 `RUNNING`；锁屏时报 `LAUNCH REFUSED`，先解锁再跑）、
 `scripts/device.sh log`（`testTag` 下的 UA 探针、ssl error）。装机会打断手机上正在用的应用，所以只在你在场时跑。
+第 0 项（应用启动不崩）已经并进 `install` 的核对里——12-21 的启动崩溃就是这么漏过去的。
 
 1. **63bca3b**：连续打开三个没访问过的新站，都能加载（"只有百度能打开"已消失）
 2. 地址栏只有一个"前往"按钮
