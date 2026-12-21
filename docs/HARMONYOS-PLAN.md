@@ -428,8 +428,9 @@ DownloadDelegate 通知应用"；"`WebDownloadItem.start` 并非启动下载，�
 - 标签条右上的「+」「🕶」自多标签那轮（`c9e697b`）起一直是**空圆**（截图为证）→ `padding(0)`（推测是 Button
   默认左右内边距把文字挤出去）。
 
-**驱动方法**（已验证可用）：`uitest uiInput click / inputText / keyEvent`（Ctrl+A = `2072 2017`、退格 `2055`、
-回车 `2054`）+ `dumpLayout` 读文字节点；键盘弹起要等约 1.5 s 再发按键。hilog 里 `osfingersense` 的触摸分类和
+**驱动方法**：`scripts/checklist/drive.sh`（`open <url>` / `top` / `tap <文字正则>` / `text <正则>` / `shot <名>` /
+`log start|stop` / `key`；12-21 两轮跑出来的用法，含「等键盘再发键、屏幕不亮不截图、日志事前流式抓」三条）。底下是
+`uitest uiInput click / inputText / keyEvent`（Ctrl+A = `2072 2017`、退格 `2055`、回车 `2054`）+ `dumpLayout` 读文字节点。hilog 里 `osfingersense` 的触摸分类和
 `minimizeAllScene gesture into home` 能分辨真手指与注入事件——看到真手指时先查应用是不是已经死住，再决定停不停。
 **屏幕熄了就别截图**（12-17、12-21 两次黑帧）；熄屏后 `aa start` 可能"成功"但应用起不来，`device.sh start` 会报
 `NOT CONFIRMED` 或 `LAUNCH REFUSED(10106102)`，都要等用户解锁。
