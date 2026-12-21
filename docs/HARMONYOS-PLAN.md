@@ -316,7 +316,9 @@ DownloadDelegate 通知应用"；"`WebDownloadItem.start` 并非启动下载，�
 - 顺带移植 Mac 版 #545 的规则：**域名末段全是数字的（`3.14`、`127.0`、`v2.1`）去搜索，四段全数字的完整 IP 照旧是地址**
   ——原先 `3.14` 会去打 `https://3.14`；另修 `about:blank` 被拿去搜索。两条都有断言。
 - ArkTS 坑：`RegExp.Match` 不是类型（TS 的 `RegExpMatchArray`）。
-- **没做**：`getContext` 还没换成 `getHostContext()`（真机验过的路径先不动）；视图层拆成子组件没做（风险在行为，等有手机）。
+- `getContext` 的 18 处调用统一走 `hostContext()`：优先 `getUIContext().getHostContext()`（文档给的替代写法），拿不到时
+  退回旧写法（后续提交）。用到上下文的路径（下载、选文件、授权、持久化、窗口）随拆分一起在下次装机时重验。
+- **没做**：视图层拆成子组件（风险在行为，等有手机）。
 
 **7b 收藏夹（`eee4cf3`）**：`model/FavoritesStore.ets`（仅本机 preferences，最新在前，封顶 200）+ 纯函数规则
 （`favoriteKey` 去 #锚点、`withFavorite` 重收藏置顶并更新标题、`withoutFavorite`；12 项断言，共 71）。界面两处：
@@ -357,7 +359,7 @@ DownloadDelegate 通知应用"；"`WebDownloadItem.start` 并非启动下载，�
 | ~~6~~ | 页面能力缺口：JS 对话框、文件上传、下载、授权请求、mailto/tel 链接；证书错误 | 已做；真机两轮（12-21 晚）对话框 / 相册上传 / 下载 ✅，连带修掉启动崩溃、下载自激循环、授权 tokenID 三个缺陷；其余项见 9.3.1 |
 | ~~清理~~ | `.hvigor` 出库；真机清单合并成一份 | 已做 |
 | 真机清单 | 9.3 的 15 项 + 第 7 轮 2 项，分次验 | **是**（已过约一半，见 9.3.1） |
-| 7 | 收藏夹（存储 + 搜索 sheet 入口）；`Index.ets` 按模型 / 视图拆分 | 已做（`e5cd644` 拆分、`eee4cf3` 收藏夹，构建过，**待真机**）；`getContext` 尚未换掉 |
+| 7 | 收藏夹（存储 + 搜索 sheet 入口）；`Index.ets` 按模型 / 视图拆分 | 已做（`e5cd644` 拆分、`eee4cf3` 收藏夹，`getContext` 已换，构建过，**待真机**） |
 | 8 | 手感：A 组底栏唤回/快切、B 组 sheet 拖拽；页内查找、长按链接菜单 | 是（手感项只能你验） |
 | 9 | 内容拦截（先探针 `onInterceptRequest` 每页请求回调的开销）；滚动位置恢复 | 是 |
 | H3 | 翻译/摘要走用户自己的云服务（OpenAI 兼容接口，同 Mac 版 Max provider）；本机 SDK 没有系统级翻译/摘要接口 | 是 |
