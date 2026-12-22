@@ -345,6 +345,10 @@ DownloadDelegate 通知应用"；"`WebDownloadItem.start` 并非启动下载，�
   （没有 `action`），用户选了哪个由返回值 `ActionMenuSuccessResponse.index` 决定；`promptAction` 要从 `@kit.ArkUI` 导入。
 - 排错方法：`git stash` 回到能构建的提交，再按步骤重放改动、每步构建一次——第一步就能把真错误单独暴露出来。
 
+**源码护栏**（`fd9a029`）：`pure-check.mjs` 里加了 13 条检查，真机上踩过的坑各一条（`aboutToAppear` 里不碰 `webview.*`、
+不接 `onDownloadStart`、不查 tokenID、每处弹框前清守卫、失败盖板不读 `ForEach` 里的 `tab.errorText`、方法签名不写默认参数、
+查找与长按菜单的接线在），与纯函数规则合计 96/96，做过负向测试；改代码后先跑它。
+
 ## 九、现状盘点与路线（2026-12-21 重订）
 
 
