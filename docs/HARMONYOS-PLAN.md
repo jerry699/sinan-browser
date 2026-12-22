@@ -325,6 +325,26 @@ DownloadDelegate 通知应用"；"`WebDownloadItem.start` 并非启动下载，�
 地址栏右侧的 ☆ / ★（只有 http/https 页面出现；已收藏实心；点一下收藏 / 取消并提示；无痕标签也可收藏——收藏不是足迹）；
 搜索 sheet 空查询时顶部"收藏"一节（点行打开、× 移除），其下才是"最近访问"。`Index.ets` 现在 1577 行，模型层 7 个文件 718 行。
 
+### 7.13 H2 第八轮·非手感部分（2026-12-22，手机不在）：页内查找、长按链接菜单（构建通过，**待真机**）
+
+接口一律按本机 SDK 的 d.ts 核对（这台 HarmonyOS SDK 与 OpenHarmony 公开文档有出入，不能照搬）。
+
+**8a 页内查找（`895b83d`）**：SDK 里只有三件——`searchAllAsync`（找出全部并高亮，结果走 `onSearchResultReceive`，会回调多次直到
+`isDoneCounting`）、`searchNext(forward)`（滚到下一处并高亮）、`clearMatches`；没有 `searchAsync` / `searchStream`。入口：搜索 sheet 里
+查询非空时多一行"在当前网页中查找"；查找条贴在地址栏下面（查找词、`当前/总数`、上一个 / 下一个、关闭），输入防抖 250 ms；
+导航、切标签、系统返回键都会先收起它（返回键顺序：退全屏 → 收 sheet → **收查找条** → 网页后退）。纯函数 `findCounter` /
+`nextFindIndex`（共 83 项断言）。**待真机确认**：`searchAllAsync` 自己会不会定位到第一处（代码只在它没定位时才补一次 `searchNext`）。
+**8b 长按链接菜单（`873bd74`）**：SDK 没有 `onLongPressHitTest` / `WebHitTest`，用网页的长按上下文菜单回调 `onContextMenuShow`：
+长按位置是 http(s) 链接（`event.param.getLinkUrl()`）时弹自己的动作菜单并返回 true，其余长按返回 false 交给引擎默认菜单。动作：
+在新标签页打开（后台开，当前页不变——`openTab` 加了 `bringToFront` 参数）、复制链接（剪贴板）、收藏（按网址记，之后在 ★ 上重新
+收藏会更新标题）；菜单收起后都调 `closeContextMenu()`。**待真机确认**：引擎默认长按菜单长什么样、链接的判定是否只命中 `<a>`。
+**ArkTS 坑（本轮）**：
+- 方法签名里写默认参数（`activate: boolean = true`）会让编译器报一长串莫名的错（`Unexpected token`、`tab is used before being
+  assigned`、一堆 arkts-no-*），把真错误淹没——**别用默认参数，调用处显式传**。
+- 动作菜单在 `getUIContext().getPromptAction().showActionMenu()`，不在 UIContext 上；`promptAction.Button` 只有 `text` / `color`
+  （没有 `action`），用户选了哪个由返回值 `ActionMenuSuccessResponse.index` 决定；`promptAction` 要从 `@kit.ArkUI` 导入。
+- 排错方法：`git stash` 回到能构建的提交，再按步骤重放改动、每步构建一次——第一步就能把真错误单独暴露出来。
+
 ## 九、现状盘点与路线（2026-12-21 重订）
 
 
@@ -360,7 +380,7 @@ DownloadDelegate 通知应用"；"`WebDownloadItem.start` 并非启动下载，�
 | ~~清理~~ | `.hvigor` 出库；真机清单合并成一份 | 已做 |
 | 真机清单 | 9.3 的 15 项 + 第 7 轮 2 项，分次验 | **是**（已过约一半，见 9.3.1） |
 | 7 | 收藏夹（存储 + 搜索 sheet 入口）；`Index.ets` 按模型 / 视图拆分 | 已做（`e5cd644` 拆分、`eee4cf3` 收藏夹，`getContext` 已换，构建过，**待真机**） |
-| 8 | 手感：A 组底栏唤回/快切、B 组 sheet 拖拽；页内查找、长按链接菜单 | 是（手感项只能你验） |
+| 8 | 手感：A 组底栏唤回/快切、B 组 sheet 拖拽；页内查找、长按链接菜单 | 非手感部分已做（`895b83d`、`873bd74`，构建过，**待真机**）；手感项只能你验 |
 | 9 | 内容拦截（先探针 `onInterceptRequest` 每页请求回调的开销）；滚动位置恢复 | 是 |
 | H3 | 翻译/摘要走用户自己的云服务（OpenAI 兼容接口，同 Mac 版 Max provider）；本机 SDK 没有系统级翻译/摘要接口 | 是 |
 
@@ -400,6 +420,10 @@ DownloadDelegate 通知应用"；"`WebDownloadItem.start` 并非启动下载，�
 16. 第 7 轮收藏夹：地址栏右侧出现 ☆ → 点一下变实心 ★、提示"已收藏" → 点地址栏，搜索 sheet 顶部有"收藏"一节和这一条 →
     点行能打开、× 能移除 → 再点 ★ 提示"已取消收藏"；强停重启后收藏还在；非网页（新标签页）不出 ☆
 17. 第 7 轮地址规则：输 `3.14` 回车去搜索（不是打 `https://3.14`）；输 `192.168.31.1` 回车照旧是地址；输 `about:blank` 直接打开
+18. 第 8 轮页内查找：地址栏输入页面里有的词 → 面板里点"在当前网页中查找" → 地址栏下出现查找条，页面滚到第一处并高亮、计数
+    `1/N`；↑ ↓ 能循环、计数跟着变；改查找词会重查；输空词显示 `0/0` 且高亮消失；点 × 或按返回键收起后页面上的高亮清除
+19. 第 8 轮长按链接：长按清单页里任一链接 → 弹出菜单（在新标签页打开 / 复制链接 / 收藏）；"在新标签页打开"后台多一个标签、
+    当前页不变；"复制链接"后到别处粘贴得到该网址；"收藏"后搜索 sheet 的收藏一节里有它；长按普通文字 / 图片仍是原来的样子
 
 ### 9.3.1 首轮真机结果（12-21 晚；自动化跑到一半停下）
 
