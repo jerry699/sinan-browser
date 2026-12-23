@@ -280,7 +280,9 @@ extension TidyTabsService {
         var unknown: [SidebarItem] = []
         for item in allLoose {
             let host = item.tab.flatMap { URL(string: $0.url)?.host() } ?? ""
-            let title = item.title ?? ""
+            // displayTitle（与记忆的记录侧一致，12-23）：title 是自定义命名，普通标签为 nil，
+            // L1 精确标题匹配永远落空
+            let title = item.displayTitle
             // L2 domain rule first, then the L1 exact-title lesson (a page the user moved
             // by hand once is pre-assigned forever).
             let group = preAssignPrefs?.rule(forHost: host)

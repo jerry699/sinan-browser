@@ -24,6 +24,7 @@ import Foundation
         await cancelledTask()
         await ownerLifetimes()
         await fittedConvergence()
+        await manualMoveTeachesViaDisplayTitle()
         print("Tidy Tabs lifecycle: \(checks) checks passed")
     }
 
@@ -445,5 +446,24 @@ import Foundation
     private static func expect(_ value: Bool, _ message: String) {
         checks += 1
         guard value else { print("FAIL: \(message)"); exit(1) }
+    }
+
+    /// 手工教学回归（12-23）：普通网页标签的 `title`（自定义命名）是 nil，旧代码在 moveItems
+    /// 的教学里读 `title`，普通标签整条教学被跳过——记忆文件只攒下模型自己的域名软证据，
+    /// 0 条标题记忆（真机数据签名：20 条域名规则、entries 空）。教学必须走 displayTitle
+    /// （savedTitle/host 兜底的显示标题）。createTab 写的是 savedTitle，正是真机形态。
+    private static func manualMoveTeachesViaDisplayTitle() async {
+        let f = Fixture(count: 2)
+        let ids = f.store.looseTodayTabs(f.sid).map(\.id)
+        let gid = f.store.createTabGroup(with: [ids[0]], in: f.sid, named: "云计算")
+        expect(gid != nil, "the fixture group is created")
+        f.store.moveItems([ids[1]], to: gid!, index: nil)
+        let prefs = f.store.preferences[f.sid]
+        expect(prefs?.entries.count == 2,
+               "teaching records both tabs even though their stored title is nil")
+        expect(prefs?.entries.contains(where: { $0.title == "Tab 1" && $0.group == "云计算" && $0.pinned == true }) == true,
+               "the taught entry carries the display title and the pinned flag")
+        expect(prefs?.rule(forHost: "example.org") == "云计算",
+               "two confirmed moves of one host make the domain rule instantly")
     }
 }

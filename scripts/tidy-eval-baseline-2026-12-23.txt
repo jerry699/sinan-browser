@@ -1,0 +1,9 @@
+tidy-eval 基线（2026-12-23，正式包 CraInferenceHelper + Qwen3-1.7B-Q4_K_M，--repeat 1，合成集）
+格式说明：原始 = 模型答案直评；终局 = droppingCatchAll + plan 镜像后的侧栏终局。
+A 跨站同主题   grouped        原始: 对 2 错 1 漏 3 | 终局: 对 2 错 1 漏 3   14.8s
+A 跨站同主题   grouped+known  原始: 对 3 错 0 漏 2 | 终局: 对 3 错 0 漏 2   19.5s
+B 带站名陷阱   grouped        原始: 对 4 错 0 漏 1 | 终局: 对 4 错 0 漏 1   19.5s
+B 带站名陷阱   grouped+known  原始: 对 5 错 23 漏 0 | 终局: 对 4 错 0 漏 1  16.9s
+（+known = TidyTabs.localPrompt：列出已有组名；grouped = 共享提示词。
+现行生产 = grouped + 已有组名列出 + 吞并过滤 = 上两行的 +known 终局列。
+对照教训见 docs/model-training-observations.md OBS-7：pertab 全单例退化、twostage 大杂烩。）

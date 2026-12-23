@@ -1914,12 +1914,15 @@ extension SidebarStore {
         if !learningSuppressed, items[newParent]?.isTabGroup == true,
            let spaceKey = spaceID(ofItem: newParent), let groupTitle = items[newParent]?.title {
             for id in ids {
-                guard let tab = items[id], !(tab.title ?? "").isEmpty else { continue }
+                // displayTitle 而非 title：title 是用户自定义命名，普通网页标签上是 nil——
+                // 旧代码在这里读 title，普通标签整条教学被跳过，手工记忆自 11-11 起从未
+                // 落过盘（12-23 排查：记忆文件 20 条域名规则、0 条标题记忆，即此签名）
+                guard let tab = items[id], !tab.displayTitle.isEmpty else { continue }
                 if preferences[spaceKey] == nil {
                     preferences[spaceKey] = TidyPreferences.load(directory: Self.preferencesDirectory, spaceID: spaceKey)
                 }
                 // 用户亲手移动 = 确定性教学：域规则一次即生效（2026-12-03 订单管理实例）。
-                preferences[spaceKey]?.recordMove(url: tab.tab?.url ?? "", title: tab.title ?? "", group: groupTitle, confirmed: true)
+                preferences[spaceKey]?.recordMove(url: tab.tab?.url ?? "", title: tab.displayTitle, group: groupTitle, confirmed: true)
                 preferences[spaceKey]?.save(to: Self.preferencesDirectory, spaceID: spaceKey)
             }
         }
@@ -3999,7 +4002,7 @@ extension SidebarStore {
             guard let indices = plan.joins[group.id] else { continue }
             let tabs = ids(indices)
             for t in tabs {
-                assignments.append((url: items[t]?.tab?.url ?? "", title: items[t]?.title ?? "", group: group.title ?? ""))
+                assignments.append((url: items[t]?.tab?.url ?? "", title: items[t]?.displayTitle ?? "", group: group.title ?? ""))
             }
             moveItems(tabs, to: group.id, index: nil)
             moved += tabs
@@ -4020,7 +4023,7 @@ extension SidebarStore {
             t.children.append(g.id)
             items[today] = t
             for t in tabs {
-                assignments.append((url: items[t]?.tab?.url ?? "", title: items[t]?.title ?? "", group: p.name))
+                assignments.append((url: items[t]?.tab?.url ?? "", title: items[t]?.displayTitle ?? "", group: p.name))
             }
             moveItems(tabs, to: g.id, index: nil)
             newGroups.append(g.id)
@@ -4200,7 +4203,7 @@ extension SidebarStore {
             return
         }
         for e in entries {
-            prefs.recordMove(url: e.item.tab?.url ?? "", title: e.item.title ?? "", group: e.group)
+            prefs.recordMove(url: e.item.tab?.url ?? "", title: e.item.displayTitle, group: e.group)
         }
         preferences[spaceID] = prefs
         prefs.save(to: Self.preferencesDirectory, spaceID: spaceID)

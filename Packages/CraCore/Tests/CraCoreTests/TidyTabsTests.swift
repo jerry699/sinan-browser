@@ -300,3 +300,43 @@ struct TidyOffersLazilyTests {
         #expect(TidyTabs.offers(todayTabs: counted, looseTabs: [1], tidied: nil) && read == TidyTabs.minimumTabs)
     }
 }
+
+/// 12-23 尺子实测的两个本地档行为（scripts/tidy-eval.py）：列出已有组名让真正的组得以
+/// join，但小模型会在正确组之外答一个"装下大多数标签"的组——吞并组过滤接住它。
+extension TidyTabsTests {
+    @Test func localPromptListsExistingGroupNamesForReuse() throws {
+        let tabs = [TidyTabs.Tab(id: UUID(), title: "阿里云 ECS 实例列表", host: "aliyun.com"),
+                    .init(id: UUID(), title: "GitHub: Pull request #128", host: "github.com")]
+        let groups = [TidyTabs.ExistingGroup(id: UUID(), name: "云计算"),
+                      .init(id: UUID(), name: "编程")]
+        let request = try #require(TidyTabs.request(tabs: tabs, existingGroups: groups))
+        // 共享提示词（Apple/云端档）不带组名；本地档带，且以共享提示词开头
+        #expect(!request.prompt.contains("云计算"))
+        #expect(request.localPrompt.contains("The person already has these groups: 云计算, 编程"))
+        #expect(request.localPrompt.hasPrefix(request.prompt))
+        // 长名截断与空名过滤
+        let long = TidyTabs.ExistingGroup(id: UUID(), name: String(repeating: "组", count: 40))
+        let trimmed = try #require(TidyTabs.request(tabs: tabs, existingGroups: [long]))
+        #expect(trimmed.localPrompt.contains("The person already has these groups:"))
+        #expect(trimmed.localPrompt.contains(String(repeating: "组", count: 23) + "…"))
+    }
+
+    @Test func catchAllProposalIsDroppedBesideCorrectOnes() {
+        let catchAll = TidyTabs.Proposal(name: "工作", tabs: Array(0..<8))
+        let good = [TidyTabs.Proposal(name: "前端", tabs: [0, 1, 2]),
+                    .init(name: "出行", tabs: [5, 6]),
+                    .init(name: "热点", tabs: [7])]
+        #expect(TidyTabs.droppingCatchAll([catchAll] + good, tabCount: 8) == good)
+        // 少于三个提案：没有"其他组在场"，不过滤
+        #expect(TidyTabs.droppingCatchAll([catchAll, good[0]], tabCount: 8).count == 2)
+        // 恰好 60% 不是吞并（六个里的十个）；大组也要有生存空间
+        #expect(TidyTabs.droppingCatchAll([.init(name: "大", tabs: Array(0..<6)),
+                                           .init(name: "甲", tabs: [6, 7]),
+                                           .init(name: "乙", tabs: [8, 9])], tabCount: 10).count == 3)
+        // 三个都是吞并组时全丢会让提案清空——退回原样，交给 plan 的既有守卫
+        let allBig = [TidyTabs.Proposal(name: "甲", tabs: Array(0..<8)),
+                      .init(name: "乙", tabs: Array(2..<10)),
+                      .init(name: "丙", tabs: Array(1..<9))]
+        #expect(TidyTabs.droppingCatchAll(allBig, tabCount: 10) == allBig)
+    }
+}

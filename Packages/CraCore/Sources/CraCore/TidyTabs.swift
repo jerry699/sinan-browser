@@ -141,6 +141,10 @@ public enum TidyTabs {
         public let existingGroups: [ExistingGroup]
         public var tabIDs: [UUID] { tabs.map(\.id) }
         public var prompt: String { TidyTabs.prompt(tabs: tabs, preferences: preferences) }
+    /// The local tier's prompt (see `TidyTabs.localPrompt`).
+    public var localPrompt: String {
+        TidyTabs.localPrompt(tabs: tabs, preferences: preferences, existingGroupNames: existingGroups.map(\.name))
+    }
         public var promptBytes: Int { TidyTabs.instructions.utf8.count + prompt.utf8.count }
         /// Room for one assignment per tab; a reserve and cap, not a promised tokenization.
         public var responseTokens: Int { max(TidyTabs.minimumResponseTokens, tabs.count * 32) }
@@ -190,6 +194,41 @@ public enum TidyTabs {
             lines += preferences.prefix(20).map { "\"\(clip($0.title, 80))\" → \"\($0.group)\"" }
         }
         return lines.joined(separator: "\n")
+    }
+
+    /// The local model's prompt: the shared prompt plus the person's existing group names as
+    /// reusable words (the fork). Measured with scripts/tidy-eval.py (12-23, the on-device 1.7B):
+    /// without the names the model invents generic fragments ("开发", "衣物") and nothing joins;
+    /// with them the person's own groups join. They are guidance, never the assignment target —
+    /// offered as a target the answer degenerates into a catch-all group, which
+    /// `droppingCatchAll` filters. Only the local tier gets this (the per-tab tiers are
+    /// unmeasured with it).
+    public static func localPrompt(tabs: [Tab], preferences: [TitleGroup],
+                                   existingGroupNames: [String]) -> String {
+        var lines = [prompt(tabs: tabs, preferences: preferences)]
+        let names = existingGroupNames.map { clip($0, 24) }.filter { !$0.isEmpty }.prefix(24)
+        if !names.isEmpty {
+            lines.append("")
+            lines.append("The person already has these groups: " + names.joined(separator: ", ")
+                         + ". When a tab clearly matches what one of these groups is about, reuse "
+                         + "that exact name for it and for tabs like it; otherwise name a new group yourself.")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    /// One proposal holding most of the tabs is the small model's catch-all degeneration
+    /// (12-23, measured: with the group names listed, the 1.7B answered 工作:{0…7} beside
+    /// three correct groups — and `plan`'s used-set order would file every tab into the
+    /// catch-all and drop the correct ones). Drop a proposal covering more than 60 % of the
+    /// tabs while at least two other proposals exist; the overlapping ones then carry the
+    /// tabs. Never drops when fewer than three proposals came back or nothing survives.
+    public static func droppingCatchAll(_ proposals: [Proposal], tabCount: Int) -> [Proposal] {
+        guard proposals.count >= 3, tabCount >= 4 else { return proposals }
+        let kept = proposals.filter { p in
+            let size = Set(p.tabs.filter { $0 >= 0 && $0 < tabCount }).count
+            return size * 5 <= tabCount * 3
+        }
+        return kept.count >= 2 ? kept : proposals
     }
 
     /// The model's answer, one group name per tab id, as one-tab proposals: `plan` merges the ones

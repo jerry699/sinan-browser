@@ -137,7 +137,8 @@ enum MaxLocal {
         guard canTidyTabs, !Task.isCancelled else { return nil }
         if let onStage { await onStage(.namingGroups) }
         CraLog.note("Max Local: Tidy Tabs grouped (single pass)")
-        let prompt = request.prompt
+        // localPrompt：共享提示词 + 已有组名作为可复用的词（12-23 尺子实测，见 TidyTabs.localPrompt）
+        let prompt = request.localPrompt
         let tabs = request.tabs
         // CRA_TIDY_DEBUG=1: a fingerprint only, so two runs can be told apart without titles in the log.
         if ProcessInfo.processInfo.environment["CRA_TIDY_DEBUG"] != nil {
@@ -153,7 +154,10 @@ enum MaxLocal {
                                       grammar: TidyTabsTwoStage.groupedGrammar, maxTokens: 768,
                                       timeout: 240)
         guard !Task.isCancelled else { return nil }
-        if let groupedAnswer, let proposals = TidyTabsTwoStage.grouped(from: groupedAnswer) {
+        if let groupedAnswer, let parsed = TidyTabsTwoStage.grouped(from: groupedAnswer) {
+            // 吞并组过滤（12-23 尺子实测：列出组名后 1.7B 会在正确组之外答一个"装下大多数
+            // 标签"的组，plan 的 used-set 顺序会把一切塞进它——先滤掉，重叠的组才能接管）
+            let proposals = TidyTabs.droppingCatchAll(parsed, tabCount: tabs.count)
             let sizes = proposals.map(\.tabs.count)
             CraLog.note(String(format: "Max Local: Tidy Tabs grouped: %d groups in one pass, sizes %@",
                                proposals.count, sizes.map(String.init).joined(separator: ",")))
