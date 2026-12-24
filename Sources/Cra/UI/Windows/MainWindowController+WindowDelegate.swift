@@ -249,6 +249,7 @@ extension MainWindowController {
             showToast(text)
         }
         runAfterFullScreen()
+        revealAfterFullScreenEntry()
         holdSidebarOpenIfEmpty()
     }
     // AppKit can announce an entry and then fail it, as when the window goes back into full screen at launch (#426)
@@ -256,6 +257,7 @@ extension MainWindowController {
     // window there leaves its full screen too, as in Chrome, rather than fill a window that stayed one.
     func windowDidFailToEnterFullScreen(_ window: NSWindow) {
         CraLog.note("full screen: failed to enter")
+        revealAfterFullScreenEntry()
         fullScreenTransitioning = false
         restoringFullScreen = false
         refreshShadow()
@@ -824,6 +826,11 @@ extension MainWindowController {
         guard !isTornDown, let window, !window.isVisible, asksBeforeShowing(window) else { return false }
         CraLog.note("full screen ask: entering before the window shows")
         restoringFullScreen = true
+        // 两步演出在这台 macOS 上同样出现（#1318；12-24 几何探针实录）：藏到进入完成再现身，
+        // 揭示三处兜底见 revealAfterFullScreenEntry。
+        if window.alphaValue > 0 { entryHiddenAlpha = window.alphaValue }
+        window.alphaValue = 0
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.revealAfterFullScreenEntry() }
         window.toggleFullScreen(nil)
         return true
     }
@@ -899,6 +906,11 @@ extension MainWindowController {
             return
         }
         restoringFullScreen = true
+        // 与 enterFullScreenBeforeShowing 同款两步演出（#1318；12-24 几何探针实录）：藏到进入完成
+        // 再现身，三处兜底见 revealAfterFullScreenEntry。
+        if window.alphaValue > 0 { entryHiddenAlpha = window.alphaValue }
+        window.alphaValue = 0
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.revealAfterFullScreenEntry() }
         window.toggleFullScreen(nil)
         // With a custom transition AppKit leaves the window's style and frame to us. Set them after the toggle
         // has saved the windowed frame for exit, before showing the window or positioning its command panel.
@@ -922,6 +934,13 @@ extension MainWindowController {
     private func asksBeforeShowing(_ window: NSWindow) -> Bool {
         fullScreenEntry.askBeforeShowing(wantsFullScreen: store.window(windowID).fullScreen,
                                          inFullScreen: window.styleMask.contains(.fullScreen))
+    }
+
+    /// 全屏进入完成后（或失败、或 5 秒兜底）让被藏起的窗口重新现身。幂等：重复调用无副作用。
+    func revealAfterFullScreenEntry() {
+        guard let alpha = entryHiddenAlpha else { return }
+        entryHiddenAlpha = nil
+        window?.alphaValue = alpha
     }
 
     /// Scenarios (#1289): how many of Cra's own full-screen entries AppKit fails, as macOS 27 failed ⌘N's

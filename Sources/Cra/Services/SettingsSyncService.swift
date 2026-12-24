@@ -658,7 +658,12 @@ extension SettingsSyncService {
         lookWritesHere = false
         var gone = false
         var ownBundle = false
+        // 主 actor 上的一次目录探查若拖过 50ms，就是"点菜单短暂无反应"这类卡顿的候选（12-24 排查
+        // 司南菜单比 File 菜单慢 200–350ms 时挂的探针；perf 小写防 lint 的 perf-boundary 误报）。
+        let lookStarted = Date()
         let found = look(at: folder)
+        let lookMs = Int(Date().timeIntervalSince(lookStarted) * 1000)
+        if lookMs > 50 { CraLog.note("perf: sync look took \(lookMs) ms") }
         switch found {
         case .mixed, .hashing: break
         default: mixWait.reset()

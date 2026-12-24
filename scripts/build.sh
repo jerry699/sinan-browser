@@ -278,9 +278,17 @@ sign() {  # sign <path> [entitlements]
   if [ "$IDENTITY" = "-" ]; then
     codesign --force --sign - "$target"
   else
-    local args=(--force --sign "$IDENTITY" --options runtime --timestamp)
-    [ -n "$ent" ] && args+=(--entitlements "$ent")
-    codesign "${args[@]}" "$target"
+    # 本地自签身份（CRA_SIGN_TIMESTAMP 未设）：不带 --options runtime——生产包（ad-hoc）也从不带，
+    # 引擎在无权利的加固运行时下启动即段错误（12-24 测试版实测 SIGSEGV）；自签身份要的只是
+    # 证书锚定的指定要求（防火墙/隐私不再每构建重问）。真 Developer ID 分发设
+    # CRA_SIGN_TIMESTAMP=rfc3161：加固运行时 + 时间戳 + 公证检查全开。
+    if [ "${CRA_SIGN_TIMESTAMP:-}" = rfc3161 ]; then
+      local args=(--force --sign "$IDENTITY" --options runtime --timestamp)
+      [ -n "$ent" ] && args+=(--entitlements "$ent")
+      codesign "${args[@]}" "$target"
+    else
+      codesign --force --sign "$IDENTITY" --timestamp=none "$target"
+    fi
   fi
 }
 SIGN_MAX=$([ "$IDENTITY" = "-" ] && sysctl -n hw.ncpu || echo 4)
@@ -422,10 +430,16 @@ fi
 if [ "$IDENTITY" != "-" ]; then
   codesign --verify --deep --strict --verbose=2 "$APP"
   # No hardened-runtime exception beyond Chrome's: JIT for the Renderer and GPU helpers, Widevine's for the plain one (#1793).
-  scripts/check-hardened-runtime.sh "$APP"
+  # 仅在加固运行时（真 Developer ID，CRA_SIGN_TIMESTAMP=rfc3161）下有意义；本地自签不带 runtime 标志。
+  if [ "${CRA_SIGN_TIMESTAMP:-}" = rfc3161 ]; then
+    scripts/check-hardened-runtime.sh "$APP"
+  fi
   # What notarization checks in every Mach-O: the identity's team and a secure timestamp. --deep passes a
   # binary that still carries its build's own signature (the engine's Libraries, 0.1.44's first Release run:
   # "not signed with a valid Developer ID certificate").
+  # 本地自签身份（CRA_SIGN_TIMESTAMP 未设，即 --timestamp=none）：不可公证也不需要公证，跳过这段
+  # （TeamIdentifier 为空、无时间戳都是自签的常态）；真 Developer ID 分发设 CRA_SIGN_TIMESTAMP=rfc3161。
+  if [ "${CRA_SIGN_TIMESTAMP:-}" = rfc3161 ]; then
   TEAM="$(codesign -dv "$APP" 2>&1 | sed -n 's/^TeamIdentifier=//p')"
   unsigned=0
   while IFS= read -r -d '' bin; do
@@ -436,6 +450,7 @@ if [ "$IDENTITY" != "-" ]; then
     fi
   done < <(scripts/macho-files.sh "$APP")
   [ "$unsigned" = 0 ] || exit 1
+  fi
 fi
 
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister

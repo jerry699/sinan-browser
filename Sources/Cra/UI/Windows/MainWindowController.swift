@@ -77,6 +77,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// Cra is putting the window back into full screen (enterSavedFullScreen: a launch, a return from the menu bar, a
     /// new window from a full-screen one, #426): the user didn't just ask, so no toast (#1398).
     var restoringFullScreen = false
+    /// 启动恢复全屏期间窗口被藏起时的原透明度（见 showInFullScreen）。AppKit 的前置进入在这台
+    /// macOS 上仍是两步演出（先按窗口化尺寸上屏、半秒后才进 Space，12-24 60ms 几何探针实录）——
+    /// 藏到进入完成，启动直接以全屏现身。三处揭示保证：进入完成 / 进入失败 / 5 秒兜底。
+    var entryHiddenAlpha: CGFloat?
     /// A page's notice that came while the window was still going full screen: shown once it is there.
     var pendingNoticeToast: ExclusiveAccessNotice.Toast?
     var lastSidebarVisible = true
