@@ -4712,6 +4712,14 @@ extension SidebarStore {
         lastTidy = moved.isEmpty ? nil : (sid, before, moved, [])
     }
 
+    /// 忘掉一个空间的整理记忆（删内存条目和磁盘文件）。整理记忆面板的"清除"用它；
+    /// harness 里上游新用例也用它回到"无记忆"状态再走模型路径（司南 fork，12-26）。
+    func clearTidyPreferences(spaceID: UUID) {
+        preferences[spaceID] = nil
+        try? FileManager.default.removeItem(at: Self.preferencesDirectory.appendingPathComponent("tidy-prefs-\(spaceID.uuidString).json"))
+        touch()
+    }
+
     /// One-time bootstrap of the preference memory from the groups that exist: the ⌘Z wipe
     /// bug emptied it, and without those group names as few-shot anchors the model drifted
     /// to English topic names. Only seeds when the memory is genuinely empty.

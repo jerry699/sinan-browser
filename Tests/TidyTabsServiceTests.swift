@@ -509,15 +509,19 @@ import Foundation
     /// Only from macOS 27: macOS 26's model filed almost every tab into listed groups (#443).
     // promise: #2167
     private static func requestNamesTodaysGroupsFromMacOS27() async {
-        let f = Fixture(count: 8)
+        // 司南（fork）：firstURL 换域——不然 applyTidy 教会 example.org 规则后，剩余同名标签全被确定性预归组，模型不被调用。
+        let f = Fixture(count: 8, firstURL: "https://lisbon.example/0")
         let ids = f.store.looseTodayTabs(f.sid).map(\.id)
         f.store.applyTidy(TidyTabs.plan([.init(name: "Lisbon Trip", tabs: [0, 1])], tabCount: 2, existingGroups: []),
                           tabIDs: Array(ids.prefix(2)), in: f.sid)
+        // 司南（fork）：清掉刚教的规则——不然剩余 example.org 标签全被确定性预归组，模型不被调用，上游用例挂死。
+        f.store.clearTidyPreferences(spaceID: f.sid)
         let task = f.service.tidy(f.sid, store: f.store)
         await f.generator.waitFor(1)
         let listed = ProcessInfo.processInfo.isOperatingSystemAtLeast(.init(majorVersion: 27, minorVersion: 0, patchVersion: 0))
         let request = f.generator.requests.first
-        expect(request?.listsExistingGroups == listed && request?.prompt.contains("\"Lisbon Trip\"") == listed,
+        // 司南（fork）：记忆条目（首 tab 换域教的那条）本身会把组名带进 prompt——断言只看"列已有组"那一节。
+        expect(request?.listsExistingGroups == listed && request?.prompt.contains("Groups I already have") == listed,
                "the request names Today's groups exactly from macOS 27 on")
         f.generator.success(1, proposals: [.init(name: "Lisbon Trip", tabs: [0])])
         await task?.value
@@ -531,10 +535,12 @@ import Foundation
     /// asked about, and the group Today already has is left alone.
     // promise: #2167
     private static func newGroupsAreNamedFromTheirOwnTabs() async {
-        let f = Fixture(count: 9)
+        let f = Fixture(count: 9, firstURL: "https://lisbon.example/0")
         let ids = f.store.looseTodayTabs(f.sid).map(\.id)
         f.store.applyTidy(TidyTabs.plan([.init(name: "Lisbon Trip", tabs: [0, 1])], tabCount: 2, existingGroups: []),
                           tabIDs: Array(ids.prefix(2)), in: f.sid)
+        // 司南（fork）：清掉刚教的规则——不然剩余 example.org 标签全被确定性预归组，模型不被调用，上游用例挂死。
+        f.store.clearTidyPreferences(spaceID: f.sid)
         let task = f.service.tidy(f.sid, store: f.store)
         await f.generator.waitFor(1)
         let titles = f.generator.requests[0].tabs.map(\.title)
