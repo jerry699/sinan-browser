@@ -12,7 +12,7 @@ final class RiseHomeView: HomeDesignView {
     private let shadowA = NSView()
     private let shadowB = NSView()
     private let bar = HomeFlippedView()
-    private let border = NSView()
+    private let border = HomeBorderView()
     /// The line under the field row, inset from the bar's sides, as Arc's command bar draws it.
     private let divider = NSView()
     private let glyph = NSImageView()
@@ -121,9 +121,9 @@ final class RiseHomeView: HomeDesignView {
         scopePillLabel.textColor = .white
         scopePill.addSubview(scopePillLabel)
         scopeHint.font = .systemFont(ofSize: 13, weight: .semibold)
-        scopeKey.text = "Tab"
+        scopeKey.text = CommandBarScopeHint.tabKey
         scopeOr.font = .systemFont(ofSize: 13, weight: .semibold)
-        scopeSpaceKey.text = "Space"
+        scopeSpaceKey.text = CommandBarScopeHint.spaceKey
         infoBadge.image = NSImage(systemSymbolName: "info.circle", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 15, weight: .medium))
         infoBadge.imageScaling = .scaleNone
         infoBadge.onPress = { [weak self] in self?.search?.controller.showNotice() }
@@ -475,6 +475,9 @@ final class RiseHomeView: HomeDesignView {
         return "first=\(list.debugScroll(deltaY: points))"
     }
 
+    /// cra://debug?homePageRemove=<text>: that row's ✕.
+    func debugRemove(_ text: String) -> NSView? { listView?.debugRemove(text) }
+
     private func goPressed() {
         guard let c = search?.controller, c.isOpen else { host?.designSearch(); return }
         guard go.enabled else { return }
@@ -571,7 +574,7 @@ final class RiseHomeView: HomeDesignView {
                 add.isEnabled = !rowIsFull
                 menu.addItem(add)
                 if extras.removedSites > 0 {
-                    let back = NSMenuItem(title: L10n.tr("Show Removed Sites (%d)", extras.removedSites), action: #selector(showRemovedSites), keyEquivalent: "")
+                    let back = NSMenuItem(title: L10n.tr("Show Removed Sites (\(extras.removedSites))"), action: #selector(showRemovedSites), keyEquivalent: "")
                     back.target = self
                     back.indentationLevel = 1
                     menu.addItem(back)
@@ -693,7 +696,7 @@ final class RiseHomeView: HomeDesignView {
         nameField.stringValue = name
         urlField.placeholderString = "example.com"
         urlField.stringValue = url
-        for (label, field) in [(L10n.tr("Name"), nameField), ("URL", urlField)] {
+        for (label, field) in [(L10n.tr("Name"), nameField), (L10n.tr("URL"), urlField)] {
             let l = NSTextField(labelWithString: label)
             l.alignment = .right
             l.frame = NSRect(x: 0, y: field.frame.minY + 3, width: 56, height: 17)
@@ -810,8 +813,7 @@ final class RiseHomeView: HomeDesignView {
         t.onPin = nil
         t.onHide = { [weak self] in self?.host?.designExtra(.removeSite(site)) }
         t.onEdit = { [weak self] in
-            self?.siteSheet(title: L10n.tr("Edit “%@”", site.title), detail: L10n.tr("The card opens this address."), button: L10n.tr("Save"),
-                            name: site.title,
+            self?.siteSheet(title: L10n.tr("Edit “\(site.title)”"), detail: L10n.tr("The card opens this address."), button: L10n.tr("Save"), name: site.title,
                             url: site.url) { url, name in self?.host?.designExtra(.editSite(site, url: url, name: name)) }
         }
         t.onMove = { [weak self] step in self?.host?.designExtra(.moveSite(site.host, step)) }
@@ -1034,6 +1036,12 @@ final class RiseCapsule: NSView {
     }
     override func accessibilityPerformPress() -> Bool { onPress?(); return true }
     override func accessibilityLabel() -> String? { kind == .mic ? L10n.tr("Dictate") : title }
+}
+
+/// The bar's edge, drawn over all of it: every click goes through to what is under it. As a plain view it was the one hit
+/// all over the bar, and the ✕ on a suggestion never got its click (#2812).
+final class HomeBorderView: NSView {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
 /// The mark's clip: its bottom is the bar's top, and it lets every click but the mark's through to the page.

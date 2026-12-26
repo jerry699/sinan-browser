@@ -171,10 +171,10 @@ final class ExtensionsMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
     /// Remove from Cra: asked first, as Chrome's "Remove from Chrome…" does (#695). `profile`: the profile folder the
     /// menu is for.
     static func confirmRemove(_ e: ExtensionStore.Entry, profile: String) {
-        let dialog = AppDialog(title: "Remove “\(e.name)”?",
+        let dialog = AppDialog(title: L10n.tr("Remove “\(e.name)”?"),
                                message: ExtensionRemoval.message(isShared: ExtensionStore.shared.shares.isShared(e.extensionID),
                                                                  isCraCopy: !e.managedByChrome, profileCount: e.profiles?.count),
-                               actions: [DialogAction("Remove", role: .destructive), .cancel])
+                               actions: [DialogAction(L10n.tr("Remove"), role: .destructive), .cancel])
         let remove = { (r: NSApplication.ModalResponse) in if r == .alertFirstButtonReturn { Self.remove(e, profile: profile) } }
         if let window = AppDialog.parentWindow { dialog.present(over: window, completion: remove) } else { remove(dialog.runModal()) }
     }
@@ -223,13 +223,14 @@ final class ExtensionsMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
         let symbols = NSMenuItem(title: L10n.tr("Symbol"), action: nil, keyEquivalent: "")
         let symbolMenu = NSMenu(title: L10n.tr("Symbol"))
         for name in ExtensionStore.iconSymbols {
-            let item = BlockMenuItem(title: name) {
+            let title = symbolTitle(name)
+            let item = BlockMenuItem(title: title) {
                 var s = store.iconStyle(id)
                 s.symbol = name
                 s.imageFile = nil
                 store.setIconStyle(id, s)
             }
-            item.image = NSImage(systemSymbolName: name, accessibilityDescription: name)
+            item.image = NSImage(systemSymbolName: name, accessibilityDescription: title)
             item.state = style.symbol == name ? .on : .off
             symbolMenu.addItem(item)
         }
@@ -239,13 +240,34 @@ final class ExtensionsMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
         let choose = BlockMenuItem(title: L10n.tr("Choose Image…")) {
             let panel = NSOpenPanel()
             panel.allowedContentTypes = [.image]
-            panel.message = "Choose an icon for \(e.name)'s toolbar button"
+            panel.message = L10n.tr("Choose an icon for \(e.name)'s toolbar button")
             guard panel.runModal() == .OK, let url = panel.url else { return }
             do { try store.setCustomIcon(id, from: url) } catch { AppDialog(error: error).runModal() }
         }
         choose.state = style.imageFile != nil ? .on : .off
         menu.addItem(choose)
         return menu
+    }
+
+    private static func symbolTitle(_ name: String) -> String {
+        switch name {
+        case "shield.lefthalf.filled": return L10n.tr("Shield")
+        case "lock.shield": return L10n.tr("Lock Shield")
+        case "key": return L10n.tr("Key")
+        case "lock": return L10n.tr("Lock")
+        case "person.badge.key": return L10n.tr("Person & Key")
+        case "eye.slash": return L10n.tr("Hidden")
+        case "hand.raised": return L10n.tr("Hand")
+        case "checkmark.shield": return L10n.tr("Verified Shield")
+        case "bolt": return L10n.tr("Lightning")
+        case "star": return L10n.tr("Star")
+        case "bookmark": return L10n.tr("Bookmark")
+        case "doc.text": return L10n.tr("Document")
+        case "paintbrush": return L10n.tr("Paintbrush")
+        case "globe": return L10n.tr("Globe")
+        case "puzzlepiece.extension": return L10n.tr("Puzzle Piece")
+        default: return name
+        }
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
@@ -270,10 +292,10 @@ final class ExtensionsMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
         runAction(id: id)
     }
 
-    /// Dia runs the extension's toolbar action on the current tab (Chrome's popup, hung
-    /// under the toolbar's right end); see MainWindowController.runExtensionAction.
+    /// The extension's toolbar action on the current tab. No button was pressed, so its popup opens at the window's top
+    /// left, as Arc's does from this menu (measured in 1.178, #2434), not under the toolbar's right end, far from the menu.
     func runAction(id: String) {
-        app.main.runExtensionAction(id)
+        app.main.runExtensionAction(id, withoutButton: true)
     }
 
     @objc private func addExtension() { openTab("https://chromewebstore.google.com/category/extensions") }

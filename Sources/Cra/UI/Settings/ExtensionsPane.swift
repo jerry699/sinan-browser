@@ -60,8 +60,8 @@ struct ExtensionsPane: View {
             .padding(.top, 7.5)
             if let error { SettingsFootnote(error).foregroundStyle(.red) }
             SettingsFootnote(store.settings.chromeEngine
-                             ? (extensions.needsRestart ? "Restart Cra to apply the change." : "Extensions load when Cra starts.")
-                             : "Extensions need System ▸ Environment ▸ Chrome extensions and DevTools.")
+                             ? (extensions.needsRestart ? L10n.tr("Restart Cra to apply the change.") : L10n.tr("Extensions load when Cra starts."))
+                             : L10n.tr("Extensions need System ▸ Environment ▸ Chrome extensions and DevTools."))
             popups
             sidePanels
             // Live Folder plugins have no Arc tab either: they sit under the extensions.
@@ -116,7 +116,7 @@ struct ExtensionsPane: View {
             switch section {
             case .shared:
                 if ExtensionStore.canShareData {
-                    Toggle("Turn \(e.name) on or off in every profile it is shared with",
+                    Toggle(L10n.tr("Turn \(e.name) on or off in every profile it is shared with"),
                            isOn: Binding(get: { extensions.shares.isOn(e.extensionID) }, set: { extensions.setSharedOn(e, $0) }))
                         .labelsHidden().settingsSwitch()
                         .help(L10n.tr("On or off in every profile it is shared with"))
@@ -124,8 +124,8 @@ struct ExtensionsPane: View {
                 profilesMenu(e)
                 Button(L10n.tr("Remove…")) { confirmRemoveShared(e) }
             case .profile(let folder):
-                if e.fromWebStore && ExtensionStore.canShare {
-                    Button(ExtensionStore.canShareData ? "Share across Profiles…" : "Share…") {
+                if e.source != nil && ExtensionStore.canShare {
+                    Button(ExtensionStore.canShareData ? L10n.tr("Share across Profiles…") : L10n.tr("Share…")) {
                         if ExtensionStore.canShareData { sharing = (e, folder) } else { confirmShare(e) }
                     }
                 }
@@ -200,14 +200,14 @@ struct ExtensionsPane: View {
         return Menu(L10n.tr("Profiles")) {
             ForEach(profiles, id: \.folder) { p in
                 let included = shares.profiles(of: e.extensionID, allProfiles: folders).contains(p.folder)
-                Toggle(p.folder == home ? "\(p.name) (its settings)" : p.name, isOn: Binding(get: { included }, set: { on in
+                Toggle(p.folder == home ? L10n.tr("\(p.name) (its settings)") : p.name, isOn: Binding(get: { included }, set: { on in
                     if on { confirmInclude(e, profile: p) } else { confirmExclude(e, profile: p) }
                 }))
                 .disabled(included && !shares.canExclude(e.extensionID, profile: p.folder, allProfiles: folders))
             }
             Divider()
             // With one profile's data, sharing stops once that profile is the only one left: it keeps its own.
-            Button(canStop ? "Stop Sharing" : "Stop Sharing (uncheck the other profiles first)") { extensions.stopSharing(e) }
+            Button(canStop ? L10n.tr("Stop Sharing") : L10n.tr("Stop Sharing (uncheck the other profiles first)")) { extensions.stopSharing(e) }
                 .disabled(!canStop)
         }
         .fixedSize()
@@ -215,11 +215,9 @@ struct ExtensionsPane: View {
 
     private func confirmShare(_ e: ExtensionStore.Entry) {
         guard let window = AppDialog.parentWindow else { return }
-        AppDialog(title: "Share “\(e.name)” with every profile?",
-                  message: "Cra installs it from the Chrome Web Store in each of your profiles, and in profiles you make later. "
-                    + "Each profile keeps its own settings for it.\n\nChrome’s extension manager then shows it as managed by Cra: "
-                    + "choose its profiles or remove it here, in Settings.",
-                  actions: [DialogAction("Share"), .cancel]).present(over: window) { response in
+        AppDialog(title: L10n.tr("Share “\(e.name)” with every profile?"),
+                  message: L10n.tr("Cra installs it from the Chrome Web Store in each of your profiles, and in profiles you make later. Each profile keeps its own settings for it.\n\nChrome’s extension manager then shows it as managed by Cra: choose its profiles or remove it here, in Settings."),
+                  actions: [DialogAction(L10n.tr("Share")), .cancel]).present(over: window) { response in
             if response == .alertFirstButtonReturn { extensions.share(e) }
         }
     }
@@ -234,11 +232,11 @@ struct ExtensionsPane: View {
         }
         let homeName = names[home] ?? home
         let list = replaced.map { names[$0] ?? $0 }
-        AppDialog(title: "Use \(homeName)’s “\(e.name)” in \(Self.joined(list))?",
-                  message: "\(Self.joined(list)) \(list.count == 1 ? "has" : "have") “\(e.name)” already, with \(list.count == 1 ? "its" : "their") own "
-                    + "settings and sign-in. While it’s shared, \(list.count == 1 ? "it uses" : "they use") \(homeName)’s instead. "
-                    + "Websites’ cookies and logins stay each profile’s own.",
-                  actions: [DialogAction("Share"), .cancel]).present(over: window) { response in
+        AppDialog(title: SharedExtensions.useTitle(home: homeName, name: e.name, profiles: list),
+                  message: list.count == 1
+                    ? L10n.tr("\(SharedExtensions.joined(list)) has “\(e.name)” already, with its own settings and sign-in. While it’s shared, it uses \(homeName)’s instead. Websites’ cookies and logins stay each profile’s own.")
+                    : L10n.tr("\(SharedExtensions.joined(list)) have “\(e.name)” already, with their own settings and sign-in. While it’s shared, they use \(homeName)’s instead. Websites’ cookies and logins stay each profile’s own."),
+                  actions: [DialogAction(L10n.tr("Share")), .cancel]).present(over: window) { response in
             if response == .alertFirstButtonReturn { extensions.share(e, from: home, with: picked) }
         }
     }
@@ -251,34 +249,27 @@ struct ExtensionsPane: View {
             return
         }
         let homeName = names[home] ?? home
-        AppDialog(title: "Use \(homeName)’s “\(e.name)” in \(profile.name)?",
-                  message: "\(profile.name) has “\(e.name)” already, with its own settings and sign-in. While it’s shared, it uses "
-                    + "\(homeName)’s instead.",
-                  actions: [DialogAction("Share"), .cancel]).present(over: window) { response in
+        AppDialog(title: SharedExtensions.useTitle(home: homeName, name: e.name, profiles: [profile.name]),
+                  message: L10n.tr("\(profile.name) has “\(e.name)” already, with its own settings and sign-in. While it’s shared, it uses \(homeName)’s instead."),
+                  actions: [DialogAction(L10n.tr("Share")), .cancel]).present(over: window) { response in
             if response == .alertFirstButtonReturn { extensions.setShared(e, profile: profile.folder, included: true) }
         }
     }
 
-    /// "A", "A and B", "A, B and C".
-    static func joined(_ names: [String]) -> String {
-        guard names.count > 1 else { return names.first ?? "" }
-        return names.dropLast().joined(separator: ", ") + " and " + names[names.count - 1]
-    }
-
     private func confirmExclude(_ e: ExtensionStore.Entry, profile: (folder: String, name: String)) {
         guard let window = AppDialog.parentWindow else { return }
-        AppDialog(title: "Remove “\(e.name)” from \(profile.name)?",
-                  message: "It will be removed from that profile, with its data there. Its other profiles keep it.",
-                  actions: [DialogAction("Remove", role: .destructive), .cancel]).present(over: window) { response in
+        AppDialog(title: L10n.tr("Remove “\(e.name)” from \(profile.name)?"),
+                  message: L10n.tr("It will be removed from that profile, with its data there. Its other profiles keep it."),
+                  actions: [DialogAction(L10n.tr("Remove"), role: .destructive), .cancel]).present(over: window) { response in
             if response == .alertFirstButtonReturn { extensions.setShared(e, profile: profile.folder, included: false) }
         }
     }
 
     private func confirmRemoveShared(_ e: ExtensionStore.Entry) {
         guard let window = AppDialog.parentWindow else { return }
-        AppDialog(title: "Remove “\(e.name)”?",
+        AppDialog(title: L10n.tr("Remove “\(e.name)”?"),
                   message: ExtensionRemoval.message(isShared: true, isCraCopy: false, profileCount: e.profiles?.count),
-                  actions: [DialogAction("Remove", role: .destructive), .cancel]).present(over: window) { response in
+                  actions: [DialogAction(L10n.tr("Remove"), role: .destructive), .cancel]).present(over: window) { response in
             if response == .alertFirstButtonReturn { extensions.removeShared(e) }
         }
     }
@@ -290,7 +281,7 @@ struct ExtensionsPane: View {
         panel.allowsMultipleSelection = false
         if let crx = UTType(filenameExtension: "crx") { panel.allowedContentTypes = [crx] }
         panel.prompt = L10n.tr("Install")
-        panel.message = L10n.tr("Choose a signed extension package (.crx). 司南 asks before adding it.")
+        panel.message = L10n.tr("Choose a signed extension package (.crx). Cra asks before adding it.")
         if panel.runModal() == .OK, let url = panel.url { error = actions.installCrx(url) }
     }
 

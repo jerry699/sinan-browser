@@ -55,13 +55,16 @@ final class AskOnPageController {
     func setTone(themeHex: String) { state.tone = AskOnPageTone(themeHex: themeHex) }
 
     private func makeView() -> NSView {
-        let container = NSView()
+        let container = AskOnPageContainer()
         let card = MaterialCardView(radius: AskOnPageMetrics.radius)
         card.autoresizingMask = [.width, .height]
         container.addSubview(card)
         let host = NSHostingView(rootView: AskOnPageView(state: state, overlay: overlay, controller: self))
         host.autoresizingMask = [.width, .height]
         host.sizingOptions = []
+        // Drawn in the browser window (#1927), the card sits inside the title bar's safe area: ignore it so
+        // SwiftUI's card aligns with MaterialCardView instead of shifting down below its top edge (#2398).
+        host.safeAreaRegions = []
         container.addSubview(host)
         container.wantsLayer = true
         return container
@@ -225,6 +228,22 @@ final class AskOnPageTextField: NSTextField, NSTextFieldDelegate {
         default: return false
         }
         return true
+    }
+}
+
+/// The card's shadow: its panel's own in a panel, and drawn by its layer in the browser window, as the find bar's (FindBarView).
+private final class AskOnPageContainer: NSView {
+    private let shade = CardShadowLayer()
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if shade.superlayer == nil { layer?.insertSublayer(shade, at: 0) }
+        shade.shows = window != nil && !(window is FindBarPanel)
+    }
+
+    override func layout() {
+        super.layout()
+        shade.fit(bounds, cornerRadius: AskOnPageMetrics.radius)
     }
 }
 

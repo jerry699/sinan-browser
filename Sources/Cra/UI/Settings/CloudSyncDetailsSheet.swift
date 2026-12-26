@@ -11,7 +11,7 @@ struct CloudSyncDetailsSheet: View {
 
     @State private var copied = false
 
-    private static func date(_ d: Date) -> String { d.formatted(date: .abbreviated, time: .standard) }
+    private static func date(_ d: Date) -> String { d.formatted(Date.FormatStyle(date: .abbreviated, time: .standard, locale: L10n.dateLocale())) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -29,7 +29,7 @@ struct CloudSyncDetailsSheet: View {
                 .font(.system(size: 11)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
-                Button(copied ? "Copied" : "Copy Report") {
+                Button(copied ? L10n.tr("Copied") : L10n.tr("Copy Report")) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(sync.cloudDetails.report(date: Self.date), forType: .string)
                     copied = true

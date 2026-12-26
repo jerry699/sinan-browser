@@ -24,7 +24,7 @@ struct SystemAboutPage: View {
                     VStack(alignment: .leading, spacing: 3) {
                         // A click copies the version with its build and engine, for a bug report (GitHub #461).
                         Button(action: actions.copyVersion) {
-                            Text(L10n.tr("Cra %@", Self.version)).font(.system(size: 14, weight: .semibold))
+                            Text(L10n.tr("Cra \(Self.version)")).font(.system(size: 14, weight: .semibold))
                         }
                         .buttonStyle(.plain)
                         .help(L10n.tr("Copy the Cra version"))
@@ -69,9 +69,9 @@ struct SystemAboutPage: View {
                     // Sparkle never installs an older version: going back to Stable now is a download.
                     if let stable = updater.olderStable, let diskImage = stable.diskImageURL {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(L10n.tr("Stable is Cra %@. This Mac stays on Cra %@ until Stable passes it, or you can install Stable now.", stable.version, Self.version))
+                            Text(L10n.tr("Stable is Cra \(stable.version). This Mac stays on Cra \(Self.version) until Stable passes it, or you can install Stable now."))
                                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                            Button(L10n.tr("Download Cra %@", stable.version)) { actions.openURL(diskImage) }
+                            Button(L10n.tr("Download Cra \(stable.version)")) { actions.openURL(diskImage) }
                         }
                     }
                 }
@@ -83,8 +83,8 @@ struct SystemAboutPage: View {
             SettingsHeader(L10n.tr("Opening and quitting")).padding(.top, 20)
             SettingsFeatureCard {
                 // Read only: Cra never rewrites or restarts the Dock (#1962), so the Dock's own Keep in Dock adds it.
-                SettingsPlainRow(L10n.tr("Dock"),
-                                 detail: system.isInDock ? "Cra is in the Dock." : DockTiles.keepInDockHint,
+                SettingsPlainRow("Dock",
+                                 detail: system.isInDock ? L10n.tr("Cra is in the Dock.") : DockTiles.keepInDockHint,
                                  trailing: {
                     if system.isInDock {
                         Label(L10n.tr("In the Dock"), systemImage: "checkmark.circle.fill").font(.system(size: 13)).foregroundStyle(.secondary)
@@ -96,18 +96,23 @@ struct SystemAboutPage: View {
                                   detail: L10n.tr("A drag near the top of a page moves the window, as in Arc."),
                                   isOn: $store.settings.pageTopWindowDrag)
                 SettingsCardDivider()
+                // GitHub #2437, not in Arc (off by default): stop dragging empty sidebar space from moving the window.
+                SettingsToggleRow("Disable window dragging from empty sidebar space",
+                                  detail: "The top of the sidebar and the toolbar still move the window.",
+                                  isOn: $store.settings.disableSidebarEmptyWindowDrag)
+                SettingsCardDivider()
                 // Arc's General ▸ "Warn before quitting". Off while Keep Cra in the menu bar is on: say so rather than
                 // leave a greyed switch to puzzle over.
                 SettingsToggleRow(L10n.tr("Warn before quitting"),
                                   detail: store.settings.keepInMenuBar
-                                      ? "Off while Cra stays in the menu bar, where ⌘Q leaves it."
-                                      : "⌘Q asks “Quit Cra?” first.",
+                                      ? L10n.tr("Off while Cra stays in the menu bar, where ⌘Q leaves it.")
+                                      : L10n.tr("⌘Q asks “Quit Cra?” first."),
                                   isOn: $store.settings.warnBeforeQuitting)
                     .disabled(store.settings.keepInMenuBar).opacity(store.settings.keepInMenuBar ? 0.5 : 1)
                 SettingsCardDivider()
                 // GitHub #231, not in Arc: ⌘Q puts Cra in the menu bar instead of quitting.
-                SettingsToggleRow(L10n.tr("Keep Cra in the menu bar"),
-                                  detail: "⌘Q keeps Cra in the menu bar, so \(newLittleWindow) opens at once.",
+                SettingsToggleRow("Keep Cra in the menu bar",
+                                  detail: L10n.tr("⌘Q keeps Cra in the menu bar, so \(newLittleWindow) opens at once."),
                                   isOn: $store.settings.keepInMenuBar)
             }
 
@@ -119,7 +124,7 @@ struct SystemAboutPage: View {
             }
             .padding(.top, 14)
         }
-        .onAppear { system.refresh() }
+        .onAppear { system.refreshSoon() }
     }
 }
 
@@ -136,7 +141,11 @@ struct SystemEnvironmentPage: View {
             SettingsCard {
                 SettingsTileRow(L10n.tr("Play Cra sound effects"), symbol: "speaker.wave.2.fill", tile: .blue, isOn: $store.settings.soundEffects)
                 SettingsCardDivider()
-                SettingsTileRow(L10n.tr("Haptic feedback when reordering tabs"), symbol: "hand.tap.fill", tile: .blue, isOn: $store.settings.hapticFeedbackOnReorder)
+                // #2347: the launch shimmer is a light band over the whole window; a switch for people sensitive to it,
+                // separate from Reduce Motion so the other animations stay.
+                SettingsTileRow("Show launch animation", symbol: "sparkles", tile: .blue, isOn: $store.settings.showLaunchAnimation)
+                SettingsCardDivider()
+                SettingsTileRow("Haptic feedback when reordering tabs", symbol: "hand.tap.fill", tile: .blue, isOn: $store.settings.hapticFeedbackOnReorder)
                 SettingsCardDivider()
                 // GitHub #1392, not in Arc: the ticks of a sideways swipe between spaces, and of the new-space ring.
                 SettingsTileRow(L10n.tr("Haptic feedback when switching spaces"), symbol: "hand.tap.fill", tile: .blue, isOn: $store.settings.hapticFeedbackOnSpaceSwipe)
@@ -155,8 +164,8 @@ struct SystemEnvironmentPage: View {
                                   isOn: $store.settings.chromeEngine)
                 SettingsCardDivider()
                 // GitHub #1203, not in Arc: Chromium or Safari's engine for any site, set in its Site Control Center.
-                SettingsPlainRow(L10n.tr("Sites with their own engine"),
-                                 detail: L10n.tr("Sites you moved to Safari’s engine or back."),
+                SettingsPlainRow("Sites with their own engine",
+                                 detail: "Sites you moved to Safari’s engine or back.",
                                  trailing: { Button(L10n.tr("Sites…")) { showsSiteEngines = true } })
             }
 
@@ -171,12 +180,16 @@ struct SystemEnvironmentPage: View {
                     }
                 }
                 SettingsCardDivider()
-                SettingsToggleRow(L10n.tr("Free memory when the Mac runs short"),
-                                  detail: L10n.tr("When memory runs short, the longest-hidden tabs are freed."),
-                                  isOn: $store.settings.tabSleepOnMemoryPressure)
+                SettingsToggleRow("Free memory when the Mac runs short",
+                                  detail: "When memory runs short, the longest-hidden tabs are freed.",
+                                  isOn: $store.settings.tabSleepForMemory) {
+                    SettingsInlinePicker(label: "When", selection: $store.settings.tabSleepMemoryLevel, enabled: store.settings.tabSleepForMemory) {
+                        ForEach(TabSleepMemoryLevel.allCases) { Text($0.label).tag($0) }
+                    }
+                }
                 SettingsCardDivider()
                 // #458: Arc's (and Chrome's) list at arc://settings/performance.
-                SettingsPlainRow(L10n.tr("Always keep these sites active"), detail: keepActiveDetail) {
+                SettingsPlainRow("Always keep these sites active", detail: keepActiveDetail) {
                     Button(L10n.tr("Sites…")) { showsKeepActiveSites = true }
                 }
             }
@@ -188,10 +201,7 @@ struct SystemEnvironmentPage: View {
                 SettingsPlainRow(L10n.tr("Power saving mode"),
                                  detail: L10n.tr("Windows drop their shadow to save power, like Arc’s Battery Saver."),
                                  trailing: {
-                                     Picker(L10n.tr("Power saving mode"), selection: $store.settings.powerSaving) {
-                                         ForEach(PowerSaving.allCases, id: \.self) { Text($0.title).tag($0) }
-                                     }
-                                     .labelsHidden().fixedSize()
+                                     SettingsMenu("Power saving mode", selection: $store.settings.powerSaving, values: PowerSaving.allCases) { $0.title }
                                  })
             }
         }
@@ -200,26 +210,31 @@ struct SystemEnvironmentPage: View {
     }
 
     private var keepActiveDetail: String {
-        let lead = "These sites never go to sleep."
-        switch store.settings.keepActiveSites.count {
-        case 0: return lead
-        case 1: return lead + " 1 site listed."
-        case let n: return lead + " \(n) sites listed."
-        }
+        let n = store.settings.keepActiveSites.count
+        guard n > 0 else { return L10n.tr("These sites never go to sleep.") }
+        let listed = L10n.plural("%lld sites listed.", one: "%lld site listed.", n)
+        return L10n.tr("These sites never go to sleep. \(listed)")
     }
 
     /// Says which tabs stay in memory, before the user finds out.
     private var tabSleepNote: String {
         let s = store.settings
-        var note = "Tabs playing sound, recording or holding text you typed stay in memory."
-        if s.tabSleepTimerEnabled, TabSleepPolicy.timer(s.tabSleepAfter).keepsRecentTabs {
-            note += s.tabSleepOnMemoryPressure ? " So do the 10 tabs you used last, unless the Mac is short of memory." : " So do the 10 tabs you used last."
-        }
+        let recent = s.tabSleepTimerEnabled && TabSleepPolicy.timer(s.tabSleepAfter).keepsRecentTabs
         // #458: Chrome's urgent discarding takes kept sites after every other tab; say so where it applies.
-        if !s.keepActiveSites.isEmpty, s.tabSleepOnMemoryPressure {
-            note += " Sites you keep active are the last to go when the Mac is short of memory."
+        let kept = !s.keepActiveSites.isEmpty && s.tabSleepForMemory
+        // One whole note for each case, so a translation reads as one text (#2389).
+        switch (recent, s.tabSleepForMemory, kept) {
+        case (true, true, true):
+            return L10n.tr("Tabs playing sound, recording or holding text you typed stay in memory. So do the 10 tabs you used last, unless the Mac is short of memory. Sites you keep active are the last to go when the Mac is short of memory.")
+        case (true, true, false):
+            return L10n.tr("Tabs playing sound, recording or holding text you typed stay in memory. So do the 10 tabs you used last, unless the Mac is short of memory.")
+        case (true, false, _):
+            return L10n.tr("Tabs playing sound, recording or holding text you typed stay in memory. So do the 10 tabs you used last.")
+        case (false, _, true):
+            return L10n.tr("Tabs playing sound, recording or holding text you typed stay in memory. Sites you keep active are the last to go when the Mac is short of memory.")
+        case (false, _, false):
+            return L10n.tr("Tabs playing sound, recording or holding text you typed stay in memory.")
         }
-        return note
     }
 }
 
@@ -230,7 +245,7 @@ private struct ResetTranslatedSitesButton: View {
     @State private var done = false
 
     var body: some View {
-        Button(done ? "Done" : "Reset Translated-site Prompts") {
+        Button(done ? L10n.tr("Done") : L10n.tr("Reset Translated-site Prompts")) {
             reset()
             done = true
             Task { try? await Task.sleep(for: .seconds(2)); done = false }

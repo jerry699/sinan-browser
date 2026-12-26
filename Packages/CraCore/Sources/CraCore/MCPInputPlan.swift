@@ -157,6 +157,10 @@ public enum MCPInputPlan {
         typesKeys(text) ? min(100, 45 + Double(textPieces(text).count) * 0.25) : 60
     }
 
+    /// What an upload may take: 2 GiB written out from a disk that reads 20 MB a second (`MCPUploadCopy`), and still
+    /// answered before the request itself times out (#2660).
+    public static let uploadBudget: Double = 110
+
     public static func validText(_ text: String) -> Bool {
         text.count <= textLimit && text.utf8.count <= 100_000
             && !text.unicodeScalars.contains { $0.value < 32 && $0.value != 10 || $0.value == 127 }
@@ -176,5 +180,93 @@ public enum MCPInputPlan {
     /// Whether `page_fill` needs to dispatch `Cmd+A` and `Backspace` before typing/inserting text.
     public static func needsClearBeforeFill(existingValue: String) -> Bool {
         !existingValue.isEmpty
+    }
+
+    /// Maximum horizontal or vertical shift (CSS px) tolerated before a pointer target counts as moved.
+    public static let moveTolerance: Double = 2
+    /// Total time budget (ms) for pre-press pointer settle when a target shifts during movement.
+    public static let moveSettleBudgetMs: Int = 300
+    /// Polling interval (ms) between consecutive target inspections during pre-press settle.
+    public static let moveSettlePollMs: Int = 45
+
+    public enum MoveSettleAction: Equatable, Sendable {
+        case settled(point: CGPoint, realign: Bool)
+        case retry(delayMs: Int)
+        case fail
+    }
+
+    public static func withinMoveTolerance(_ a: CGPoint, _ b: CGPoint) -> Bool {
+        a.x.isFinite && a.y.isFinite && b.x.isFinite && b.y.isFinite
+            && abs(a.x - b.x) < moveTolerance && abs(a.y - b.y) < moveTolerance
+    }
+
+    /// Decides whether `move()` accepts the observed target position, waits to sample again, or fails.
+    /// On the first sample (`previous == end`), a stationary target settles immediately with zero extra delay.
+    public static func moveSettleStep(aimedAt end: CGPoint, previous: CGPoint, observed: CGPoint,
+                                      elapsedMs: Int, allowRetry: Bool) -> MoveSettleAction {
+        guard end.x.isFinite, end.y.isFinite,
+              previous.x.isFinite, previous.y.isFinite,
+              observed.x.isFinite, observed.y.isFinite else {
+            return .fail
+        }
+        if withinMoveTolerance(observed, previous) {
+            return .settled(point: observed, realign: !withinMoveTolerance(observed, end))
+        }
+        guard allowRetry else { return .fail }
+        let remaining = moveSettleBudgetMs - max(0, elapsedMs)
+        guard remaining > 0 else { return .fail }
+        return .retry(delayMs: min(moveSettlePollMs, remaining))
+    }
+
+    /// Whether trusted mouse events confirm a click. Normal left clicks require mousedown + mouseup + click;
+    /// single left clicks on pointerdown-driven triggers (e.g. Radix menus that open an overlay or call
+    /// preventDefault() on pointerdown) also confirm when pointerdown fired and either pointerup fired or
+    /// the press already reacted by detaching, covering, or toggling the target.
+    public static func mouseConfirmed(counts: [String: Int], button: String, clickCount: Int, pressHandled: Bool = false) -> Bool {
+        let clicked = button == "right" ? (counts["contextmenu"] ?? 0) > 0 : button == "middle" ? true : (counts["click"] ?? 0) > 0
+        let standard = (counts["mousedown"] ?? 0) > 0 && (counts["mouseup"] ?? 0) > 0 && clicked
+            && (clickCount < 2 || (counts["dblclick"] ?? 0) > 0)
+        if standard { return true }
+        guard button == "left", clickCount == 1 else { return false }
+        let pressed = (counts["pointerdown"] ?? 0) > 0 || (counts["mousedown"] ?? 0) > 0
+        guard pressed else { return false }
+        return pressHandled || ((counts["pointerdown"] ?? 0) > 0 && (counts["pointerup"] ?? 0) > 0)
+    }
+
+    /// CDP `Input.dispatchMouseEvent` parameters to release a held mouse button during cleanup.
+    /// Returns `nil` when no button is held; unrecognized button names normalize to `"left"`.
+    public static func cleanupMouseRelease(button: String?) -> [String: Any]? {
+        guard let button else { return nil }
+        let normalized = (button == "right" || button == "middle") ? button : "left"
+        return ["type": "mouseReleased", "x": -1, "y": -1, "button": normalized, "buttons": 0, "clickCount": 1]
+    }
+
+    /// Milliseconds to keep refusing the native context menu after a right-click completes.
+    public static let contextMenuSuppressMs: Int = 600
+
+    /// Guards per-browser context-menu suppression resets with a global monotonic token so
+    /// overlapping right-clicks cannot have an earlier reset timer clear a newer suppression,
+    /// while removing cleared entries to avoid retaining closed browser identifiers.
+    public struct ContextMenuSuppressionTracker<ID: Hashable & Sendable>: Sendable {
+        private var nextToken: UInt64 = 0
+        private var active: [ID: UInt64] = [:]
+
+        public init() {}
+
+        /// Active browser entries currently awaiting reset.
+        public var activeCount: Int { active.count }
+
+        public mutating func arm(for id: ID) -> UInt64 {
+            nextToken &+= 1
+            active[id] = nextToken
+            return nextToken
+        }
+
+        /// Returns `true` and removes the entry only when `token` is still the latest for `id`.
+        public mutating func shouldClear(token: UInt64, for id: ID) -> Bool {
+            guard active[id] == token else { return false }
+            active.removeValue(forKey: id)
+            return true
+        }
     }
 }

@@ -10,6 +10,7 @@
     }
   ],
   "allowsHistory" : true,
+  "allowsRepl" : false,
   "allowsScripts" : false,
   "allowsUploads" : false,
   "approvesAgents" : false,
@@ -17,5 +18,6 @@
   "pageGlow" : false,
   "pillPerPage" : false,
   "showsWork" : false,
+  "showsWorkBehind" : false,
   "sidebarMark" : "none"
 }

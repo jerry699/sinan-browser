@@ -20,7 +20,7 @@ OUT = os.path.join(ROOT, "Packages/CraCore/Sources/CraCore/SettingsIndex+Entries
 FILES = [
     ("sync", ["Sources/Cra/UI/Settings/MemberCardView.swift", "Sources/Cra/UI/Settings/SyncSection.swift"]),
     ("general", ["Sources/Cra/UI/Settings/GeneralPage.swift"]),
-    ("profiles", ["Sources/Cra/UI/Settings/ProfilesPane.swift"]),
+    ("profiles", ["Sources/Cra/UI/Settings/ProfilesPane.swift", "Sources/Cra/UI/Settings/CustomSearchEngineRows.swift"]),
     ("design/addressBar", [("Sources/Cra/UI/Settings/DesignPages.swift", "", "struct DesignAddressBarPage")]),
     ("design/sidebar", [("Sources/Cra/UI/Settings/DesignPages.swift", "", "struct DesignSidebarPage")]),
     ("design/pages", [("Sources/Cra/UI/Settings/DesignPages.swift", "", "struct DesignPagesPage")]),
@@ -38,31 +38,49 @@ FILES = [
     ("system/about", [("Sources/Cra/UI/Settings/SystemPages.swift", "", "struct SystemAboutPage")]),
     ("system/environment", [("Sources/Cra/UI/Settings/SystemPages.swift", "", "struct SystemEnvironmentPage"), "Sources/Cra/UI/Settings/KeepActiveSitesView.swift"]),
     ("system/reports", ["Sources/Cra/Perf/PerformancePane.swift"]),
-    ("privacy", ["Sources/Cra/UI/Settings/PrivacyPane.swift", "Sources/Cra/UI/Settings/DNSProviderMenu.swift",
-                 "Sources/Cra/UI/Settings/FilterListGroupCard.swift"]),
+    ("privacy", [("Sources/Cra/UI/Settings/PrivacyPane.swift", "", "struct PrivacyPane"),
+                 ("Sources/Cra/UI/Settings/PrivacyPane.swift", "Connection security", "private struct SecureDNSRows"),
+                 ("Sources/Cra/UI/Settings/DNSProviderMenu.swift", "Connection security"),
+                 "Sources/Cra/UI/Settings/BlockListsSheet.swift", "Sources/Cra/UI/Settings/FilterListGroupCard.swift"]),
     ("extensions", ["Sources/Cra/UI/Settings/ExtensionsPane.swift", "Sources/Cra/UI/Settings/PluginsPane.swift"]),
 ]
 
+# The files that are a sheet over their page, by the SettingsSheet that a picked row opens.
+SHEETS = {"Sources/Cra/UI/Settings/BlockListsSheet.swift": "blockLists"}
+
 LIT = r'"((?:[^"\\\n]|\\.)*)"'
-# 司南 (fork): the panes wrap their strings in L10n.tr("…") — the English text is the key, the Chinese is its
-# translation in resources/zh-Hans.lproj/Localizable.strings. The index keeps the English (a row is found by it at
-# run time) and carries the Chinese beside it (`local`), so a Chinese query finds the row too.
-WRAP = r"(L10n\.tr\(\s*)?"
-STRINGS = os.path.join(ROOT, "resources/zh-Hans.lproj/Localizable.strings")
+# A literal may be wrapped for translation (L10n.tr("…") or L10n.key("…"), Discussion #240): the index keeps the English.
+TR = r"(?:L10n\.(?:tr|key)\(\s*)?"
 # Rows that carry a title (and often a detail) and mark themselves for a search (SettingsSearchTarget).
-ROW = re.compile(r"\bSettings(?:SwitchRow|ToggleRow|PlainRow|FeatureRow|SwitchLine|TileRow)\(\s*" + WRAP + LIT)
-HEADER = re.compile(r"\bSettingsHeader\(\s*" + WRAP + LIT)
+ROW = re.compile(r"\bSettings(?:SwitchRow|ToggleRow|PlainRow|FeatureRow|SwitchLine|TileRow)\(\s*" + TR + LIT)
+HEADER = re.compile(r"\bSettingsHeader\(\s*" + TR + LIT)
 # A row with no title of its own to read (a line in a card) names itself for search: .settingsSearchTarget("…").
-TARGET = re.compile(r"\.settingsSearchTarget\(\s*" + WRAP + LIT)
-LABEL = re.compile(r"\b(?:Button|Toggle|Picker)\(\s*" + WRAP + LIT)
-# 司南 (fork): the panes wrap a row's detail too (`detail: L10n.tr("…")`, 113 of them on 20 Dec 2026); without the
-# optional wrapper here every wrapped detail read as "" and no row was found by its English or Chinese detail.
-DETAIL = re.compile(r"\bdetail:\s*(?:Text\(\s*)?(" + WRAP + LIT + r"(?:\s*\+\s*" + WRAP + LIT + r"\s*\)?)*)")
-PIECE = re.compile(WRAP + LIT)
-# A wrapped piece on its own (司南): what a detail split around a glyph is read with.
-WRAPPED = re.compile(r"L10n\.tr\(\s*" + LIT)
+TARGET = re.compile(r"\.settingsSearchTarget\(\s*" + TR + LIT)
+LABEL = re.compile(r"\b(?:Button|Toggle|Picker|SettingsMenu)\(\s*" + TR + LIT)
+DETAIL = re.compile(r"\bdetail:\s*(?:Text\(\s*)?" + TR + r"(" + LIT + r"(?:\s*\+\s*" + LIT + r")*)")
 # Labels too plain to find anything by.
-PLAIN = {"done", "remove", "remove…", "forget", "cancel", "ok", "add", "edit", "clear", "close", "delete", "reset"}
+PLAIN = {"done", "remove", "remove…", "forget", "cancel", "ok", "add", "edit", "clear", "close", "delete", "reset", "save"}
+# Words a row is also found by, though Settings doesn't show them (SettingsEntry.keywords), by the row's title.
+# "Dia" is on each row that brings Dia's look or behavior, itself or in one of its choices, and on each that works only
+# for such a row, so a search for "Dia" lists them all, wherever they sit, and nobody who doesn't search sees anything
+# new. A row that only took the name of a setting Dia has, for what every browser does (haptics, ad blocking, usage
+# stats), doesn't get it.
+KEYWORDS = {
+    "New tab opens": "Dia",
+    "Tab card on hover": "Dia",
+    "Colorful favorite outline": "Dia",
+    "Open folders on cards": "Dia",
+    "Site icons on folders": "Dia",
+    "More folder icons": "Dia",
+    "Group links you ⌘-click": "Dia",
+    "⌥⇧-click opens tab in group": "Dia",
+    "Tidy Group Names": "Dia",
+    "Add emoji to new tab groups": "Dia",
+    "Add color to new tab groups": "Dia",
+    "Glow on the page an agent controls": "Dia",
+    "Mark in the sidebar": "Dia",
+    "Show the side panel’s name above its page": "Dia",
+}
 
 
 def text(literal: str) -> str:
@@ -73,36 +91,6 @@ def text(literal: str) -> str:
 
 def joined(literals: str) -> str:
     return text("".join(re.findall(LIT, literals)))
-
-# 司南（fork）：各行带出中文（local），中文查询按它命中——英文仍是键，中文只是附着。
-def translations() -> dict:
-    table = {}
-    try:
-        src = open(STRINGS, encoding="utf-8").read()
-    except OSError:
-        return table
-    for m in re.finditer(r'^"((?:[^"\\\n]|\\.)*)"\s*=\s*"((?:[^"\\\n]|\\.)*)";', src, re.M):
-        table[text(m.group(1))] = text(m.group(2))
-    return table
-
-
-ZH = translations()
-TAB_TITLES = dict(re.findall(r'case \.([\w]+): return "([^"]+)"',
-                             open(os.path.join(ROOT, "Packages/CraCore/Sources/CraCore/SettingsTab.swift"), encoding="utf-8").read()))
-
-
-def zh(literal: str, wrapped: bool) -> str:
-    """The Chinese a literal shows in the panes: its translation when it is wrapped, else itself when it is Chinese."""
-    key = text(literal)
-    if wrapped:
-        return ZH.get(key, "")
-    return key if re.search(r"[\u3400-\u9fff]", key) else ""
-
-
-def zh_chain(literals: str) -> str:
-    return "".join(zh(m.group(2), bool(m.group(1))) for m in PIECE.finditer(literals))
-
-
 
 
 def entries():
@@ -120,62 +108,40 @@ def entries():
                 start = src.index(only[0])
                 nxt = re.search(r"\n(?:private |fileprivate )?(?:struct|enum|extension|final class|class) ", src[start + 1:])
                 src = src[start:start + 1 + nxt.start()] if nxt else src[start:]
-            # 司南（fork）：每个 mark 同时带出它的中文（title_zh），行再带 detail_zh
             marks = []
             for m in HEADER.finditer(src):
-                marks.append((m.start(), "header", text(m.group(2)), m.end(), zh(m.group(2), bool(m.group(1)))))
+                marks.append((m.start(), "header", text(m.group(1)), m.end()))
             for m in ROW.finditer(src):
-                marks.append((m.start(), "row", text(m.group(2)), m.end(), zh(m.group(2), bool(m.group(1)))))
+                marks.append((m.start(), "row", text(m.group(1)), m.end()))
             for m in TARGET.finditer(src):
-                marks.append((m.start(), "row", text(m.group(2)), m.end(), zh(m.group(2), bool(m.group(1)))))
+                marks.append((m.start(), "row", text(m.group(1)), m.end()))
             for m in LABEL.finditer(src):
-                marks.append((m.start(), "label", text(m.group(2)), m.end(), zh(m.group(2), bool(m.group(1)))))
+                marks.append((m.start(), "label", text(m.group(1)), m.end()))
             marks.sort()
-            section_zh = ""
-            for i, (start, kind, title, end, title_zh) in enumerate(marks):
+            for i, (start, kind, title, end) in enumerate(marks):
                 if not title or "…" == title:
                     continue
                 if kind == "header":
-                    section, section_zh = title, title_zh
+                    section = title
                     key = (tab, title, "")
                     if key not in seen:
                         seen.add(key)
-                        out.append((tab, "", title, "", True, title_zh))
+                        out.append((tab, "", title, "", True, SHEETS.get(path)))
                     continue
                 if kind == "label" and title.lower() in PLAIN:
                     continue
                 detail = ""
-                detail_zh = ""
                 if kind == "row":
                     stop = marks[i + 1][0] if i + 1 < len(marks) else len(src)
                     d = DETAIL.search(src, end, min(stop, end + 1200))
-                    if d and d.group(1).startswith('"\\('):
-                        # 司南（fork）: a detail split into wrapped pieces around a glyph opens with an interpolation
-                        # (`Text("\(L10n.tr("Press the")) \(Image…) \(L10n.tr("icon …"))")`), so its first literal is only
-                        # the interpolation's opening. The row reads as all the wrapped pieces in it, "…" where the glyph sits.
-                        en, zh_parts, last = [], [], d.start()
-                        for p in WRAPPED.finditer(src, d.start(), stop):
-                            glyph = bool(en) and bool(re.search(r"[^\s)]", src[last:p.start()]))
-                            if glyph:
-                                en.append("…")
-                            en.append(text(p.group(1)))
-                            piece = zh(p.group(1), True)
-                            if piece and piece not in zh_parts:
-                                zh_parts.append(piece)
-                            last = p.end()
-                        detail, detail_zh = " ".join(en), " ".join(zh_parts)
-                    elif d:
+                    if d:
                         detail = joined(d.group(1))
-                        detail_zh = text(zh_chain(d.group(1)))
                 key = (tab, title, section)
                 if key in seen:
                     continue
                 seen.add(key)
                 # A kit row marks itself; a plain button or switch is found through its section's header.
-                # 司南（fork）：中文附着在行上（local），供中文查询命中
-                local = " ".join(x for x in (title_zh, detail_zh, section_zh,
-                                             ZH.get(TAB_TITLES.get(tab.partition("/")[0], ""), "")) if x)
-                out.append((tab, section, title, detail, kind == "row", local))
+                out.append((tab, section, title, detail, kind == "row", SHEETS.get(path)))
     return out
 
 
@@ -191,13 +157,13 @@ def render(rows) -> str:
         "extension SettingsIndex {",
         "    public static let entries: [SettingsEntry] = [",
     ]
-    for place, section, title, detail, marked, local in rows:
+    for place, section, title, detail, marked, sheet in rows:
         tab, _, page = place.partition("/")
         where = f"tab: .{tab}, page: .{page}" if page else f"tab: .{tab}"
-        # 司南（fork）：`local` is the initializer's last argument, as its declaration orders it.
-        local_arg = f", local: {swift(local)}" if local else ""
+        keywords = f", keywords: {swift(KEYWORDS[title])}" if title in KEYWORDS else ""
+        on = f", sheet: .{sheet}" if sheet else ""
         lines.append(f"        SettingsEntry({where}, section: {swift(section)}, title: {swift(title)}, "
-                     f"detail: {swift(detail)}, marked: {'true' if marked else 'false'}{local_arg}),")
+                     f"detail: {swift(detail)}, marked: {'true' if marked else 'false'}{keywords}{on}),")
     lines += ["    ]", "}", ""]
     return "\n".join(lines)
 
@@ -226,7 +192,13 @@ def check_tabs():
 
 def main():
     check_tabs()
-    new = render(entries())
+    rows = entries()
+    gone = sorted(set(KEYWORDS) - {title for _, _, title, *_ in rows})
+    if gone:
+        print(f"settings-index: KEYWORDS names rows no pane has: {', '.join(gone)}; use the row's new title, "
+              "or take it out")
+        sys.exit(1)
+    new = render(rows)
     if "--check" in sys.argv:
         old = open(OUT, encoding="utf-8").read() if os.path.exists(OUT) else ""
         if old != new:

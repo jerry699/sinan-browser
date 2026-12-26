@@ -18,21 +18,21 @@ struct DesignAddressBarPage: View {
             SettingsFeatureCard {
                 // GitHub #344, not in Arc: Arc's address opens its address panel on a click (#663).
                 // It applies to the toolbar's address as well (Discord #help, 25 Nov).
-                SettingsSwitchRow(L10n.tr("Edit the address in place"),
-                                  detail: "Click the address to edit it in place. \(KeyBindingRegistry.shared.action("editURL")?.primary?.display ?? "⌘L") still opens the command bar.",
+                SettingsSwitchRow("Edit the address in place",
+                                  detail: L10n.tr("Click the address to edit it in place. \(KeyBindingRegistry.shared.action("editURL")?.primary?.display ?? "⌘L") still opens the command bar."),
                                   isOn: $store.settings.editAddressInPlace) { SettingsArt.editAddressInPlace }
                 // Not in Arc (Zen's and Chrome's address bar; asked on X, Victor 5 Dec 2026): Arc opens the centred bar
                 // from the toolbar's address on ordinary sites (ToolbarAddressPanel). Only with the toolbar on.
                 if SettingsGate.toolbarSuggestions.isOpen(gate) {
                     SettingsCardDivider()
-                    SettingsSwitchRow(L10n.tr("Show suggestions under the toolbar’s address"),
-                                      detail: "Click the toolbar’s address or press \(KeyBindingRegistry.shared.action("editURL")?.primary?.display ?? "⌘L") to edit it in place, with suggestions below.",
+                    SettingsSwitchRow("Show suggestions under the toolbar’s address",
+                                      detail: L10n.tr("Click the toolbar’s address or press \(KeyBindingRegistry.shared.action("editURL")?.primary?.display ?? "⌘L") to edit it in place, with suggestions below."),
                                       isOn: $store.settings.suggestionsUnderToolbarAddress) { SettingsArt.toolbarSuggestions }
                 }
                 SettingsCardDivider()
                 // Not in Arc (#1253), which has no Reader on the Mac: the button is off until asked for.
-                SettingsSwitchRow(L10n.tr("Show the Reader button"),
-                                  detail: "A Reader button on article pages. \(KeyBindingRegistry.shared.action("readerMode")?.primary?.display ?? "⌥⌘R") opens Reader either way.",
+                SettingsSwitchRow("Show the Reader button",
+                                  detail: L10n.tr("A Reader button on article pages. \(KeyBindingRegistry.shared.action("readerMode")?.primary?.display ?? "⌥⌘R") opens Reader either way."),
                                   isOn: $store.settings.showReaderButton) { SettingsArt.readerButton }
                 // Arc's Advanced ▸ "Show full URL when Toolbar is enabled", only while the toolbar is on.
                 if SettingsGate.toolbarFullURL.isOpen(gate) {
@@ -62,11 +62,9 @@ struct DesignSidebarPage: View {
                                    detail: L10n.tr("When the space’s name shows above your tabs."),
                                    picture: { SettingsArt.spaceHeaderAnySpaces },
                                    trailing: {
-                                       Picker(L10n.tr("Space header"), selection: Binding(get: { SpaceHeaderChoice(store.settings) },
-                                                                                 set: { store.settings = $0.applied(to: store.settings) })) {
-                                           ForEach(SpaceHeaderChoice.allCases, id: \.self) { Text($0.title).tag($0) }
-                                       }
-                                       .labelsHidden().fixedSize()
+                                       SettingsMenu("Space header", selection: Binding(get: { SpaceHeaderChoice(store.settings) },
+                                                                                       set: { store.settings = $0.applied(to: store.settings) }),
+                                                    values: SpaceHeaderChoice.allCases) { $0.title }
                                    })
                 SettingsCardDivider()
                 // Ideas #366, not in Arc: the space's colours thin over a glass (SidebarGlass).
@@ -75,17 +73,14 @@ struct DesignSidebarPage: View {
                                   isOn: $store.settings.translucentSidebar) { SettingsArt.translucentSidebar }
                 SettingsCardDivider()
                 // Clear is not in Arc: Tinted is the glass as it shipped, Clear is quieter (ClearGlass).
-                SettingsFeatureRow(L10n.tr("Liquid Glass sidebar controls"),
-                                   detail: L10n.tr("Tinted or Clear glass on Favorites, the address field and the open tab. macOS 26 or later."),
+                SettingsFeatureRow("Liquid Glass sidebar controls",
+                                   detail: "Tinted or Clear glass on Favorites, the address field and the player; Tinted also on the open tab. macOS 26+.",
                                    picture: { SettingsArt.liquidGlassSidebarControls(activeOnly: store.settings.glassStyle == .clear) },
                                    trailing: {
-                                       Picker(L10n.tr("Liquid Glass sidebar controls"),
-                                              selection: Binding(get: { GlassControlsChoice(store.settings) },
-                                                                 set: { store.settings = $0.applied(to: store.settings) })) {
-                                           ForEach(GlassControlsChoice.allCases, id: \.self) { Text($0.title).tag($0) }
-                                       }
-                                       .labelsHidden().fixedSize()
-                                       .disabled(!SidebarControlGlass.isSupported)
+                                       SettingsMenu("Liquid Glass sidebar controls",
+                                                    selection: Binding(get: { GlassControlsChoice(store.settings) },
+                                                                       set: { store.settings = $0.applied(to: store.settings) }),
+                                                    values: GlassControlsChoice.allCases, enabled: SidebarControlGlass.isSupported) { $0.title }
                                    })
                 if glassEnabled && store.settings.glassStyle == .tinted {
                     SettingsCardDivider()
@@ -134,7 +129,37 @@ struct DesignSidebarPage: View {
                                   isOn: $store.settings.libraryClickBesideCloses) { SettingsArt.libraryClickBeside }
             }
 
-            SettingsHeader(L10n.tr("Tabs")).padding(.top, 20)
+            SettingsFeatureCard {
+                // GitHub #1317, not in Arc: the now-playing player turned off (SidebarPlayerCards).
+                SettingsSwitchRow("Sidebar player",
+                                  detail: "Shows what other tabs are playing at the bottom of the sidebar.",
+                                  isOn: $store.settings.sidebarPlayer) { SettingsArt.sidebarPlayer }
+                if SettingsGate.playerTint.isOpen(gate) {
+                    SettingsCardDivider()
+                    // Ideas #366, not in Arc: the now-playing cards in the sidebar's colour (NowPlayingTint).
+                    SettingsSwitchRow("Player in the space’s colour",
+                                      detail: "The player takes your space’s colour.",
+                                      isOn: Binding(get: { store.settings.nowPlayingTint == .theme },
+                                                    set: { store.settings.nowPlayingTint = $0 ? .theme : .arc })) { SettingsArt.nowPlayingTint }
+                }
+                if SettingsGate.playerArtwork.isOpen(gate) {
+                    SettingsCardDivider()
+                    // Discussion #761, not in Arc: the island player (NowPlayingStyle), after Yab's.
+                    SettingsSwitchRow("Player with artwork",
+                                      detail: "A slim player with artwork, progress and 15-second skips.",
+                                      isOn: Binding(get: { store.settings.nowPlayingStyle == .island },
+                                                    set: { store.settings.nowPlayingStyle = $0 ? .island : .arc })) { SettingsArt.nowPlayingIsland }
+                }
+                if SettingsGate.playerGradient.isOpen(gate) {
+                    SettingsCardDivider()
+                    SettingsSwitchRow("Artwork gradient",
+                                      detail: "The expanded player takes its colours from the album artwork.",
+                                      isOn: $store.settings.nowPlayingArtworkGradient) { SettingsArt.nowPlayingGradient }
+                }
+            }
+            .padding(.top, 20)
+
+            SettingsHeader("Tabs").padding(.top, 20)
             SettingsFeatureCard {
                 // Discussions #637 and SherpaScott on Discord, not in Arc: the sidebar's rows and their titles (TabSize). Corners,
                 // Ideas #1755, not in Arc, sits with them (Victor, 16 Dec): every corner Cra draws as a share of Arc's (CornerRoundness).
@@ -143,15 +168,15 @@ struct DesignSidebarPage: View {
                                    picture: { SettingsArt.tabSize(store.settings.tabSize) },
                                    trailing: {
                                        VStack(alignment: .trailing, spacing: 0) {
-                                           sliderLine("Height") {
-                                               SettingsPointsSlider("Tab height", value: $store.settings.tabHeight,
+                                           sliderLine(L10n.tr("Height")) {
+                                               SettingsPointsSlider(L10n.tr("Tab height"), value: $store.settings.tabHeight,
                                                                     range: TabSize.heightRange, clamp: TabSize.clampedHeight)
                                            }
-                                           sliderLine("Text") {
-                                               SettingsPointsSlider("Text size", value: $store.settings.tabTextSize,
+                                           sliderLine(L10n.tr("Text")) {
+                                               SettingsPointsSlider(L10n.tr("Text size"), value: $store.settings.tabTextSize,
                                                                     range: TabSize.textRange, clamp: TabSize.clampedText)
                                            }
-                                           sliderLine("Corners") {
+                                           sliderLine(L10n.tr("Corners")) {
                                                SettingsPointsSlider("Corners", value: $store.settings.cornerRoundness,
                                                                     range: CornerRoundness.percentRange, clamp: CornerRoundness.clampedPercent,
                                                                     unit: "%", step: CornerRoundness.percentStep)
@@ -159,15 +184,17 @@ struct DesignSidebarPage: View {
                                        }
                                    })
                 SettingsCardDivider()
+                SettingsSwitchRow("Tab colors",
+                                  detail: "Right-click a tab ▸ Tab Color tints its row.",
+                                  isOn: $store.settings.tabColors) { SettingsArt.tabColors(store.settings.tabColors) }
+                SettingsCardDivider()
                 // Not in Arc: the open tab lit with a hairline and a glow (SelectedTabLook).
-                SettingsFeatureRow(L10n.tr("Selected tab glow"),
-                                   detail: L10n.tr("A light fill, bright edge and soft glow on the open tab."),
+                SettingsFeatureRow("Selected tab glow",
+                                   detail: "A bright edge and soft glow on the open tab.",
                                    picture: { SettingsArt.tabSize(store.settings.tabSize) },
                                    trailing: {
-                                       Picker(L10n.tr("Selected tab glow"), selection: $store.settings.selectedTabGlow) {
-                                           ForEach(SelectedTabGlow.allCases, id: \.self) { Text($0.title).tag($0) }
-                                       }
-                                       .labelsHidden().fixedSize()
+                                       SettingsMenu("Selected tab glow", selection: $store.settings.selectedTabGlow,
+                                                    values: SelectedTabGlow.allCases) { $0.title }
                                    })
                 SettingsCardDivider()
                 // Not in Arc (Dia has it): a card beside a resting tab (TabHoverCard).
@@ -229,30 +256,6 @@ struct DesignSidebarPage: View {
                 SettingsSwitchRow(L10n.tr("More folder icons"),
                                   detail: L10n.tr("Change Icon… offers emoji and suggested symbols."),
                                   isOn: $store.settings.moreFolderIcons) { SettingsArt.moreFolderIcons }
-            }
-
-            SettingsHeader(L10n.tr("Player")).padding(.top, 20)
-            SettingsFeatureCard {
-                // GitHub #1317, not in Arc: the now-playing player turned off (SidebarPlayerCards).
-                SettingsSwitchRow(L10n.tr("Sidebar player"),
-                                  detail: L10n.tr("Shows what other tabs are playing at the bottom of the sidebar."),
-                                  isOn: $store.settings.sidebarPlayer) { SettingsArt.sidebarPlayer }
-                if SettingsGate.playerTint.isOpen(gate) {
-                    SettingsCardDivider()
-                    // Ideas #366, not in Arc: the now-playing cards in the sidebar's colour (NowPlayingTint).
-                    SettingsSwitchRow(L10n.tr("Player in the space’s colour"),
-                                      detail: L10n.tr("The player takes your space’s colour."),
-                                      isOn: Binding(get: { store.settings.nowPlayingTint == .theme },
-                                                    set: { store.settings.nowPlayingTint = $0 ? .theme : .arc })) { SettingsArt.nowPlayingTint }
-                }
-                if SettingsGate.playerArtwork.isOpen(gate) {
-                    SettingsCardDivider()
-                    // Discussion #761, not in Arc: the island player (NowPlayingStyle), after Yab's.
-                    SettingsSwitchRow(L10n.tr("Player with artwork"),
-                                      detail: L10n.tr("A slim player with artwork, progress and 15-second skips."),
-                                      isOn: Binding(get: { store.settings.nowPlayingStyle == .island },
-                                                    set: { store.settings.nowPlayingStyle = $0 ? .island : .arc })) { SettingsArt.nowPlayingIsland }
-                }
             }
         }
     }
@@ -335,12 +338,10 @@ struct DesignPagesPage: View {
     }
 
     private var keptLightDetail: String {
-        let lead = "These sites stay light."
-        switch store.settings.lightWebsiteList.count {
-        case 0: return lead
-        case 1: return lead + " 1 site listed."
-        case let n: return lead + " \(n) sites listed."
-        }
+        let n = store.settings.lightWebsiteList.count
+        guard n > 0 else { return L10n.tr("These sites stay light.") }
+        let listed = L10n.plural("%lld sites listed.", one: "%lld site listed.", n)
+        return L10n.tr("These sites stay light. \(listed)")
     }
 }
 
@@ -358,6 +359,17 @@ struct DesignCommandBarPage: View {
                 SettingsSwitchRow(L10n.tr("Fill the command bar with the site’s color"),
                                   detail: L10n.tr("Site searches, like YouTube’s, take the site’s color."),
                                   isOn: $store.settings.commandBarSiteColor) { SettingsArt.commandBarSiteColor }
+                SettingsCardDivider()
+                // GitHub #2478: on as in Arc, which has no switch for it.
+                SettingsSwitchRow("Past searches in site search",
+                                  detail: "List what you searched for on the site before.",
+                                  isOn: $store.settings.siteSearchHistory) { SettingsArt.siteSearchHistory }
+                SettingsCardDivider()
+                // Discussion #2011, not in Arc (its bar is a frosted panel): macOS 26's Liquid Glass behind the bar.
+                SettingsSwitchRow("Liquid Glass command bar",
+                                  detail: "The command bar is drawn in Liquid Glass. macOS 26 or later.",
+                                  isOn: $store.settings.liquidGlassCommandBar) { SettingsArt.liquidGlassCommandBar }
+                    .disabled(!SidebarControlGlass.isSupported)
                 SettingsCardDivider()
                 // GitHub #1333, not in Arc: Arc's bar lists five recent tabs and fifteen results.
                 SettingsFeatureRow(L10n.tr("Recent tabs"),
@@ -377,10 +389,8 @@ struct DesignCommandBarPage: View {
                                  detail: L10n.tr("Results listed as you type."),
                                  picture: { SettingsArt.commandBarResults },
                                  trailing: {
-                                     Picker(L10n.tr("Results"), selection: $store.settings.commandBarRows) {
-                                         ForEach(CommandBarRowWindow.rowChoices, id: \.self) { Text("\($0)").tag($0) }
-                                     }
-                                     .labelsHidden().fixedSize()
+                                     SettingsMenu("Results", selection: $store.settings.commandBarRows,
+                                                  values: Array(CommandBarRowWindow.rowChoices)) { "\($0)" }
                                  })
                 SettingsCardDivider()
                 // GitHub #307, not in Arc: ⌘T finds tabs in the window's space only.
@@ -391,8 +401,8 @@ struct DesignCommandBarPage: View {
             // Discussion #1686, not in Arc: a short word typed in the command bar opens the address saved for it. A row
             // without a picture, so a card of its own: among the pictures it read as one missing (settings-layout).
             SettingsFeatureCard {
-                SettingsPlainRow(L10n.tr("Quick Actions"),
-                                 detail: L10n.tr("Short words that open an address from the command bar."),
+                SettingsPlainRow("Quick Actions",
+                                 detail: "Aliases that open URLs or run JavaScript from the command bar.",
                                  trailing: { Button(L10n.tr("Edit…")) { showsQuickActions = true } })
             }
             .padding(.top, 20)

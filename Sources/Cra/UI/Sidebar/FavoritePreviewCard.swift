@@ -144,6 +144,17 @@ final class FavoritePreviewCard {
         p.close(animated: animated)
     }
 
+    /// Whether the card hangs from this window, the floating sidebar's: it belongs to the sidebar then, as a folder's
+    /// preview does, and keeps it out while the pointer is on the card (#2157).
+    func hangs(from host: NSWindow?) -> Bool { host != nil && panel?.parent === host }
+
+    /// The window it hangs from went away (the floating sidebar went in): the card goes with it, not back with the
+    /// next reveal (#2157).
+    func hostGoesAway(_ host: NSWindow?) {
+        guard hangs(from: host) else { return }
+        dismiss(animated: false)
+    }
+
     // MARK: Content
 
     private func fetchMail(_ feed: String, profilePath: String?, for tile: NSView) {
@@ -224,7 +235,7 @@ final class FavoritePreviewCard {
             if state.signedOut || state.inbox == nil {
                 // Arc's MailPreviewLoginView line; Cra's button opens the favorite to sign in there.
                 guard state.signedOut else { return nil }
-                return AnyView(SignInCard(text: "Sign in to your Email to see messages at a glance.") { [weak self] in self?.open(target.favorite) })
+                return AnyView(SignInCard(text: L10n.tr("Sign in to your Email to see messages at a glance.")) { [weak self] in self?.open(target.favorite) })
             }
             return AnyView(GmailPreviewView(inbox: state.inbox!, now: Date(), open: { [weak self] in self?.open($0) },
                                             compose: { [weak self] in OutlookPreview.composeURL(for: target.favorite).map { self?.open($0) } }))
@@ -262,9 +273,9 @@ final class FavoritePreviewCard {
         let m = NSMenu()
         m.autoenablesItems = false
         MenuItems.add(m, CalendarPreview.lastFetch(calendarState(target)?.fetched, now: Date()), enabled: false) {}
-        MenuItems.add(m, "Refresh") { [weak self] in self?.refreshCalendar(target) }
+        MenuItems.add(m, L10n.tr("Refresh")) { [weak self] in self?.refreshCalendar(target) }
         m.addItem(.separator())
-        MenuItems.add(m, SidebarTabPreview.card(for: target.favorite)?.turnOffTitle ?? "Disable Live Calendar") { [weak self] in
+        MenuItems.add(m, SidebarTabPreview.card(for: target.favorite)?.turnOffTitle ?? L10n.tr("Disable Live Calendar")) { [weak self] in
             self?.dismiss(animated: false)
             target.turnOff()
         }
@@ -276,7 +287,7 @@ final class FavoritePreviewCard {
     }
 
     private func showIfReady() {
-        guard wantsShow, panel == nil, let tile, let window = tile.window, let view = content() else { return }
+        guard wantsShow, panel == nil, let tile, let window = tile.window, window.takesHoverPanels, let view = content() else { return }
         let p = PreviewPanel(content: view)
         let t = window.convertToScreen(tile.convert(tile.bounds, to: nil))
         if let list = target?.beside, list.window === window {
@@ -316,6 +327,8 @@ final class FavoritePreviewCard {
     // MARK: Testing
 
     var isShown: Bool { panel != nil }
+    /// The window the shown card hangs from: the floating sidebar's panel while it's out, or the browser window.
+    var hostWindow: NSWindow? { panel?.parent }
 
     /// cra://debug?gmailPreview=<unread>: the card for a sample inbox where Arc's 264 pt sidebar
     /// has its fourth favorite tile.
@@ -439,9 +452,10 @@ final class MeetingReminder {
     /// The tile the card hangs beside: only it changes or closes the card while it's on screen (#758).
     private weak var owner: NSView?
 
-    /// In a visible window's current space: a Calendar favorite in another space's column isn't.
+    /// In a visible window's current space: a Calendar favorite in another space's column isn't, nor is one in a window
+    /// on another desktop, where the card took macOS to that desktop as a meeting began (#1930).
     private static func isOnScreen(_ tile: NSView) -> Bool {
-        guard let window = tile.window, window.isVisible, !tile.isHiddenOrHasHiddenAncestor else { return false }
+        guard let window = tile.window, window.isVisible, window.takesHoverPanels, !tile.isHiddenOrHasHiddenAncestor else { return false }
         return !tile.visibleRect.isEmpty
     }
 
@@ -472,7 +486,8 @@ final class MeetingReminder {
         shown = CalendarPreview.key(meeting)
         owner = tile
         opened += 1
-        CraLog.note("meeting link shown: \(meeting.title)")
+        // Never the meeting's title or link: the user's own calendar, which went out with Export Diagnostics (#2303).
+        CraLog.note("meeting link shown")
     }
 
     /// The card beside `tile`, on the window the tile is in now. The tile goes from the docked sidebar into the
@@ -524,8 +539,8 @@ private struct MeetingReminderView: View {
 
     private var when: String {
         let s = Int(event.start.timeIntervalSince(now))
-        if s <= 0 { return "Now · " + CalendarPreview.timeRange(event) }
-        return "In \(max(1, Int(ceil(Double(s) / 60)))) min · " + CalendarPreview.timeRange(event)
+        if s <= 0 { return L10n.tr("Now · \(CalendarPreview.timeRange(event))") }
+        return L10n.tr("In \(max(1, Int(ceil(Double(s) / 60)))) min · \(CalendarPreview.timeRange(event))")
     }
 
     var body: some View {
@@ -871,7 +886,7 @@ struct CalendarPreviewView: View {
     private var signIn: some View {
         CardStyle.card(
             VStack(spacing: 8) {
-                Text("Sign in to \(service) to see today's meetings here.")
+                Text(L10n.tr("Sign in to \(service) to see today's meetings here."))
                     .font(.system(size: 13)).multilineTextAlignment(.center).foregroundStyle(CardStyle.muted)
                 Button(L10n.tr("Sign In"), action: actions.signIn).buttonStyle(.borderedProminent).controlSize(.small)
             }
@@ -1007,7 +1022,7 @@ private struct PullRequestPreviewView: View {
     private let amber = Color(red: 210 / 255, green: 153 / 255, blue: 34 / 255)
 
     private var meta: String {
-        (["\(card.repo)#\(card.number)"] + [card.author, card.age.map { "Updated " + $0 }].compactMap { $0 }).joined(separator: " · ")
+        (["\(card.repo)#\(card.number)"] + [card.author, card.age.map { L10n.tr("Updated \($0)") }].compactMap { $0 }).joined(separator: " · ")
     }
 
     var body: some View {
@@ -1024,7 +1039,7 @@ private struct PullRequestPreviewView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     if card.showsStatusRow(reservingChecks: reservesChecksSlot) {
                         FlowRow(spacing: 8) {
-                            if card.draft { status("circle.fill", "Draft", dot: true) }
+                            if card.draft { status("circle.fill", L10n.tr("Draft"), dot: true) }
                             // Keep the snapshot's status items in place when checks arrive.
                             if reservesChecksSlot {
                                 ZStack(alignment: .leading) {
@@ -1049,7 +1064,7 @@ private struct PullRequestPreviewView: View {
                         .font(.system(size: 12)).foregroundStyle(CardStyle.secondary)
                     }
                     if card.extraFailing > 0 {
-                        Text("and \(card.extraFailing) more").font(.system(size: 12)).foregroundStyle(CardStyle.secondary)
+                        Text(L10n.tr("and \(card.extraFailing) more")).font(.system(size: 12)).foregroundStyle(CardStyle.secondary)
                     }
                     if !card.labels.isEmpty {
                         FlowRow(spacing: 5) {

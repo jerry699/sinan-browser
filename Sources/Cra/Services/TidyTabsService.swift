@@ -32,6 +32,8 @@ final class TidyTabsService {
 
     @ObservationIgnored private let generate: Generate
 
+    @ObservationIgnored private let name: Name
+
     @ObservationIgnored private let availability: (@MainActor () -> Bool)?
 
     @ObservationIgnored private var runs: [Key: Run] = [:]
@@ -43,9 +45,11 @@ final class TidyTabsService {
     /// The fork's Auto-tidy: when each space last tidied itself.
     @ObservationIgnored private var lastAutoTidy: [UUID: Date] = [:]
 
-    init(generate: Generate? = nil, modelAvailable: (@MainActor () -> Bool)? = nil) {
+    init(generate: Generate? = nil, name: Name? = nil, modelAvailable: (@MainActor () -> Bool)? = nil) {
         self.generate = generate ?? Self.ask
         self.availability = modelAvailable ?? { Self.pipelineAvailable }
+        self.name = name ?? Self.askName
+        self.availability = modelAvailable
         refresh()
     }
 
@@ -82,6 +86,9 @@ extension TidyTabsService {
 
     typealias Generate = @MainActor (TidyTabs.Request) async throws -> TidyTabsModel.Answer
 
+    /// A name for a new group from its tabs, nil when the model has none (TidyTabs+Names).
+    typealias Name = @MainActor ([LinkGroupNames.Tab]) async -> String?
+
     private struct Key: Hashable { let store: ObjectIdentifier; let space: UUID }
 
     private struct Run {
@@ -96,7 +103,7 @@ extension TidyTabsService {
     }
 
     /// A failure keeps the request it sent: Arc hides Tidy after any run, even one that grouped nothing.
-    private enum Outcome { case success(TidyTabsModel.Answer), failure(TidyTabs.Request) }
+    private enum Outcome { case success(TidyTabsModel.Answer, TidyTabs.Plan), failure(TidyTabs.Request) }
 
     func refresh() {
         let now = Self.currentStatus()
@@ -341,8 +348,9 @@ extension TidyTabsService {
         let preferences = (store.preferences[sid]?.entries ?? [])
             .sorted { ($0.pinned == true) != ($1.pinned == true) && $0.pinned == true }
             .map { TidyTabs.TitleGroup(title: $0.title, group: $0.group) }
-        guard var request = TidyTabs.request(tabs: tabs, existingGroups: existingGroups,
-                                             maximumBytes: TidyTabsModel.promptByteLimit) else { return nil }
+        guard var request = TidyTabs.request(tabs: tabs, existingGroups: existingGroups, maximumBytes: TidyTabsModel.promptByteLimit,
+                                             listingExistingGroups: TidyTabsModel.listsExistingGroups,
+                                             language: LinkGroupNames.language()) else { return nil }
         request.preferences = preferences
         // The local path runs in stages: the divider names the stage it is on.
         if status != .available, MaxLocal.isReady {
@@ -353,14 +361,14 @@ extension TidyTabsService {
         runs[key] = run
         runs[key]?.auto = auto
         store.setTidying(sid, true)
-        let generate = self.generate, token = run.token
+        let generate = self.generate, name = self.name, token = run.token
         let task = Task { @MainActor [weak self] in
             await withTaskCancellationHandler {
                 do {
                     try Task.checkCancellation()
                     let answer = try await generate(request)
-                    try Task.checkCancellation()
-                    self?.generated(.success(answer), key: key, token: token)
+                    let plan = try await Self.named(answer, by: name)
+                    self?.generated(.success(answer, plan), key: key, token: token)
                 } catch is CancellationError {
                     self?.finish(key, token: token)
                 } catch {
@@ -374,6 +382,20 @@ extension TidyTabsService {
         }
         runs[key]?.task = task
         return task
+    }
+
+    /// The plan of an answer, each new group named from its own tabs (TidyTabs+Names, #2167). The adapter may have
+    /// reduced the request, so only the one it answered counts.
+    private static func named(_ answer: TidyTabsModel.Answer, by name: Name) async throws -> TidyTabs.Plan {
+        let plan = answer.request.plan(answer.proposals)
+        var names: [String?] = []
+        for group in plan.newGroups {
+            try Task.checkCancellation()
+            guard let tabs = TidyTabs.namingTabs(for: group, in: answer.request.tabs) else { names.append(nil); continue }
+            names.append(await name(tabs))
+        }
+        try Task.checkCancellation()
+        return plan.named(names, existingGroups: answer.request.existingGroups)
     }
 
     private func generated(_ outcome: Outcome, key: Key, token: UUID) {
@@ -395,9 +417,7 @@ extension TidyTabsService {
         guard let run = runs[key], run.token == token else { return }
         guard let store = run.store, eligible(key, run: run, store: store) else { finish(key, token: token); return }
         switch outcome {
-        case .success(let answer):
-            // The adapter may have reduced this request: consume its actual fitted mapping only.
-            let plan = answer.request.plan(answer.proposals)
+        case .success(let answer, let plan):
             store.applyTidy(plan, tabIDs: answer.request.tabIDs, in: key.space)
             // What the run did: proposals are one per tab since the per-tab answer, so their count said nothing (#594).
             let names = TidyTabs.distinctNames(answer.proposals)
@@ -525,6 +545,11 @@ extension TidyTabsService {
         if let last = Self.lastSkipLog, last.reason == reason, Date().timeIntervalSince(last.date) < 30 { return }
         Self.lastSkipLog = (reason, Date())
         CraLog.note(String(format: "Auto Tidy: %d loose tabs — holding: %@", loose, reason))
+    }
+
+    /// The test model's groups keep the site they are named after.
+    private static func askName(_ tabs: [LinkGroupNames.Tab]) async -> String? {
+        fakeModel ? nil : await TidyGroupNamesService.ask(tabs: tabs, language: LinkGroupNames.language())
     }
 
     // MARK: Test model

@@ -70,7 +70,8 @@ struct CoverStep: View {
 
 // MARK: - Privacy (Dia's DisclosureView)
 
-/// Dia's two checkboxes: the ad blocker, and sharing to help improve the browser, with "Learn more
+/// Dia's two checkboxes: the ad blocker, here Standard or Strict, one at a time or neither (#2694), and sharing to
+/// help improve the browser, with "Learn more
 /// about our commitment to privacy." under them. Cra's sharing row is unticked until the user
 /// ticks it, where Dia's is ticked.
 struct PrivacyStep: View {
@@ -81,22 +82,9 @@ struct PrivacyStep: View {
             TwoLineHeader(title: L10n.tr("Privacy in Cra,\nyou're in control"),
                           subtitle: L10n.tr("Cra works fully signed out. Your spaces, tabs and archive are plain files on your Mac."), c: c)
             VStack(alignment: .leading, spacing: 8) {
-                SelectableRow(c: c, checked: model.adAwayEnabled, toggle: { model.adAwayEnabled.toggle() }) {
-                    RowSymbol(name: "hand.raised.fill", c: c)
-                    RowTitle(title: L10n.tr("Enable AdAway"),
-                             caption: L10n.tr("Block third-party ad and tracker domains with this offline list."), c: c)
-                }
-                SelectableRow(c: c, checked: model.anudeepEnabled, toggle: { model.anudeepEnabled.toggle() }) {
-                    RowSymbol(name: "hand.raised.fill", c: c)
-                    RowTitle(title: L10n.tr("Enable Anudeep’s Blacklist"),
-                             caption: L10n.tr("Block additional advertising and tracking servers."), c: c)                }
-                SelectableRow(c: c, checked: model.sharesToImproveCra, toggle: { model.sharesToImproveCra.toggle() }) {
-                    RowSymbol(name: "chart.bar.fill", c: c)
-                    RowTitle(title: L10n.tr("Help improve Cra by sharing usage stats"),
-                             caption: L10n.tr("And crash reports. Never the sites you visit."), c: c)
-                }
-                Link(destination: URL(string: SiteLinks.tagged("https://github.com/jerry699/sinan-browser#-设计哲学", from: .privacy))!) {
-                    (Text(L10n.tr("Learn more")).underline() + Text(L10n.tr(" about what Cra shares and what it never does.")))
+                ForEach(Self.rows) { view(of: $0) }
+                Link(destination: URL(string: SiteLinks.tagged("https://crabrowser.app/privacy", from: .privacy))!) {
+                    Text(L10n.tr("\(L10nSlots.at(0)) about what Cra shares and what it never does."), slots: [Text(L10n.tr("Learn more")).underline()])
                         .font(.system(size: 12))
                         .foregroundStyle(c.body)
                 }
@@ -108,6 +96,50 @@ struct PrivacyStep: View {
             PrimaryButton(title: L10n.tr("Continue"), c: c, enabled: true) { model.continueFromPrivacy() }
                 .offset(x: -1, y: ImportMetrics.buttonTop)
         }
+    }
+}
+
+extension PrivacyStep {
+    struct Row: Identifiable {
+        let id: String
+        let symbol: String
+        let title: String
+        let caption: String
+        let isOn: ReferenceWritableKeyPath<ImportFlowModel, Bool>
+    }
+
+    static var rows: [Row] {
+        [Row(id: "standard", symbol: "hand.raised.fill", title: L10n.tr("Standard ad blocking"),
+             caption: L10n.tr("Well-known ads and trackers. Rarely breaks a page."), isOn: \.blocksAdsStandard),
+         Row(id: "strict", symbol: "hand.raised.fingers.spread.fill", title: L10n.tr("Strict ad blocking"),
+             caption: L10n.tr("Catches more. A page may break now and then."), isOn: \.blocksAdsStrict),
+         Row(id: "sharing", symbol: "chart.bar.fill", title: L10n.tr("Help improve Cra by sharing usage stats"),
+             caption: L10n.tr("And crash reports. Never the sites you visit."), isOn: \.sharesToImproveCra)]
+    }
+
+    private func view(of row: Row) -> some View {
+        SelectableRow(c: c, checked: model[keyPath: row.isOn], toggle: { toggle(row) }) {
+            RowSymbol(name: row.symbol, c: c)
+            RowTitle(title: row.title, caption: row.caption, c: c, captionLines: 2)
+        }
+    }
+
+    private func toggle(_ row: Row) { model[keyPath: row.isOn].toggle() }
+
+    /// For scenarios: a click on the row named `id` (any other name clicks none), then the rows with a tick (#2694).
+    func debugTick(_ id: String) -> String {
+        if let row = Self.rows.first(where: { $0.id == id }) { toggle(row) }
+        let ticked = Self.rows.filter { model[keyPath: $0.isOn] }.map(\.id)
+        return "ticked=\(ticked.isEmpty ? "none" : ticked.joined(separator: ","))"
+    }
+
+    /// For scenarios: the width each row wants with its texts on one line, and the rows wider than the column, whose
+    /// caption takes a second line.
+    var debugRows: String {
+        let wants = Self.rows.map { (id: $0.id, width: NSHostingView(rootView: view(of: $0).fixedSize()).fittingSize.width.rounded(.up)) }
+        let wraps = wants.filter { $0.width > ImportMetrics.columnWidth }.map(\.id)
+        return "column=\(Int(ImportMetrics.columnWidth)) wants=\(wants.map { String(Int($0.width)) }.joined(separator: ","))"
+            + " wraps=\(wraps.isEmpty ? "none" : wraps.joined(separator: ","))"
     }
 }
 
@@ -180,10 +212,10 @@ struct ExportedFileStep: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             BackLink(c: c) { model.go(.source) }
-            StepHeader(title: isSafari ? L10n.tr("Import from Safari") : isBookmarksFile ? L10n.tr("Import a bookmarks file") : L10n.tr("Import %@ passwords", browser),
+            StepHeader(title: isSafari ? L10n.tr("Import from Safari") : isBookmarksFile ? L10n.tr("Import a bookmarks file") : L10n.tr("Import \(browser) passwords"),
                        subtitle: isSafari ? L10n.tr("Open Safari and follow these steps to import your passwords, history, and bookmarks.")
                            : isBookmarksFile ? L10n.tr("Export your bookmarks as an HTML file from any browser, then drop the file here. Only bookmarks come over.")
-                           : L10n.tr("In %@, open Settings ▸ Passwords ▸ ⋯ ▸ Export Passwords, then drop the file here.", browser), c: c)
+                           : L10n.tr("In \(browser), open Settings ▸ Passwords ▸ ⋯ ▸ Export Passwords, then drop the file here."), c: c)
             VStack(alignment: .leading, spacing: 10) {
                 if isSafari {
                     InstructionRow(n: 1, text: L10n.tr("Open the Safari app."), c: c)
@@ -222,7 +254,7 @@ struct ExportedFileStep: View {
         panel.canChooseFiles = true
         panel.allowsMultipleSelection = false
         panel.allowedContentTypes = isSafari ? [.zip, .folder] : isBookmarksFile ? [.html] : [.commaSeparatedText]
-        panel.prompt = L10n.tr("Choose .%@ file", fileKind.rawValue)
+        panel.prompt = L10n.tr("Choose .\(fileKind.rawValue) file")
         if panel.runModal() == .OK, let url = panel.url { model.readExport(url) }
     }
 }
@@ -266,7 +298,7 @@ private struct DropWell: View {
                         .buttonStyle(.plain)
                 } else {
                     Image(systemName: "arrow.down.doc").font(.system(size: 16)).foregroundStyle(c.body)
-                    Text(L10n.tr("Choose .%@ file or drag it here", kind.rawValue))
+                    Text(L10n.tr("Choose .\(kind.rawValue) file or drag it here"))
                         .font(.system(size: 14)).foregroundStyle(c.body)
                     Spacer()
                 }
@@ -336,7 +368,7 @@ struct PinnedTabsStep: View {
                     }
                 }
             }
-            PrimaryButton(title: model.selectedPins.isEmpty ? L10n.tr("Skip") : L10n.tr("Pin %d", model.selectedPins.count), c: c, enabled: true) {
+            PrimaryButton(title: model.selectedPins.isEmpty ? L10n.tr("Skip") : L10n.tr("Pin \(model.selectedPins.count)"), c: c, enabled: true) {
                 model.continueFromPinnedTabs()
             }
             .offset(x: -1, y: ImportMetrics.buttonTop)
@@ -438,7 +470,7 @@ private struct LayoutTile: View {
         .contentShape(Rectangle())
         .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { model.classicLayout = toolbar } }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L10n.tr("%@: the address bar %@", placement.title, placement.detail.lowercased()))
+        .accessibilityLabel(L10n.tr("\(placement.title): the address bar \(L10n.lowercased(placement.detail))"))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { model.classicLayout = toolbar }
     }

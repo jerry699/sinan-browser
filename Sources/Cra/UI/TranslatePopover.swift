@@ -85,7 +85,7 @@ final class TranslatePopoverView: NSView {
         wantsLayer = true
         badge.wantsLayer = true
         badge.layer?.cornerRadius = 16
-        glyph.image = NSImage(systemSymbolName: "textformat.alt", accessibilityDescription: "Text Formatting")?
+        glyph.image = NSImage(systemSymbolName: "textformat.alt", accessibilityDescription: L10n.tr("Text Formatting"))?
             .withSymbolConfiguration(.init(pointSize: 13, weight: .medium))
         badge.addSubview(glyph)
         label.stringValue = state.prompt

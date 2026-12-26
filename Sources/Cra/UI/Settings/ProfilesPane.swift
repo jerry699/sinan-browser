@@ -6,7 +6,7 @@ import SwiftUI
 /// ("Your Profiles", how many Spaces use each, + − and rename under it) and the chosen profile's cards on the right:
 /// its search engine, how long tabs stay before they are archived, the app "New …" documents open in (#375), where
 /// downloads go, and "Your Data and Settings", which open Chromium's pages for that profile. Arc only deletes profiles no space uses, and never Default.
-/// Cra adds the website languages and "Rebuild from Arc…" to the right-hand cards.
+/// Cra adds the search engines added for every profile, the website languages and "Rebuild from Arc…" to the right-hand cards.
 struct ProfilesPane: View {
     let nav: SettingsNavigation
     let actions: SettingsActions
@@ -15,6 +15,8 @@ struct ProfilesPane: View {
     @State private var selected: UUID?
     /// Bumped when the spell check switch writes Chromium's pref, so the row reads it again (#715).
     @State private var spellCheckChanges = 0
+    /// Bumped when the search engine menu writes Chromium's pref, so the lines under it are read again (#2481).
+    @State private var enginePicks = 0
 
     var body: some View {
         @Bindable var store = store
@@ -55,13 +57,13 @@ struct ProfilesPane: View {
             HStack(spacing: 0) {
                 barButton("plus", help: L10n.tr("Create Profile…")) { actions.newProfile() }
                 barDivider
-                barButton("minus", help: current == nil ? L10n.tr("The default Profile cannot be deleted.") : L10n.tr("Delete “%@”…", name)) {
+                barButton("minus", help: current == nil ? L10n.tr("The default Profile cannot be deleted.") : L10n.tr("Delete “\(name)”…")) {
                     if let p = store.profile(current) { delete(p) }
                 }
                 .disabled(current == nil || !store.spaces(usingProfile: current).isEmpty)
                 barDivider
                 // Arc renames every profile, its default one too (#666).
-                barButton("rectangle.and.pencil.and.ellipsis", help: L10n.tr("Rename “%@”…", name)) { rename(current) }
+                barButton("rectangle.and.pencil.and.ellipsis", help: L10n.tr("Rename “\(name)”…")) { rename(current) }
                 Spacer(minLength: 0)
             }
             .frame(height: 33)
@@ -78,7 +80,7 @@ struct ProfilesPane: View {
             HStack {
                 Text(name).font(.system(size: 13)).lineLimit(1)
                 Spacer(minLength: 8)
-                Text(count == 1 ? L10n.tr("1 Space") : L10n.tr("%d Spaces", count)).font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(L10n.plural("%lld Spaces", count)).font(.system(size: 11)).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 12)
             .frame(height: 40)
@@ -110,9 +112,18 @@ struct ProfilesPane: View {
         let archive = Binding<AutoArchiveChoice>(
             get: { store.settings.autoArchive(profileID: profileID) },
             set: { store.settings.setAutoArchive($0, profileID: profileID, otherProfiles: store.profiles.map(\.id)) })
+        let ask = Binding<CleanUpTabsAsk>(
+            get: { store.settings.askToCleanUpTabs(profileID: profileID) },
+            set: { store.settings.setAskToCleanUpTabs($0, profileID: profileID) })
         VStack(alignment: .leading, spacing: 0) {
             SettingsCard {
-                SettingsCardRow { Text(L10n.tr("Search engine")).font(.system(size: 13)) } trailing: { SearchEnginePicker(store: store, profileID: profileID) }
+                SettingsCardRow { Text(L10n.tr("Search engine")).font(.system(size: 13)) } trailing: {
+                    SearchEnginePicker(store: store, profileID: profileID) { enginePicks += 1 }
+                }
+                // Not in Arc: the profile's spaces that search an engine of their own (#2481).
+                SpaceEngineRows(store: store, profileID: profileID, picks: enginePicks)
+                // Not in Arc's card: the engines added here, for every profile (CustomSearchEngine).
+                CustomSearchEngineRows(store: store, profileID: profileID)
                 SettingsCardDivider()
                 SettingsCardRow { Text(L10n.tr("Manage search")).font(.system(size: 13)) } trailing: {
                     Button(L10n.tr("Search Settings…")) { actions.openProfilePage(SearchEngines.settingsPage, profileID) }
@@ -131,6 +142,28 @@ struct ProfilesPane: View {
                         Text(L10n.tr("Never")).tag(AutoArchiveChoice.never)
                     }
                     .labelsHidden().fixedSize()
+                }
+                // Not in Arc: how often the sidebar's card for old tabs asks (OldTabsCard), after Dia's. Only where the
+                // archive waits 7 days or longer, or never: at 12 or 24 hours it takes those tabs itself, and the card
+                // never shows.
+                if OldTabsCard.applies(to: archive.wrappedValue) {
+                    SettingsCardDivider()
+                    SettingsCardRow {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L10n.tr("Ask to clean up tabs")).font(.system(size: Design.TypeSize.body))
+                            Text(L10n.tr("A card in the sidebar, when 10 tabs of a Space are a day old"))
+                                .font(.system(size: Design.TypeSize.caption)).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    } trailing: {
+                        Picker(L10n.tr("Ask to clean up tabs"), selection: ask) {
+                            Text(CleanUpTabsAsk.onceADay.label).tag(CleanUpTabsAsk.onceADay)
+                            Text(CleanUpTabsAsk.onceAWeek.label).tag(CleanUpTabsAsk.onceAWeek)
+                            Divider()
+                            Text(CleanUpTabsAsk.never.label).tag(CleanUpTabsAsk.never)
+                        }
+                        .labelsHidden().fixedSize()
+                    }
                 }
                 SettingsCardDivider()
                 // Arc's "New documents": the app the command bar's "New …" command opens (#375).
@@ -156,6 +189,7 @@ struct ProfilesPane: View {
             if profileID == nil, ArcProfileRebuilder.isAvailable {
                 // Spaces an Arc import left on Default, back on their Arc profiles (#131).
                 Button(L10n.tr("Rebuild from Arc…")) { actions.rebuildArcProfiles() }
+                    .clickTarget(L10n.tr("Rebuild from Arc…"))
                     .help(L10n.tr("Put spaces imported from Arc back on the profiles they use in Arc, with their sign-ins and extensions."))
                     .padding(.top, 14)
             }
@@ -166,11 +200,11 @@ struct ProfilesPane: View {
 
     /// Arc's five rows, in its order, with the Chromium page each opens and the colour of its tile.
     static let dataPages: [(title: String, symbol: String, color: Color, url: String)] = [
-        ("Privacy and Security", "lock.fill", Color(.sRGB, red: 0.20, green: 0.45, blue: 0.95), "chrome://settings/privacy"),
-        ("Passwords", "key.fill", Color(.sRGB, red: 0.30, green: 0.72, blue: 0.35), "chrome://password-manager/passwords"),
-        ("Credit Cards", "creditcard.and.123", Color(.sRGB, red: 0.90, green: 0.75, blue: 0.20), "chrome://settings/payments"),
-        ("Notifications", "bell.fill", Color(.sRGB, red: 0.92, green: 0.55, blue: 0.25), "chrome://settings/content/notifications"),
-        ("Clear Browsing Data", "trash.fill", Color(.sRGB, red: 0.90, green: 0.28, blue: 0.30), BrowsingDataClear.pageURL),
+        (L10n.tr("Privacy and Security"), "lock.fill", Color(.sRGB, red: 0.20, green: 0.45, blue: 0.95), "chrome://settings/privacy"),
+        (L10n.tr("Passwords"), "key.fill", Color(.sRGB, red: 0.30, green: 0.72, blue: 0.35), "chrome://password-manager/passwords"),
+        (L10n.tr("Credit Cards"), "creditcard.and.123", Color(.sRGB, red: 0.90, green: 0.75, blue: 0.20), "chrome://settings/payments"),
+        (L10n.tr("Notifications"), "bell.fill", Color(.sRGB, red: 0.92, green: 0.55, blue: 0.25), "chrome://settings/content/notifications"),
+        (L10n.tr("Clear Browsing Data"), "trash.fill", Color(.sRGB, red: 0.90, green: 0.28, blue: 0.30), BrowsingDataClear.pageURL),
     ]
 
     private func dataRow(_ page: (title: String, symbol: String, color: Color, url: String), profileID: UUID?) -> some View {
@@ -208,7 +242,7 @@ struct ProfilesPane: View {
                     panel.canCreateDirectories = true
                     panel.directoryURL = folder
                     panel.prompt = L10n.tr("Select")
-                    panel.message = L10n.tr("Choose where %@ saves downloaded files.", name)
+                    panel.message = L10n.tr("Choose where \(name) saves downloaded files.")
                     guard panel.runModal() == .OK, let url = panel.url else { return }
                     l.folder = url.standardizedFileURL.path == DownloadDestinations.downloadsFolder.standardizedFileURL.path ? nil : url.path
                     l.askWhereToSave = false
@@ -306,7 +340,7 @@ struct ProfilesPane: View {
 
     private func delete(_ profile: BrowserProfile) {
         guard let window = AppDialog.parentWindow else { return }
-        let dialog = AppDialog(title: L10n.tr("Delete “%@”?", profile.name),
+        let dialog = AppDialog(title: L10n.tr("Delete “\(profile.name)”?"),
                                message: L10n.tr("Deleting this Profile will permanently remove any cookies, history, preferences, and logins that belong to it."),
                                actions: [DialogAction(L10n.tr("Delete Profile"), role: .destructive), .cancel])
         dialog.present(over: window) { response in

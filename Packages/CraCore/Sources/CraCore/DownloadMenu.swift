@@ -23,14 +23,10 @@ public enum DownloadMenu {
             // zh: 磁盘映像
             case .diskImage: "Disk Image"
             case .pdf: "PDF"
-            // zh: 影片
-            case .movie: "Movie"
-            // zh: 音频
-            case .audio: "Audio"
-            // zh: Zip 归档
-            case .zip: "Zip Archive"
-            // zh: 归档
-            case .archive: "Archive"
+            case .movie: L10n.tr("Movie")
+            case .audio: L10n.tr("Audio")
+            case .zip: L10n.tr("Zip Archive")
+            case .archive: L10n.lookup(L10n.key("Archive file type"), english: L10n.tr("Archive"))
             }
         }
 
@@ -81,16 +77,36 @@ public enum DownloadMenu {
 /// downloads in progress. Closing the application will cancel them.", Keep browsing / Close Arc),
 /// in place of its usual "Quit Arc?" (#272). A restart into an update or another page engine asks
 /// neither: the update's own Install and Relaunch asks about downloads before it starts.
+///
+/// "Quit Cra?" (Warn before quitting, on by default as in Arc, #1999) guards ⌘Q and Cra ▸ Quit, the quit a person can
+/// press by mistake. A quit Apple Event (logout, restart, the Dock's Quit, a script, a newer copy replacing this one)
+/// and the menu bar item's Quit, the deliberate way out of the menu bar, don't ask it: with the setting on for
+/// everyone, a logout would otherwise stop at the question.
 public enum QuitPrompt: Equatable, Sendable {
     case none
-    /// Settings ▸ Advanced ▸ Warn before quitting.
+    /// Settings ▸ Warn before quitting.
     case confirmQuit
     case downloadsInProgress
 
     public static func on(source: MenuBarMode.QuitSource, downloadsRunning: Bool, warnBeforeQuitting: Bool) -> QuitPrompt {
         guard source != .relaunch, source != .agentsDone else { return .none }
         if downloadsRunning { return .downloadsInProgress }
-        return warnBeforeQuitting ? .confirmQuit : .none
+        return warnBeforeQuitting && source == .appMenu ? .confirmQuit : .none
+    }
+
+    /// What a quit that leaves Cra running for the installed sites' apps (MenuBarMode.stayForApps, #2334) asks first. To
+    /// the person it is a quit, so ⌘Q asks as Warn before quitting says. Downloads go on in the Cra that stays, except an
+    /// incognito window's: they end with its session, so those are asked about. A Cra an agent's bridge opened is hidden
+    /// and never asks.
+    public static func beforeStayingForApps(source: MenuBarMode.QuitSource, incognitoDownloadsRunning: Bool,
+                                            warnBeforeQuitting: Bool) -> QuitPrompt {
+        on(source: source, downloadsRunning: incognitoDownloadsRunning, warnBeforeQuitting: warnBeforeQuitting)
+    }
+
+    /// The key that answers this question with Quit while it shows: ⌘Q again, as Arc's "Quit Arc?" takes it (Arc 1.17x,
+    /// 20 Dec 2026), so ⌘Q twice quits. "Downloads in progress" waits for its answer.
+    public var quitKey: KeyChord? {
+        self == .confirmQuit ? KeyChord(key: "q", modifiers: KeyChord.Modifiers.command.rawValue) : nil
     }
 }
 

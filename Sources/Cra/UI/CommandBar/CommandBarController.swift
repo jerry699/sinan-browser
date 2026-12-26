@@ -101,6 +101,19 @@ final class CommandBarController {
 
     var onClose: () -> Void = {}
 
+    /// Supplied by this bar's window, not the globally selected tab (which may belong to another window).
+    var currentPageURL: () -> String? = { nil }
+
+    @ObservationIgnored private var quickActionTask: Task<Void, Never>?
+    @ObservationIgnored private var quickActionRequest: QuickActionRequest?
+    @ObservationIgnored private var quickActionURL: String?
+    @ObservationIgnored private var quickActionCommit: (() -> Void)?
+
+    private struct QuickActionRequest: Equatable {
+        let query: String
+        let invocation: QuickActionInvocation
+    }
+
     /// Arc's search-suggestions notice (CraCore SearchSuggestionsNotice, #314): the (i) at the field's end
     /// opens a banner in the bottom row's place for this ⌘T.
     private(set) var noticePressed = false
@@ -132,10 +145,14 @@ extension CommandBarController {
     /// Settings ▸ Advanced ▸ Command bar (#457, not in Arc): a site search fills the bar with the
     /// site's colour (CraCore ScopedSearchFill).
     var fillsSiteScope: Bool { store.settings.commandBarSiteColor }
+    /// Settings ▸ Design ▸ Command bar ▸ Liquid Glass command bar, where macOS can draw it (Discussion #2011).
+    var liquidGlass: Bool {
+        store.settings.commandBarGlass(supported: SidebarControlGlass.isSupported, reduceTransparency: ReduceTransparency.shared.isOn)
+    }
 
     var placeholder: String {
         if case .site(let site)? = scope { return site.placeholder }
-        if scope != nil { return "Search…" }
+        if scope != nil { return L10n.tr("Search…") }
         switch mode {
         case .newTab: return L10n.tr("Search or Enter URL…")
         case .editURL: return L10n.tr("Edit URL or search…")
@@ -167,6 +184,7 @@ extension CommandBarController {
         arrowed = false
         previewText = nil
         noticePressed = false
+        refreshQuickAction()
         result = listed(engine.suggestions(for: query, mode: mode, currentTabID: store.selectedTabID, spaceShown: spaceShown, folderSpace: window == .browser ? focusedSpaceID : nil))
         isOpen = true
         if onInstantLinks != nil { InstantLinksService.shared.prewarm(store) }
@@ -209,10 +227,19 @@ extension CommandBarController {
         query = newQuery
         self.allowCompletion = allowCompletion
         arrowed = false
+        quickActionCommit = nil
+        refreshQuickAction()
         if let scope {
             switch scope {
             case .site(let site):
-                result = listed(engine.suggestions(for: newQuery, in: site))
+                // The profile's older searches there come in a moment later (#2478).
+                if engine.listsPastSearches {
+                    engine.fetchHistory(for: newQuery, spaceShown: spaceShown) { [weak self] in
+                        guard let self, self.isOpen, self.query == newQuery, self.scope == scope, !self.arrowed else { return }
+                        self.result = self.listed(self.engine.suggestions(for: newQuery, in: site, completing: self.allowCompletion, spaceShown: spaceShown))
+                    }
+                }
+                result = listed(engine.suggestions(for: newQuery, in: site, completing: allowCompletion, spaceShown: spaceShown))
             case .tabs:
                 result = listed(engine.suggestions(for: newQuery, inTabsOf: focusedSpaceID ?? store.focusedSpaceID, currentTabID: store.selectedTabID))
             case .actions:
@@ -319,6 +346,7 @@ extension CommandBarController {
 
     func moveSelection(by delta: Int) {
         guard !result.items.isEmpty else { return }
+        quickActionCommit = nil
         let n = result.items.count
         selectedIndex = ((selectedIndex + delta) % n + n) % n
         arrowed = true
@@ -405,6 +433,7 @@ extension CommandBarController {
     }
 
     func commit() {
+        if waitForQuickAction({ [weak self] in self?.commit() }) { return }
         guard let (selected, typed) = committed() else { return }
         close(for: .pick)
         onCommit(selected, typed, mode)
@@ -413,6 +442,7 @@ extension CommandBarController {
     /// Shift-Return (Instant Links): on a search row, with the feature on and Apple Intelligence able,
     /// the bar closes and the model plans what was typed. Anything else is Return.
     func commitInstantLinks() {
+        if waitForQuickAction({ [weak self] in self?.commitInstantLinks() }) { return }
         guard let (selected, typed) = committed() else { return }
         if let onInstantLinks, InstantLinksService.shared.isAvailable(store), let phrase = instantLinksPhrase(selected) {
             // Before close(): the row needs to know whether the New Tab row is the open one.
@@ -433,7 +463,7 @@ extension CommandBarController {
             guard selected.kind == .search else { return nil }
             text = selected.id == "typed" ? query : selected.title
         } else {
-            guard !SuggestionEngine.looksLikeURL(query) else { return nil }
+            guard !engine.isAddress(query) else { return nil }
             text = query
         }
         let phrase = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -444,6 +474,7 @@ extension CommandBarController {
     /// what was typed, so the next ⌘Return opens another. Rows that open no page, and hosts with
     /// no tabs to open (a Little Window), take it as Return.
     func commitInBackground() {
+        if waitForQuickAction({ [weak self] in self?.commitInBackground() }) { return }
         guard let (selected, typed) = committed() else { return }
         if onOpenInBackground(selected, typed) { return }
         close(for: .pick)
@@ -453,6 +484,7 @@ extension CommandBarController {
     /// ⌥Return: the row opens in Split View with the current tab. Rows that open no page, and
     /// hosts with no split to make (a Little Window, an empty tab), take it as Return.
     func commitInSplit() {
+        if waitForQuickAction({ [weak self] in self?.commitInSplit() }) { return }
         guard let (selected, typed) = committed() else { return }
         close(for: .pick)
         if !onOpenInSplit(selected, typed) { onCommit(selected, typed, mode) }
@@ -492,6 +524,13 @@ extension CommandBarController {
     /// A row clicked (or picked by cra://debug?commandBarPick): a pick like Return, so Add Split View's empty pane
     /// takes it instead of closing with the bar (#645, #1226).
     func commit(_ suggestion: Suggestion) {
+        if suggestion.id == "typed", quickActionTask != nil {
+            quickActionCommit = { [weak self] in
+                guard let self else { return }
+                self.commit(self.scriptedQuickActionRow ?? suggestion)
+            }
+            return
+        }
         close(for: .pick)
         onCommit(suggestion, query, mode)
     }
@@ -566,7 +605,7 @@ extension CommandBarController {
             return true
         }
         let selectedID = i == selectedIndex ? nil : result.items.indices.contains(selectedIndex) ? result.items[selectedIndex].id : nil
-        result = listed(engine.suggestions(for: query, mode: mode, currentTabID: store.selectedTabID, spaceShown: spaceShown))
+        result = listed(engine.suggestions(for: query, mode: mode, currentTabID: store.selectedTabID, spaceShown: spaceShown, folderSpace: window == .browser ? focusedSpaceID : nil))
         if !allowCompletion { result.inlineCompletion = nil }
         selectedIndex = result.items.firstIndex { $0.id == selectedID }
             ?? SuggestionDeletion.selection(afterDeleting: i, count: result.items.count)
@@ -587,6 +626,25 @@ extension CommandBarController {
     private func listed(_ r: SuggestionResult) -> SuggestionResult {
         hoverGate.listChanged(pointerAt: NSEvent.mouseLocation)
         var r = r
+        if scope == nil, let request = quickActionRequest, request.query == query, quickActionTask == nil {
+            let row: Suggestion
+            if let action = scriptedQuickActionRow {
+                r.items.removeAll { $0.id == action.id }
+                row = action
+                r.scope = nil
+            } else {
+                // A declined action searches the whole original query, and names the default engine in the visible row.
+                r.items.removeAll { $0.id == "typed" }
+                let caption = L10n.tr("Search \(engine.searchEngine.name)")
+                row = Suggestion(id: "typed", kind: .search, title: query, subtitle: caption, url: engine.searchURL(query),
+                                 faviconKey: nil, symbol: "magnifyingglass", trailing: caption, score: 1000)
+            }
+            r.items.insert(row, at: 0)
+            r.items = Array(r.items.prefix(CommandBarRowWindow.rows(store.settings)))
+            r.inlineCompletion = nil
+            r.completionRowID = nil
+            r.scopeAcceptsSpace = false
+        }
         if quiet {
             r.items = []
             r.inlineCompletion = nil
@@ -600,8 +658,8 @@ extension CommandBarController {
         hoverGate.listChanged(pointerAt: NSEvent.mouseLocation)
     }
 
-    /// An open tab's or an archived page's row as this window's bar lists it: in a Little Window, a
-    /// page to load there, listed like a history row (no "Switch to Tab" or "Restore").
+    /// An open tab's or an archived page's row as this window's bar lists it: in a Little Window, and for
+    /// an archived page under ⌘L, a page to load there, listed like a history row (no "Switch to Tab" or "Restore").
     private func inWindow(_ s: Suggestion) -> Suggestion {
         let row: LittleBarRows.Row
         switch s.kind {
@@ -611,7 +669,8 @@ extension CommandBarController {
         }
         var tabsScope = false
         if case .tabs = scope { tabsScope = true }
-        guard LittleBarRows.action(for: row, in: window, tabsScope: tabsScope) == .loadInWindow, let url = s.url, !url.isEmpty else { return s }
+        guard LittleBarRows.action(for: row, in: window, tabsScope: tabsScope, editingAddress: mode == .editURL) == .loadInWindow,
+              let url = s.url, !url.isEmpty else { return s }
         return Suggestion(id: s.id, kind: .history, title: s.title, subtitle: SuggestionEngine.humanURL(url), url: url,
                           faviconKey: s.faviconKey, symbol: s.symbol, trailing: nil, score: s.score, loose: s.loose)
     }
@@ -631,16 +690,71 @@ extension CommandBarController {
         closing = how
         defer { closing = .dismissed }
         isOpen = false
+        quickActionTask?.cancel()
+        quickActionTask = nil
+        quickActionRequest = nil
+        quickActionURL = nil
+        quickActionCommit = nil
         scope = nil
         searchEngineWatcher?.cancel()
         searchEngineWatcher = nil
         engine.endSession()
         onClose()
     }
+
+    private var scriptedQuickActionRow: Suggestion? {
+        guard let request = quickActionRequest, request.query == query, let url = quickActionURL else { return nil }
+        return Suggestion(id: "scriptedQuickAction:\(request.invocation.alias)", kind: .navigate, title: query, subtitle: url,
+                          url: url, faviconKey: nil, symbol: "bolt.fill", trailing: L10n.tr("Quick Action"), score: 1000)
+    }
+
+    /// Enter pressed before the local worker replies waits for that reply, rather than accidentally searching the command.
+    private func waitForQuickAction(_ commit: @escaping () -> Void) -> Bool {
+        guard quickActionTask != nil, scope == nil, selectedIndex == 0, !arrowed else { return false }
+        quickActionCommit = commit
+        return true
+    }
+
+    private func refreshQuickAction() {
+        let invocation = scope == nil ? store.quickActions.invocation(for: query, currentURL: currentPageURL()) : nil
+        let request = invocation.map { QuickActionRequest(query: query, invocation: $0) }
+        guard request != quickActionRequest else { return }
+        quickActionTask?.cancel()
+        quickActionTask = nil
+        quickActionRequest = request
+        quickActionURL = nil
+        quickActionCommit = nil
+        guard let request, let executable = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("CraPluginHost") else { return }
+
+        // Only a matching alias launches the existing plugin host; unrelated text never executes user code.
+        quickActionTask = Task { [weak self] in
+            let worker = Task.detached(priority: .userInitiated) { () -> String? in
+                guard !Task.isCancelled else { return nil }
+                return request.invocation.resolve(executable: executable)
+            }
+            let url = await withTaskCancellationHandler(operation: { await worker.value }, onCancel: { worker.cancel() })
+            guard !Task.isCancelled, let self, self.quickActionRequest == request, self.isOpen else { return }
+            self.quickActionTask = nil
+            self.quickActionURL = url
+            let selectedFirst = self.selectedIndex == 0 && !self.arrowed
+            self.relist()
+            if selectedFirst { self.selectedIndex = 0 }
+            let commit = self.quickActionCommit
+            self.quickActionCommit = nil
+            commit?()
+        }
+    }
+}
+
+extension NSApplication {
+    /// Another app's floating panel has the keyboard over Cra, still the active app (CommandBarClosing, #2793).
+    var otherAppsPanelHasKeys: Bool {
+        CommandBarClosing.otherAppsPanelHasKeys(craActive: isActive, keyWindowHasKeys: keyWindow?.isKeyWindow)
+    }
 }
 
 /// Borderless floating panel that can take keyboard focus.
-final class CommandBarPanel: NSPanel {
+final class CommandBarPanel: InWindowPanel {
     /// The panel lost the keys: tells `finish` which window holds them, which decides whether the bar
     /// closes (#551) and where the keys go (#429). A click says at once, so a click on the bar's own
     /// window still closes the bar and focuses its page before the click lands; anything else (⌘`, the Window menu) is read once AppKit has handed the keys over.
@@ -662,7 +776,7 @@ final class CommandBarPanel: NSPanel {
             return
         }
         DispatchQueue.main.async {
-            finish(NSApp.isActive ? holder(NSApp.keyWindow) : .none)
+            finish(!NSApp.isActive ? .none : NSApp.otherAppsPanelHasKeys ? .otherAppsPanel : holder(NSApp.keyWindow))
         }
     }
 
@@ -682,12 +796,16 @@ final class CommandBarPanel: NSPanel {
     /// ⌥⌘⌫ deletes the selected visited page, as Arc's Delete Suggestion (#779). The field editor never turns it into a
     /// command (⌘⌫ and ⌥⌫ are its own), so the panel takes it as it arrives; on any other row it does nothing.
     override func sendEvent(_ event: NSEvent) {
-        if event.type == .keyDown, SuggestionDeletion.isShortcut(keyCode: event.keyCode, modifiers: event.modifierFlags.rawValue),
-           let bar = contentView as? CommandBarView {
-            bar.deleteSelectedSuggestion()
-            return
-        }
+        if takesHostedKey(event) { return }
         super.sendEvent(event)
+    }
+
+    /// Drawn in the browser window (#1927), the panel's keys come through the window's sendEvent, which asks here.
+    override func takesHostedKey(_ event: NSEvent) -> Bool {
+        guard event.type == .keyDown, SuggestionDeletion.isShortcut(keyCode: event.keyCode, modifiers: event.modifierFlags.rawValue),
+              let bar = content as? CommandBarView else { return false }
+        bar.deleteSelectedSuggestion()
+        return true
     }
 
     init() {

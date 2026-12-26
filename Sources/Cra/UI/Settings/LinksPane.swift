@@ -18,8 +18,8 @@ struct LinksPane: View {
                     // Arc's Little Window switches, each with a picture of what it does (Victor, 30 Nov 2026).
                     SettingsFeatureCard {
                         // Arc: "Open Little Arc when I press ⌥⌘N in any app" (#195).
-                        SettingsSwitchRow(L10n.tr("Open Little Window when I press %@ in any app", shortcut),
-                                          detail: L10n.tr("%@ opens a Little Window from anywhere.", shortcut),
+                        SettingsSwitchRow(L10n.tr("Open Little Window when I press \(shortcut) in any app"),
+                                          detail: L10n.tr("\(shortcut) opens a Little Window from anywhere."),
                                           isOn: $store.settings.littleWindowShortcutEverywhere) { SettingsArt.littleWindowShortcut }
                         SettingsCardDivider()
                         // Arc: "Open Little Arc when clicking on links with ⌥⌘ held" (#373), on by default as Arc's (#1771).
@@ -80,6 +80,11 @@ struct LinksPane: View {
                         SettingsSwitchRow(L10n.tr("Hide the Peek toolbar until you need it"),
                                           detail: L10n.tr("The Peek’s toolbar slides in when the pointer reaches the top."),
                                           isOn: $store.settings.autoHidePeekToolbar) { SettingsArt.autoHidePeekToolbar }
+                        SettingsCardDivider()
+                        // Not in today's Arc (GitHub #2062): Arc did it until January 2026; off, the Peek stays (#1976).
+                        SettingsSwitchRow("Swipe back on a Peek’s first page to close it",
+                                          detail: "Back on the page a Peek opened with closes the Peek.",
+                                          isOn: $store.settings.peekClosesOnBack) { SettingsArt.peekClosesOnBack }
                     }
                     .padding(.top, 20)
 
@@ -91,8 +96,8 @@ struct LinksPane: View {
                                           detail: L10n.tr("Middle-click a link in a split to open a new pane."),
                                           isOn: $store.settings.splitMiddleClickAddsPane) { SettingsArt.splitMiddleClickAddsPane }
                         SettingsCardDivider()
-                        SettingsSwitchRow(L10n.tr("More than four panes in a split"),
-                                          detail: "Up to \(SplitPaneLimit.more) panes in a split, not Arc’s four.",
+                        SettingsSwitchRow("More than four panes in a split",
+                                          detail: L10n.tr("Up to \(SplitPaneLimit.more) panes in a split, not Arc’s four."),
                                           isOn: $store.settings.splitMorePanes) { SettingsArt.splitMorePanes }
                         SettingsCardDivider()
                         // Not in Arc (Discussion #1050), off by default: Arc's splits are one row or one column.

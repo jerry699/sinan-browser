@@ -30,7 +30,7 @@ final class GroupColorPicker: NSView, NSTextFieldDelegate {
     private let dot = CALayer()
     private let hex = NSTextField()
     private let separator = CALayer()
-    private let recentLabel = NSTextField(labelWithString: "Recent")
+    private let recentLabel = NSTextField(labelWithString: L10n.tr("Recent"))
     private var recentSwatches: [GroupColorSwatch] = []
 
     override var isFlipped: Bool { true }
@@ -50,11 +50,11 @@ final class GroupColorPicker: NSView, NSTextFieldDelegate {
         let pad = Self.pad, inner = Self.width - 2 * pad
 
         backButton.frame = NSRect(x: 6, y: 8, width: 24, height: 24)
-        backButton.setAccessibilityLabel("Back")
-        backButton.toolTip = "Back"
+        backButton.setAccessibilityLabel(L10n.tr("Back"))
+        backButton.toolTip = L10n.tr("Back")
         addSubview(backButton)
 
-        let title = NSTextField(labelWithString: "Custom Color")
+        let title = NSTextField(labelWithString: L10n.tr("Custom Color"))
         title.font = .systemFont(ofSize: 13, weight: .bold)
         title.alignment = .center
         title.frame = NSRect(x: 40, y: 11, width: Self.width - 80, height: 18)
@@ -79,7 +79,7 @@ final class GroupColorPicker: NSView, NSTextFieldDelegate {
         hex.focusRingType = .none
         hex.textColor = .secondaryLabelColor
         hex.delegate = self
-        hex.setAccessibilityLabel("Hex value, Display P3")
+        hex.setAccessibilityLabel(L10n.tr("Hex value, Display P3"))
         addSubview(hex)
         more.onPress = { [weak self] in self?.openColorPanel() }
         more.frame.origin = NSPoint(x: Self.width - pad - more.frame.width, y: rowY + (24 - more.frame.height) / 2)
@@ -313,7 +313,7 @@ private final class GroupColorSquare: NSView {
         for l in [base, white, black] { layer?.addSublayer(l) }
         setAccessibilityElement(true)
         setAccessibilityRole(.slider)
-        setAccessibilityLabel("Saturation and brightness")
+        setAccessibilityLabel(L10n.tr("Saturation and brightness"))
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -384,7 +384,7 @@ private final class GroupColorHueStrip: NSView {
         layer?.addSublayer(gradient)
         setAccessibilityElement(true)
         setAccessibilityRole(.slider)
-        setAccessibilityLabel("Hue")
+        setAccessibilityLabel(L10n.tr("Hue"))
     }
 
     required init?(coder: NSCoder) { fatalError() }

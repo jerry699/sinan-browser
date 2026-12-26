@@ -36,7 +36,7 @@ struct SyncPane: View {
             .padding(.bottom, SettingsMetrics.paneBottom)
         }
         .scrollIndicators(.automatic)
-        .onAppear { system.refresh() }
+        .onAppear { system.refreshSoon() }
         .sheet(isPresented: $nav.sharing) { ShareCraSheet() }
     }
 }
@@ -54,13 +54,13 @@ private struct YourDataSection: View {
                                  detail: importDetail,
                                  trailing: { Button(L10n.tr("Import…")) { actions.importData() } })
                 SettingsCardDivider()
-                SettingsPlainRow(L10n.tr("Export spaces and pinned tabs"),
-                                 detail: L10n.tr("Save favorites and pinned tabs as a bookmarks file."),
+                SettingsPlainRow("Export spaces and pinned tabs",
+                                 detail: "Save favorites and pinned tabs as a bookmarks file.",
                                  trailing: { Button(L10n.tr("Export…")) { SidebarExport.run(store, in: NSApp.keyWindow) } })
                 SettingsCardDivider()
                 // Arc 1.176's Export Data (GitHub #1200).
-                SettingsPlainRow(L10n.tr("Export spaces and tabs as text"),
-                                 detail: L10n.tr("Save every space and its tabs as Markdown."),
+                SettingsPlainRow("Export spaces and tabs as text",
+                                 detail: "Save every space and its tabs as Markdown.",
                                  trailing: { Button(L10n.tr("Export Data")) { SidebarExport.runDataExport(store, in: NSApp.keyWindow) } })
             }
         }
@@ -69,8 +69,8 @@ private struct YourDataSection: View {
     private var importDetail: String {
         let names = ImportSource.allCases.filter { !$0.kind.takesExportedFile && $0.isAvailable }.map(\.name)
         return names.isEmpty
-            ? "Bring bookmarks, tabs and passwords from Safari."
-            : "Bring tabs and passwords from \(names.prefix(2).joined(separator: ", ")) and more."
+            ? L10n.tr("Bring bookmarks, tabs and passwords from Safari.")
+            : L10n.tr("Bring tabs and passwords from \(names.prefix(2).joined(separator: ", ")) and more.")
     }
 }
 
@@ -317,7 +317,7 @@ struct MemberCardFace: View {
                     Hatch().stroke(theme.deep.opacity(0.7), lineWidth: 0.6).frame(width: 12)
                         .clipped()
                         .overlay(Rectangle().stroke(theme.deep, lineWidth: 1))
-                    Text(card.since.formatted(.dateTime.day().month(.abbreviated).year()))
+                    Text(card.since.formatted(.dateTime.day().month(.abbreviated).year().locale(L10n.dateLocale())))
                         .font(.system(size: 8, weight: .bold)).padding(.horizontal, 6)
                 }
                 .frame(height: 15)
@@ -423,10 +423,10 @@ private struct MemberStamp: View {
                     Text("’\(year % 100)").font(.system(size: 13, weight: .heavy, design: .rounded))
                 case .months(let n):
                     Text("\(n)").font(.system(size: 15, weight: .heavy, design: .rounded))
-                    Text(n == 1 ? "MONTH" : "MONTHS").font(.system(size: 5.5, weight: .heavy))
+                    Text(L10n.plural("MONTHS", n)).font(.system(size: 5.5, weight: .heavy))
                 case .anniversary(let n):
                     Text("\(n)").font(.system(size: 15, weight: .heavy, design: .rounded))
-                    Text(n == 1 ? "YEAR" : "YEARS").font(.system(size: 5.5, weight: .heavy))
+                    Text(L10n.plural("YEARS", n)).font(.system(size: 5.5, weight: .heavy))
                 }
             }
             .foregroundStyle(color)

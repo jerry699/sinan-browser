@@ -174,7 +174,7 @@ struct SpaceEditorView: View {
     private var searchEngineSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             Picker(L10n.tr("Search Engine"), selection: $searchEngine) {
-                Text(L10n.tr("Default (%@)", defaultEngineName)).tag("")
+                Text(L10n.tr("Default (\(defaultEngineName))")).tag("")
                 Divider()
                 ForEach(searchEngines, id: \.keyword) { e in Text(e.name).tag(e.keyword) }
             }

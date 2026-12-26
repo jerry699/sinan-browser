@@ -21,15 +21,16 @@ struct SyncSection: View {
                 Button(L10n.tr("Replace It with This Mac’s")) { sync.useLocal() }
                 Button(L10n.tr("Cancel"), role: .cancel) { sync.disable() }
             } message: {
-                if let found = sync.pendingChoice { Text(L10n.tr(Self.describe(found)) + " " + L10n.tr("Using it replaces this Mac’s sidebar, settings and shortcuts, and adds its easels without removing any of this Mac’s.")) }
+                if let found = sync.pendingChoice { Text(L10n.tr("\(Self.describe(found)) Using it replaces this Mac’s sidebar, settings and shortcuts, and adds its easels without removing any of this Mac’s.")) }
             }
             .alert(L10n.tr("Import these settings?"), isPresented: Binding(get: { importing != nil }, set: { if !$0 { importing = nil } })) {
                 Button(L10n.tr("Import")) {
-                    if let (url, _) = importing { sync.importBundle(from: url) { notice = $0 ?? "Settings imported." } }
+                    if let (url, _) = importing { sync.importBundle(from: url) { notice = $0 ?? L10n.tr("Settings imported.") } }
                 }
                 Button(L10n.tr("Cancel"), role: .cancel) {}
             } message: {
-                if let (_, s) = importing { Text(L10n.tr(Self.describe(s)) + " " + L10n.tr("Importing replaces this Mac’s sidebar, settings and shortcuts, and adds its easels without removing any of this Mac’s.")) }            }
+                if let (_, s) = importing { Text(L10n.tr("\(Self.describe(s)) Importing replaces this Mac’s sidebar, settings and shortcuts, and adds its easels without removing any of this Mac’s.")) }
+            }
     }
 
     @ViewBuilder private var content: some View {
@@ -86,7 +87,7 @@ struct SyncSection: View {
                     Text(status).font(.system(size: 13)).foregroundStyle(sync.error == nil ? .secondary : Color.red)
                 } trailing: {
                     if !sync.otherDevices.isEmpty {
-                        Text(L10n.tr("Also on %@", sync.otherDevices.joined(separator: ", "))).font(.system(size: 13)).foregroundStyle(.secondary)
+                        Text(L10n.tr("Also on \(sync.otherDevices.joined(separator: ", "))")).font(.system(size: 13)).foregroundStyle(.secondary)
                     }
                     // CloudKit: what the rounds did, Copy Report and Fetch Everything Again (#1670).
                     if sync.cloud != nil, sync.location == .iCloud {
@@ -119,20 +120,14 @@ struct SyncSection: View {
         if sync.awaitingDownload { return L10n.tr("Waiting for iCloud to download your other Mac’s sidebar…") }
         if sync.pendingChoice != nil { return L10n.tr("Waiting for your choice") }
         // CloudKit: "Synced" only once every change here is in iCloud (CloudSyncProgress).
-        if sync.location == .iCloud, let line = sync.cloudProgress?.line { return L10n.tr(line) }
+        if sync.location == .iCloud, let line = sync.cloudProgress?.line { return line }
         guard let date = sync.lastSync else { return L10n.tr("Not synced yet") }
-        return L10n.tr("Synced %@", Self.relative.localizedString(for: date, relativeTo: Date()))
+        return L10n.tr("Synced \(L10n.ago(date))")
     }
 
-    private static let relative: RelativeDateTimeFormatter = {
-        let f = RelativeDateTimeFormatter()
-        f.unitsStyle = .full
-        return f
-    }()
-
     private static func describe(_ s: SyncBundleSummary) -> String {
-        let when = s.writtenAt.formatted(date: .abbreviated, time: .shortened)
-        return L10n.tr("%@ saved %d %@ and %d %@ on %@.", s.device, s.spaces, s.spaces == 1 ? L10n.tr("space") : L10n.tr("spaces"), s.tabs, s.tabs == 1 ? L10n.tr("tab") : L10n.tr("tabs"), when)
+        let when = s.writtenAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: L10n.dateLocale()))
+        return L10n.tr("\(s.device) saved \(L10n.plural("%lld spaces", s.spaces)) and \(L10n.plural("%lld tabs", s.tabs)) on \(when).")
     }
 
     private func enableICloud() {
@@ -159,14 +154,16 @@ struct SyncSection: View {
     }
 
     private func exportBundle() {
-        let panel = folderPanel(prompt: L10n.tr("Export"), message: "Choose where to save a “Cra” folder with your sidebar, settings, shortcuts and easels.")
+        let panel = folderPanel(prompt: L10n.tr("Export"), message: L10n.tr("Choose where to save a “Cra” folder with your sidebar, settings, shortcuts and easels."))
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        sync.export(to: url) { notice = $0.map { "Not exported: \($0)" } ?? "Exported to \((url.path as NSString).abbreviatingWithTildeInPath)/Cra." }    }
+        sync.export(to: url) { notice = $0.map { L10n.tr("Not exported: \($0)") } ?? L10n.tr("Exported to \((url.path as NSString).abbreviatingWithTildeInPath)/Cra.") }
+    }
 
     private func importBundle() {
         let panel = folderPanel(prompt: L10n.tr("Import"), message: L10n.tr("Choose the folder that holds the exported “Cra” folder, or that folder itself."))
         guard panel.runModal() == .OK, let url = panel.url else { return }
         sync.summary(ofBundleIn: url) { summary in
-            if let summary { importing = (url, summary) } else { notice = "The folder holds no Cra settings." }
-        }    }
+            if let summary { importing = (url, summary) } else { notice = L10n.tr("The folder holds no Cra settings.") }
+        }
+    }
 }

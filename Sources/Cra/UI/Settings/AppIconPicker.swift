@@ -47,7 +47,7 @@ struct IconPane: View {
             SettingsCard {
                 IconTileRow {
                     ForEach(AppIconManager.readyMade) { option in
-                        IconTile(name: option.name, label: "\(option.name) app icon", image: icons.picture(for: option.id),
+                        IconTile(name: option.name, label: L10n.tr("\(option.name) app icon"), image: icons.picture(for: option.id),
                                  selected: current == option.id) { icons.select(option.id) }
                     }
                 }
@@ -83,11 +83,11 @@ struct IconPane: View {
         } else if let parts,
             let mark = AppIconComposition.marks.first(where: { $0.id == parts.mark }),
             let background = AppIconComposition.backgrounds.first(where: { $0.id == parts.background }) {
-            "\(mark.name) mark on \(background.name)"
+            L10n.tr("\(mark.name) mark on \(background.name)")
         } else if current == AppIconManager.customID {
-            "An image of your own"
+            L10n.tr("An image of your own")
         } else {
-            "Ready-made"
+            L10n.tr("Ready-made")
         }
         return VStack(spacing: 2) {
             IconArt(image: own ? (seal ?? icons.dockLook(for: current)) : icons.dockLook(for: current), canvas: previewCanvas)
@@ -101,7 +101,7 @@ struct IconPane: View {
         .padding(.horizontal, 8)
         .frame(width: previewWidth)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Current icon: \(name), \(detail)")
+        .accessibilityLabel(L10n.tr("Current icon: \(name), \(detail)"))
     }
 
     private func chooseImage() {
@@ -120,7 +120,7 @@ struct IconPane: View {
             try icons.setCustom(from: url)
             error = nil
         } catch {
-            self.error = L10n.tr("“%@” isn’t an image Cra can read.", url.lastPathComponent)
+            self.error = L10n.tr("“\(url.lastPathComponent)” isn’t an image Cra can read.")
         }
     }
 }
@@ -303,7 +303,7 @@ private struct IconRow<Trailing: View>: View {
         }
         .frame(height: tileCanvas + 14)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(name) app icon")
+        .accessibilityLabel(L10n.tr("\(name) app icon"))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

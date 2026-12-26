@@ -16,11 +16,11 @@ final class EssentialShortcutsWindow {
 
     /// The rows: Arc's five, with Cra's action for each.
     static let rows: [(action: String, title: String, detail: String)] = [
-        ("newTab", "Open a New Tab", "Open the Command Bar to create a new tab"),
-        ("recentTab", "Switch to a Recent Tab", "Hold this to quickly switch between recent tabs"),
-        ("copyURL", "Copy Page URL", "Copy the current tab's URL without trackers"),
-        ("addSplitView", "Add Split View", "View multiple websites side-by-side"),
-        ("newLittleWindow", "Open Little Window", "Use a smaller browser window for quick searches"),
+        ("newTab", L10n.tr("Open a New Tab"), L10n.tr("Open the Command Bar to create a new tab")),
+        ("recentTab", L10n.tr("Switch to a Recent Tab"), L10n.tr("Hold this to quickly switch between recent tabs")),
+        ("copyURL", L10n.tr("Copy Page URL"), L10n.tr("Copy the current tab's URL without trackers")),
+        ("addSplitView", L10n.tr("Add Split View"), L10n.tr("View multiple websites side-by-side")),
+        ("newLittleWindow", L10n.tr("Open Little Window"), L10n.tr("Use a smaller browser window for quick searches")),
     ]
 
     func show(bindings: KeyBindingRegistry, viewAll: @escaping () -> Void) {

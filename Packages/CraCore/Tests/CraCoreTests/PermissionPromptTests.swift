@@ -21,7 +21,7 @@ struct PermissionPromptTests {
 
     // #137: Calendar's sheet said "is asking for a browser permission" for a type CraEngine
     // didn't map. Every type CraEngine maps is named.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/137")) func chromesOtherTypesAreNamed() {
+    @Test(.bug("https://github.com/crabrowser/cra/issues/137")) func chromesOtherTypesAreNamed() {
         let calendar = "https://calendar.google.com/"
         #expect(PermissionPrompt.message(origin: calendar, kinds: 1 << 18) == "https://calendar.google.com/ 想要打开某类链接，如邮件或日历链接")
         #expect(PermissionPrompt.message(origin: calendar, kinds: 1 << 7) == "https://calendar.google.com/ 想要访问本地网络中的其他设备")
@@ -32,7 +32,7 @@ struct PermissionPromptTests {
         }
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/137")) func eachTypeHasItsOwnBit() {
+    @Test(.bug("https://github.com/crabrowser/cra/issues/137")) func eachTypeHasItsOwnBit() {
         let bits = PermissionPrompt.requests.map(\.kind)
         #expect(Set(bits).count == bits.count)
         #expect(bits.allSatisfy { $0.nonzeroBitCount == 1 && $0 & (1 | 2 | 4 | 16) == 0 })

@@ -8,6 +8,7 @@ import SwiftUI
 /// or, while Apple Intelligence can't run, why and how to turn it on. The 中国版 cards below the
 /// feature card are the fork's: an own provider, the local model and the memory they learn.
 struct MaxPane: View {
+    let nav: SettingsNavigation
     @Environment(SidebarStore.self) private var store
     private var service: TidyTabsService { TidyTabsService.shared }
     /// Max's mark in Arc's tile: Apple's, or sparkles before macOS 15.1.
@@ -101,7 +102,7 @@ struct MaxPane: View {
         // Downloads run locally on the 1.7B (the 0.8B can't): same gate as Tabs.
         let downloadsAvailable = available || (ms == .local && MaxLocal.canTidyTabs)
         let sourceLabel = ModelDownloader.preferredSource.label
-        let features = [store.settings.tidyTabs, store.settings.tidyTabTitles, store.settings.tidyDownloads, store.settings.fiveSecondPreviews, store.settings.askOnPage, store.settings.instantLinks, store.settings.chatGPTInCommandBar]
+        let features = [store.settings.tidyTabs, store.settings.tidyTabTitles, store.settings.responsiveTabTitles, store.settings.tidyDownloads, store.settings.tidyGroupNames, store.settings.groupEmoji, store.settings.groupAutoColor, store.settings.fiveSecondPreviews, store.settings.askOnPage, store.settings.instantLinks, store.settings.chatGPTInCommandBar, store.settings.notifyMe]
         SettingsScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 MaxBanner()
@@ -122,6 +123,7 @@ struct MaxPane: View {
                             Button(L10n.tr(MaxMasterSwitch.title(features))) {
                                 store.settings.tidyTabs = on
                                 store.settings.tidyTabTitles = on
+                                store.settings.responsiveTabTitles = on
                                 store.settings.tidyDownloads = on
                                 store.settings.fiveSecondPreviews = on
                                 store.settings.askOnPage = on
@@ -136,49 +138,94 @@ struct MaxPane: View {
                     .padding(.top, 20)
                     SettingsFeatureCard {
                         // Arc's first Max row (MaxSettingsUnit.askOnPage), with its text.
-                        SettingsSwitchRow(L10n.tr("Ask on Page"),
-                                          detail: L10n.tr("Press Command + F on any page to ask a question and let Max answer it for you in seconds."),
-                                          isOn: $store.settings.askOnPage, enabled: available) {
-                            AskOnPagePicture()
-                        }
-                        SettingsCardDivider()
-                        SettingsSwitchRow(L10n.tr("Tidy Tabs"),
-                                          detail: Text("\(L10n.tr("Press the")) \(Image(nsImage: BroomGlyph.image).renderingMode(.template)) \(L10n.tr("icon to let your Sidebar organize itself whenever you have six or more Today Tabs."))"),
-                                          isOn: $store.settings.tidyTabs, enabled: tabsAvailable) {
-                            TidyTabsPicture()
-                        }
-                        SettingsCardDivider()
-                        // Arc 1.172's order: Instant Links comes right after Tidy Tabs.
-                        SettingsSwitchRow(L10n.tr(InstantLinks.settingsTitle), detail: L10n.tr(InstantLinks.settingsDetail),
-                                          isOn: $store.settings.instantLinks, enabled: available) {
-                            InstantLinksPicture()
-                        }
-                        SettingsCardDivider()
-                        SettingsSwitchRow(L10n.tr("Tidy Tab Titles"),
-                                          detail: L10n.tr("Have your tabs automatically renamed with tidier, shorter titles when you Pin them."),
-                                          isOn: $store.settings.tidyTabTitles, enabled: titlesAvailable) {
-                            TidyTabTitlesPicture()
-                        }
-                        SettingsCardDivider()
-                        SettingsSwitchRow(L10n.tr("Tidy Downloads"),
-                                          detail: L10n.tr("Keep your many files more organized with smartly renamed downloads — and make them a little easier to find later."),
-                                          isOn: $store.settings.tidyDownloads, enabled: downloadsAvailable) {
-                            TidyDownloadsPicture()
-                        }
-                        SettingsCardDivider()
-                        SettingsSwitchRow(L10n.tr("5-Second Previews"),
-                                          detail: L10n.tr("Instant summaries appear when you hover over links on certain websites (Google results, X and Hacker News). Or hold Shift while hovering to preview any link."),
-                                          isOn: $store.settings.fiveSecondPreviews, enabled: available) {
-                            FiveSecondPreviewsPicture()
-                        }
-                        SettingsCardDivider()
-                        // Arc's last Max row (gptSiteSearchEnabled, #828). It needs no Apple Intelligence: the message goes
-                        // to chatgpt.com as a page.
-                        SettingsSwitchRow(L10n.tr(ChatGPTCommandBar.settingsTitle),
-                                          detail: ChatGPTCommandBar.settingsDetail(shortcut: KeyBindingRegistry.shared.action(ChatGPTCommandBar.actionID)?.primary?.display),
-                                          isOn: $store.settings.chatGPTInCommandBar, enabled: true) {
-                            ChatGPTPicture()
-                        }
+                        SettingsSwitchRow("Ask on Page",
+                                  detail: "Press ⌘F on any page to ask a question and let Max answer it for you in seconds.",
+                                  isOn: $store.settings.askOnPage, enabled: available) {
+                    AskOnPagePicture()
+                }
+                SettingsCardDivider()
+                        SettingsSwitchRow("Tidy Tabs",
+                                  detail: Text(L10n.tr("Press the \(L10nSlots.at(0)) icon to let your Sidebar organize itself whenever you have six or more Today Tabs."),
+                                               slots: [Text(Image(nsImage: BroomGlyph.image).renderingMode(.template))]),
+                                  isOn: $store.settings.tidyTabs, enabled: tabsAvailable) {
+                    TidyTabsPicture()
+                }
+                SettingsCardDivider()
+                // Arc 1.172's order: Instant Links comes right after Tidy Tabs.
+                SettingsSwitchRow(InstantLinks.settingsTitle, detail: InstantLinks.settingsDetail,
+                                  isOn: $store.settings.instantLinks, enabled: available) {
+                    InstantLinksPicture()
+                }
+                SettingsCardDivider()
+                SettingsSwitchRow("Tidy Tab Titles",
+                                  detail: "Have your tabs automatically renamed with tidier, shorter titles when you Pin them.",
+                                  isOn: $store.settings.tidyTabTitles, enabled: titlesAvailable) {
+                    TidyTabTitlesPicture()
+                }
+                // Cra's own, after Dia's demo, beside Tidy Tab Titles: a title too long for its row gets a shorter one from
+                // the model (ResponsiveTitle). Greyed like the other Max switches while Apple Intelligence can't run.
+                SettingsCardDivider()
+                SettingsSwitchRow("Responsive tab titles",
+                                  detail: "Tab titles too long for the sidebar get a shorter version that fits its width.",
+                                  isOn: $store.settings.responsiveTabTitles, enabled: available) {
+                    ResponsiveTabTitlesPicture()
+                }
+                SettingsCardDivider()
+                SettingsSwitchRow("Tidy Downloads",
+                                  detail: "Keep your many files more organized with smartly renamed downloads — and make them a little easier to find later.",
+                                  isOn: $store.settings.tidyDownloads, enabled: downloadsAvailable) {
+                    TidyDownloadsPicture()
+                }
+                SettingsCardDivider()
+                // Cra's own: the folder ⌘-clicked links make (Settings ▸ Links ▸ "Group links you ⌘-click") named by Max.
+                SettingsSwitchRow("Tidy Group Names",
+                                  detail: "Folders from ⌘-clicked links are named after their tabs.",
+                                  isOn: $store.settings.tidyGroupNames, enabled: available) {
+                    TidyGroupNamesPicture()
+                }
+                SettingsCardDivider()
+                // Cra's own, after Dia, beside Tidy Group Names: a group in Today on Open folders on cards gets an emoji
+                // (GroupEmoji).
+                SettingsSwitchRow("Add emoji to new tab groups",
+                                  detail: "New tab groups get an emoji from their tab titles.",
+                                  isOn: $store.settings.groupEmoji, enabled: available) {
+                    GroupEmojiPicture()
+                }
+                SettingsCardDivider()
+                // Cra's own, beside Tidy Group Names: a new group on Open folders on cards gets one of Dia's colors from its
+                // pages (GroupAutoColor).
+                SettingsSwitchRow("Add color to new tab groups",
+                                  detail: "New tab groups get a color that fits their pages.",
+                                  isOn: $store.settings.groupAutoColor, enabled: available) {
+                    GroupAutoColorPicture()
+                }
+                SettingsCardDivider()
+                // Cra's own, after Safari's: pages checked in the background for what you described.
+                SettingsSwitchRow("Notify Me",
+                                  detail: "Cra watches a page for you and tells you when it changes.",
+                                  isOn: $store.settings.notifyMe, enabled: available) {
+                    NotifyMePicture()
+                } below: {
+                    if store.settings.notifyMe, notifier.permission == .denied {
+                        Text(L10n.tr("Notifications for Cra are turned off in System Settings, so matches will show in Cra only."))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                SettingsCardDivider()
+                SettingsSwitchRow("5-Second Previews",
+                                  detail: "Hover links on Google, X and Hacker News for a summary, or any link with Shift held.",
+                                  isOn: $store.settings.fiveSecondPreviews, enabled: available) {
+                    FiveSecondPreviewsPicture()
+                }
+                SettingsCardDivider()
+                // Arc's last Max row (gptSiteSearchEnabled, #828). It needs no Apple Intelligence: the message goes
+                // to chatgpt.com as a page.
+                SettingsSwitchRow(ChatGPTCommandBar.settingsTitle,
+                                  detail: ChatGPTCommandBar.settingsDetail(shortcut: KeyBindingRegistry.shared.action(ChatGPTCommandBar.actionID)?.primary?.display),
+                                  isOn: $store.settings.chatGPTInCommandBar, enabled: true) {
+                    ChatGPTPicture()
+                }
                     }
                     .padding(.top, 9)
                     // ─────────────────────────────────────────────────────────────
@@ -352,13 +399,14 @@ struct MaxPane: View {
         }
         // Coming back from System Settings brings Cra to the front, which reads the status again;
         // a model still downloading gets there without that.
-        .task {
+        // The window is kept when it closes, so the pane is still there then.
+        .task(id: nav.isOpen) {
             // 钥匙串读挪出主线程（12-20）：后台先把缓存填上，状态行读的是缓存。isConfigured 里的读是热的（缓存命中）。
             let keyCount = await Task.detached(priority: .utility) { MaxRemote.key()?.count ?? 0 }.value
             CraLog.note(String(format: "Max pane: provider=%@, baseURL=%d chars, model=%d chars, key=%d chars, configured=%d",
                                MaxRemote.provider.rawValue, MaxRemote.baseURL.count, MaxRemote.model.count,
                                keyCount, MaxRemote.isConfigured ? 1 : 0))
-            while !Task.isCancelled {
+            while nav.isOpen, !Task.isCancelled {
                 service.refresh()
                 try? await Task.sleep(for: .seconds(3))
             }
@@ -473,7 +521,7 @@ private struct ChatGPTPicture: View {
                 Text("ChatGPT").font(.system(size: 4.5, weight: .bold)).foregroundStyle(.white)
                     .padding(.horizontal, 3).padding(.vertical, 1.5)
                     .background(Capsule().fill(teal))
-                Text("Send a Message…").font(.system(size: 4.5, weight: .semibold)).foregroundStyle(Color(white: 0.6)).lineLimit(1).fixedSize()
+                Text(L10n.tr("Send a Message…")).font(.system(size: 4.5, weight: .semibold)).foregroundStyle(Color(white: 0.6)).lineLimit(1).fixedSize()
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 5).padding(.vertical, 5)
@@ -495,7 +543,7 @@ private struct AskOnPagePicture: View {
                 HStack(spacing: 3) {
                     RoundedRectangle(cornerRadius: 1).fill(Color(white: 0.85)).frame(width: 30, height: 2)
                     Spacer(minLength: 0)
-                    Text("Ask").font(.system(size: 4.5, weight: .semibold)).foregroundStyle(.white)
+                    Text(L10n.tr("Ask")).font(.system(size: 4.5, weight: .semibold)).foregroundStyle(.white)
                         .padding(.horizontal, 4).padding(.vertical, 1.5)
                         .background(RoundedRectangle(cornerRadius: 2, style: .continuous).fill(Color(red: 0.22, green: 0.24, blue: 1)))
                 }
@@ -517,7 +565,7 @@ private struct TidyDownloadsPicture: View {
             Color(red: 0.16, green: 0.20, blue: 0.93)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 3) {
-                    Text("Download renamed to:").font(.system(size: 4)).foregroundStyle(grey).lineLimit(1).fixedSize()
+                    Text(L10n.tr("Download renamed to:")).font(.system(size: 4)).foregroundStyle(grey).lineLimit(1).fixedSize()
                     Spacer(minLength: 0)
                     Image(systemName: "arrow.uturn.backward").font(.system(size: 4.5, weight: .semibold)).foregroundStyle(grey)
                     Image(systemName: "xmark").font(.system(size: 4.5, weight: .semibold)).foregroundStyle(grey)
@@ -545,7 +593,7 @@ private struct TidyTabTitlesPicture: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(L10n.tr("Interior Design Book")).font(.system(size: 6, weight: .medium)).foregroundStyle(ink)
                         .lineLimit(1).fixedSize()
-                    Text("Double-click to rename").font(.system(size: 4.5)).foregroundStyle(ink.opacity(0.8))
+                    Text(L10n.tr("Double-click to rename")).font(.system(size: 4.5)).foregroundStyle(ink.opacity(0.8))
                         .lineLimit(1).fixedSize()
                 }
             }

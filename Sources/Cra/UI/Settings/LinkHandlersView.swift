@@ -95,7 +95,7 @@ struct LinkHandlersView: View {
                     .foregroundStyle(.background, .secondary)
             }
             .buttonStyle(.plain)
-            .help(site.blocked ? "Let it ask again" : "Stop it opening these links")
+            .help(site.blocked ? L10n.tr("Let it ask again") : L10n.tr("Stop it opening these links"))
             .accessibilityLabel(L10n.tr("Remove"))
         }
         .padding(.trailing, 8)

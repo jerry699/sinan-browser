@@ -5,13 +5,10 @@ import SwiftUI
 /// docs/arc-reverse-engineering.md "Tab switcher").
 enum TabSwitcherMetrics {
     static let maxItems = 5
-    /// ⌃Tab to panel: Arc showed it 0.18–0.26 s after the key; a 0.13 s tap never showed it.
-    static let showDelay: TimeInterval = 0.15
-    static let card = CGSize(width: 180, height: 158)
+    static let card = CGSize(width: 182, height: 158)
     static let thumbnail = CGSize(width: 158, height: 105)
-    static let thumbnailOrigin = CGPoint(x: 11.5, y: 12)
-    static let cardSpacing: CGFloat = 2
-    static let paddingH: CGFloat = 16.5
+    static let thumbnailOrigin = CGPoint(x: 12, y: 12)
+    static let paddingH: CGFloat = 15
     static let paddingV: CGFloat = 16
     static let cornerRadius: CGFloat = 26
     static let cardCornerRadius: CGFloat = 8
@@ -25,7 +22,7 @@ enum TabSwitcherMetrics {
 
     static func panelSize(count: Int) -> CGSize {
         let n = CGFloat(max(count, 1))
-        return CGSize(width: paddingH * 2 + n * card.width + (n - 1) * cardSpacing, height: paddingV * 2 + card.height)
+        return CGSize(width: paddingH * 2 + n * card.width, height: paddingV * 2 + card.height)
     }
 
     static func windowSize(count: Int) -> CGSize {
@@ -43,6 +40,8 @@ final class TabSwitcherView: NSView {
     private let favicons: FaviconCache
     private let panel = NSView()
     private let innerLine = CALayer()
+    /// Holds the cards and cuts them off at the panel's edge while they slide; the panel itself can't, it has a shadow.
+    private let row = NSView()
     private var cards: [TabSwitcherCardView] = []
 
     init(switcher: TabSwitcher, favicons: FaviconCache) {
@@ -63,25 +62,54 @@ final class TabSwitcherView: NSView {
             innerLine.cornerCurve = .continuous
             l.addSublayer(innerLine)
         }
+        row.wantsLayer = true
+        row.layer?.cornerRadius = M.cornerRadius
+        row.layer?.cornerCurve = .continuous
+        row.layer?.masksToBounds = true
+        panel.addSubview(row)
         addSubview(panel)
+        switcher.onSlide = { [weak self] in self?.slide($0) }
         observe()
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
     private func observe() {
-        let (items, selected, dark, highlight) = withObservationTracking {
-            (switcher.items, switcher.selectedIndex, switcher.isDark, switcher.highlight)
+        withObservationTracking {
+            _ = (switcher.items, switcher.selectedIndex, switcher.isDark, switcher.highlight)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observe() }
         }
+        refresh()
+    }
+
+    /// Moves what is on the cards from `places` places to the right into their own, as Arc does when one closes (#2473). The
+    /// cards themselves, and so the highlight, stay. A second close during a slide adds to it.
+    private func slide(_ places: [Int]) {
+        // The cards as they are now, in the frame that starts the slide, not a turn later (observe).
+        refresh()
+        layoutSubtreeIfNeeded()
+        guard !ReduceMotion.isOn else { lastSlide = "none"; return }
+        for (card, places) in zip(cards, places) where places > 0 { card.slide(from: CGFloat(places) * M.card.width) }
+        // A card that cuts its contents off at its own edge doesn't show them coming from the next place.
+        let moving = cards.map { card in
+            card.layer.map { Set($0.movingKeyPaths) == ["position.x"] && !$0.masksToBounds } == true ? "1" : "0"
+        }.joined()
+        lastSlide = "\(places.map(String.init).joined()) moving=\(moving)"
+    }
+
+    /// cra://debug?switcher=slide: the places the cards slid after the last close, and which of them moved ("0111 moving=0111").
+    private(set) var lastSlide = "none"
+
+    private func refresh() {
+        let (items, selected, dark, highlight) = (switcher.items, switcher.selectedIndex, switcher.isDark, switcher.highlight)
         appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         if let l = panel.layer {
-            // Arc: #1C1B1A inside a near-black outer line and a 23% white inner line.
-            l.backgroundColor = (dark ? NSColor(red: 28 / 255, green: 27 / 255, blue: 26 / 255, alpha: 1) : NSColor(white: 0.97, alpha: 1)).cgColor
+            // Arc 1.178.2: a neutral panel with a faint inner rim.
+            l.backgroundColor = (dark ? NSColor(white: 22 / 255, alpha: 1) : NSColor(white: 0.97, alpha: 1)).cgColor
             l.borderColor = NSColor.black.withAlphaComponent(dark ? 0.92 : 0.12).cgColor
             l.shadowOpacity = dark ? 0.3 : 0.18
-            innerLine.borderColor = NSColor.white.withAlphaComponent(dark ? 0.23 : 0.8).cgColor
+            innerLine.borderColor = NSColor.white.withAlphaComponent(dark ? 0.10 : 0.8).cgColor
         }
         while cards.count < items.count {
             let c = TabSwitcherCardView()
@@ -94,7 +122,7 @@ final class TabSwitcherView: NSView {
                 self.switcher.click(i)
             }
             cards.append(c)
-            panel.addSubview(c)
+            row.addSubview(c)
         }
         while cards.count > items.count { cards.removeLast().removeFromSuperview() }
         let fill = NSColor(highlight)
@@ -114,12 +142,13 @@ final class TabSwitcherView: NSView {
         super.layout()
         let p = bounds.insetBy(dx: M.shadowMargin, dy: M.shadowMargin)
         panel.frame = p
+        row.frame = panel.bounds
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         innerLine.frame = panel.bounds.insetBy(dx: 1, dy: 1)
         CATransaction.commit()
         for (i, c) in cards.enumerated() {
-            c.frame = NSRect(x: M.paddingH + CGFloat(i) * (M.card.width + M.cardSpacing), y: M.paddingV,
+            c.frame = NSRect(x: M.paddingH + CGFloat(i) * M.card.width, y: M.paddingV,
                              width: M.card.width, height: M.card.height)
         }
     }
@@ -134,6 +163,8 @@ private final class TabSwitcherCardView: NSView {
     }
     var onHover: () -> Void = {}
     var onClick: () -> Void = {}
+    /// The highlight, which stays while the card's contents slide.
+    private let fill = CALayer()
     private let lift = CALayer()
     private let thumb = CALayer()
     private let favicon = NSImageView()
@@ -147,12 +178,17 @@ private final class TabSwitcherCardView: NSView {
     private var paneThumbs: [CALayer] = []
     private var paneIcons: [(icon: NSImageView, placeholder: NSView)] = []
     private var paneWidths: [CGFloat] = []
+    private var slides = 0
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.cornerRadius = M.cardCornerRadius
-        layer?.cornerCurve = .continuous
+        // The card's own layer has no corners: AppKit cuts off the contents of a view that has them, and what slides in
+        // from the next place (SwitcherCloseSlide) must show until the row's edge.
+        clipsToBounds = false
+        fill.cornerRadius = M.cardCornerRadius
+        fill.cornerCurve = .continuous
+        layer?.addSublayer(fill)
         lift.shadowColor = NSColor.black.cgColor
         lift.shadowRadius = 7
         lift.shadowOffset = CGSize(width: 0, height: -3)
@@ -187,7 +223,7 @@ private final class TabSwitcherCardView: NSView {
         let empty = (dark ? NSColor(white: 28 / 255, alpha: 1) : NSColor(white: 0.9, alpha: 1)).cgColor
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        layer?.backgroundColor = selected ? highlight.cgColor : nil
+        fill.backgroundColor = selected ? highlight.cgColor : nil
         lift.shadowOpacity = dark ? 0.4 : 0.15
         if split {
             // Arc's split frame measured #161616 on the dark switcher, selected or not.
@@ -253,6 +289,22 @@ private final class TabSwitcherCardView: NSView {
         needsLayout = true
     }
 
+    /// Everything on the card but its highlight comes from `distance` to the right.
+    func slide(from distance: CGFloat) {
+        let curve = SwitcherCloseSlide.curve
+        slides += 1
+        for layer in layer?.sublayers ?? [] where layer !== fill {
+            let slide = CABasicAnimation(keyPath: "position.x")
+            slide.fromValue = distance
+            slide.toValue = 0
+            slide.isAdditive = true
+            slide.duration = SwitcherCloseSlide.duration
+            slide.timingFunction = CAMediaTimingFunction(controlPoints: curve.x1, curve.y1, curve.x2, curve.y2)
+            // A key of its own: a close during a slide adds to that one.
+            layer.add(slide, forKey: "slide \(slides)")
+        }
+    }
+
     private static func styleIcon(_ icon: NSImageView, placeholder: NSView) {
         icon.imageScaling = .scaleProportionallyUpOrDown
         icon.wantsLayer = true
@@ -290,6 +342,7 @@ private final class TabSwitcherCardView: NSView {
         let h = bounds.height
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        fill.frame = bounds
         lift.frame = NSRect(x: M.thumbnailOrigin.x, y: h - M.thumbnailOrigin.y - M.thumbnail.height,
                               width: M.thumbnail.width, height: M.thumbnail.height)
         lift.shadowPath = CGPath(roundedRect: lift.bounds, cornerWidth: M.thumbnailCornerRadius, cornerHeight: M.thumbnailCornerRadius, transform: nil)
@@ -302,7 +355,7 @@ private final class TabSwitcherCardView: NSView {
         // The title row fills what is left under the thumbnail, centred.
         let rowTop = M.thumbnailOrigin.y + M.thumbnail.height
         let mid = h - (rowTop + (h - rowTop) / 2)
-        let f = NSRect(x: 13.5, y: mid - M.favicon / 2, width: M.favicon, height: M.favicon)
+        let f = NSRect(x: M.thumbnailOrigin.x + 2, y: mid - M.favicon / 2, width: M.favicon, height: M.favicon)
         favicon.frame = f
         placeholder.frame = f
         // Under a split, each pane's favicon centred under its thumbnail.
@@ -311,7 +364,7 @@ private final class TabSwitcherCardView: NSView {
             views.icon.frame = r
             views.placeholder.frame = r
         }
-        let tx = 13.5 + M.favicon + 8
+        let tx = f.maxX + 8
         title.frame = NSRect(x: tx - SidebarText.inset, y: mid - 17 / 2, width: bounds.width - tx - 10.5 + 2 * SidebarText.inset, height: 17)
         if !spacePill.isHidden {
             let pad: CGFloat = 6, icon: CGFloat = spaceIcon.isHidden ? 0 : 12, gap: CGFloat = spaceIcon.isHidden ? 0 : 4
@@ -348,6 +401,8 @@ extension SpaceTheme {
         let c = HexColor.components(hex) ?? (0.5, 0.5, 0.5)
         let lab = OKLab.from(r: c.r, g: c.g, b: c.b)
         let chroma = (lab.a * lab.a + lab.b * lab.b).squareRoot()
+        // A neutral Space uses a translucent selection over the panel.
+        if chroma < 0.001 { return dark ? .white.opacity(0.10) : .black.opacity(0.24) }
         let hue = atan2(lab.b, lab.a)
         let L = dark ? 0.60 : 0.885
         // Greys stay grey; anything with a clear hue gets Arc's near-full saturation.
@@ -356,28 +411,40 @@ extension SpaceTheme {
         return Color(.sRGB, red: rgb.r, green: rgb.g, blue: rgb.b, opacity: dark ? 0.48 : 1)
     }
 
+    private var developerAccent: (r: Double, g: Double, b: Double) {
+        HexColor.components(accentSource(systemDark: SystemAppearance.shared.isDark)) ?? (0.5, 0.5, 0.5)
+    }
+
     /// Arc's developer-mode toolbar: the space's semantic "focus" colour (dark) over black, opaque.
     /// Arc 1.170, JYSK, 1 Nov 2026: focus (0.294, 0.329, 1.021) at α 0.8075 → sRGB 61/67/210, the bar
     /// measured 61/67/210 after undoing the display's P3. Focus sits a little darker than hover at the
     /// sRGB gamut edge in the theme's hue; fitted on JYSK as OKLab L 0.552 at full chroma. Arc's palette
     /// hue drifts ~5° from its base colour's, so JYSK lands at 44/72/206 (one space measured so far).
     var developerBarColor: NSColor {
-        let hex = accentSource(systemDark: SystemAppearance.shared.isDark)
-        let c = HexColor.components(hex) ?? (0.5, 0.5, 0.5)
+        let c = developerAccent
         let lab = OKLab.from(r: c.r, g: c.g, b: c.b)
         let chroma = (lab.a * lab.a + lab.b * lab.b).squareRoot()
         let hue = atan2(lab.b, lab.a)
-        let L = 0.552
+        // Arc 1.178.1, black accent: dark focus is sRGB 0.195 grey (OKLab L 0.316), #282828 over black.
+        let L = c == (0, 0, 0) ? 0.316 : 0.552
         let target = OKLab.maxChroma(L: L, hue: hue) * min(1, chroma / 0.03)
         let rgb = OKLab.toRGB(L: L, a: target * cos(hue), b: target * sin(hue))
         let k = 0.8075
         return NSColor(srgbRed: rgb.r * k, green: rgb.g * k, blue: rgb.b * k, alpha: 1)
     }
 
+    var developerDividerColor: NSColor {
+        // Arc 1.178.1, black accent: #494949 over the fill and #4A4A4A over a stripe.
+        if developerAccent == (0, 0, 0) {
+            return NSColor(srgbRed: 0.33, green: 0.33, blue: 0.33, alpha: 0.75)
+        }
+        return developerSecondaryColor.withAlphaComponent(0.45)
+    }
+
     /// Arc's foregroundSecondary (JYSK 131/137/255, OKLab L 0.68): the developer bar's dividers at 45%,
     /// its selected text at 60%.
     var developerSecondaryColor: NSColor {
-        let c = HexColor.components(accentSource(systemDark: SystemAppearance.shared.isDark)) ?? (0.5, 0.5, 0.5)
+        let c = developerAccent
         let lab = OKLab.from(r: c.r, g: c.g, b: c.b)
         let hue = atan2(lab.b, lab.a)
         let L = 0.68

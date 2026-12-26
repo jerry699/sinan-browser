@@ -122,7 +122,8 @@ private struct DefaultBrowserStep: View {
                     RowTitle(title: L10n.tr("Set Cra as default browser"),
                              caption: system.isDefaultBrowser ? L10n.tr("Cra already opens your links") : L10n.tr("Open links and web pages in Cra by default"), c: c)
                 }
-                SelectableRow(c: c, checked: model.launchAtLogin, toggle: { model.launchAtLogin.toggle() }) {
+                SelectableRow(c: c, checked: model.launchAtLogin.isOn(current: system.launchesAtLogin),
+                              toggle: { model.launchAtLogin.toggle(current: system.launchesAtLogin) }) {
                     RowTitle(title: L10n.tr("Open Cra at login"), caption: L10n.tr("Automatically open Cra when you sign in"), c: c)
                 }
             }
@@ -164,7 +165,7 @@ private struct SourceStep: View {
                 }
             }
             if model.needsFullDiskAccess, let name = model.source?.rawValue {
-                Text("macOS keeps \(name)'s data from other apps. Turn on Cra in Full Disk Access, then come back here. If Cra is already on, quit and reopen Cra.")
+                Text(L10n.tr("macOS keeps \(name)'s data from other apps. Turn on Cra in Full Disk Access, then come back here. If Cra is already on, quit and reopen Cra."))
                     .font(.system(size: 12)).foregroundStyle(c.body)
                     .frame(width: ImportMetrics.columnWidth, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -175,7 +176,7 @@ private struct SourceStep: View {
                     .offset(y: ImportMetrics.buttonTop - 28)
             }
             // A browser macOS keeps from Cra turns Continue into the way to Full Disk Access.
-            let title = model.needsFullDiskAccess ? "Open Full Disk Access" : L10n.tr("Continue")
+            let title = model.needsFullDiskAccess ? L10n.tr("Open Full Disk Access") : L10n.tr("Continue")
             let enabled = model.needsFullDiskAccess || model.canContinueFromSource
             let action = { model.needsFullDiskAccess ? model.openFullDiskAccessSettings() : model.continueFromSource() }
             if model.firstRun {
@@ -204,7 +205,7 @@ private struct SpacesStep: View {
             BackLink(c: c) { model.go(.source) }
             StepHeader(title: L10n.tr("Select spaces to import"),
                        subtitle: model.source?.kind == .bookmarksFile ? L10n.tr("Your bookmarks come over as one space, with their folders.")
-                           : L10n.tr("We'll import your %@ spaces, tabs, and folders to Cra.", name), c: c)
+                           : L10n.tr("We'll import your \(name) spaces, tabs, and folders to Cra."), c: c)
             ImportList {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array((plan?.spaces ?? []).enumerated()), id: \.offset) { i, sp in
@@ -217,7 +218,7 @@ private struct SpacesStep: View {
                                 else { Text(sp.emoji).font(.system(size: 18)) }
                             }
                             .frame(width: 24)
-                            RowTitle(title: sp.title, caption: "\(sp.itemCount) tab\(sp.itemCount == 1 ? "" : "s")", c: c)
+                            RowTitle(title: sp.title, caption: L10n.plural("%lld tabs", sp.itemCount), c: c)
                         }
                     }
                     if let plan, !plan.favorites.isEmpty || !plan.archive.isEmpty || model.includeSettings {
@@ -227,7 +228,7 @@ private struct SpacesStep: View {
                         if !plan.favorites.isEmpty {
                             SelectableRow(c: c, checked: model.includeFavorites, toggle: { model.includeFavorites.toggle() }) {
                                 RowSymbol(name: "star.fill", c: c)
-                                RowTitle(title: L10n.tr("Favorites"), caption: L10n.tr("%d in your current space", plan.favorites.count), c: c)
+                                RowTitle(title: L10n.tr("Favorites"), caption: L10n.tr("\(plan.favorites.count) in your current space"), c: c)
                             }
                         }
                         if !plan.archive.isEmpty {
@@ -268,8 +269,8 @@ private struct ExtensionsStep: View {
                         SelectableRow(c: c, checked: model.selectedExtensions.contains(e.id), toggle: { model.toggleExtension(e.id) }) {
                             ExtensionIcon(image: e.icon, size: 24, c: c)
                             RowTitle(title: e.name,
-                                     caption: installed ? L10n.tr("Already in Cra · %@", e.version)
-                                        : (e.isEnabled ? e.version + profiles : L10n.tr("Turned off in %@", model.source?.rawValue ?? "Arc")),
+                                     caption: installed ? L10n.tr("Already in Cra · \(e.version)")
+                                        : (e.isEnabled ? e.version + profiles : L10n.tr("Turned off in \(model.source?.rawValue ?? "Arc")")),
                                      c: c)
                         }
                     }
@@ -278,7 +279,7 @@ private struct ExtensionsStep: View {
             HStack(spacing: 6) {
                 SecondaryButton(title: L10n.tr("Skip"), c: c) { model.startImport(withExtensions: false) }
                     .frame(width: 146)
-                PrimaryButton(title: model.selectedExtensions.isEmpty ? L10n.tr("Continue") : "Import \(model.selectedExtensions.count) Extension\(model.selectedExtensions.count == 1 ? "" : "s")",
+                PrimaryButton(title: model.selectedExtensions.isEmpty ? L10n.tr("Continue") : L10n.plural("Import %lld Extensions", model.selectedExtensions.count),
                               c: c, enabled: true, width: 290) { model.startImport(withExtensions: true) }
             }
             .frame(width: ImportMetrics.columnWidth + 2)
@@ -292,8 +293,7 @@ private struct ProgressStep: View {
     let c: ImportColors
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Text(model.finished ? L10n.tr("Imported from %@", model.source?.rawValue ?? "Arc")
-                                : L10n.tr("Importing from %@", model.source?.rawValue ?? "Arc"))
+            Text(model.finished ? L10n.tr("Imported from \(model.source?.rawValue ?? "Arc")") : L10n.tr("Importing from \(model.source?.rawValue ?? "Arc")"))
                 .font(.system(size: 29, weight: .regular, design: .serif))
                 .tracking(-0.6)
                 .foregroundStyle(c.title)
@@ -321,7 +321,7 @@ private struct ProgressStep: View {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(model.failures, id: \.self) { Text($0).lineLimit(2) }
                         if model.importedExtensionCount > 0 {
-                            Text(L10n.tr("Cra restarts once to load your extensions. Their settings and sign-ins stay in %@.", model.source?.rawValue ?? "Arc"))
+                            Text(L10n.tr("Cra restarts once to load your extensions. Their settings and sign-ins stay in \(model.source?.rawValue ?? "Arc")."))
                         } else if model.credentialsStaged {
                             Text(L10n.tr("Cra restarts once to bring in your passwords and sign-ins."))
                         }
@@ -378,14 +378,14 @@ private struct BrowserCard: View {
                 if isBookmarksFile && available {
                     Text(L10n.tr("An HTML file")).font(.system(size: 11)).foregroundStyle(c.caption).lineLimit(1)
                 } else if !available {
-                    Text(source.isInstalled ? "Nothing to import" : "Not on this Mac")
+                    Text(source.isInstalled ? L10n.tr("Nothing to import") : L10n.tr("Not on this Mac"))
                         .font(.system(size: 11)).foregroundStyle(c.caption).lineLimit(1)
                 } else if blocked {
                     Text(L10n.tr("Needs Full Disk Access")).font(.system(size: 11)).foregroundStyle(c.body)
                         .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 } else if selected, let plan = model.plan, !plan.spaces.isEmpty {
                     Button { model.continueFromSource() } label: {
-                        Text(L10n.tr("%d of %d spaces", model.selectedSpaces.count, plan.spaces.count))
+                        Text(L10n.tr("\(model.selectedSpaces.count) of \(plan.spaces.count) spaces"))
                             .font(.system(size: 11)).foregroundStyle(c.body).underline(hover)
                     }
                     .buttonStyle(.plain)
@@ -404,7 +404,7 @@ private struct BrowserCard: View {
         .onHover { hover = $0 }
         .onTapGesture { withAnimation(.easeOut(duration: 0.18)) { model.select(source) } }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(available ? source.rawValue : "\(source.rawValue), \(source.isInstalled ? "nothing to import" : "not on this Mac")")
+        .accessibilityLabel(available ? source.rawValue : L10n.tr("\(source.rawValue), \(source.isInstalled ? L10n.tr("Nothing to import") : L10n.tr("Not on this Mac"))"))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { withAnimation(.easeOut(duration: 0.18)) { model.select(source) } }
     }
@@ -460,7 +460,8 @@ struct SelectableRow<Content: View>: View {
             CheckBox(on: checked, c: c).opacity(disabled ? 0.45 : 1)
         }
         .padding(.horizontal, 16)
-        .frame(height: 52)
+        .padding(.vertical, 7)
+        .frame(minHeight: 52)
         .background(shape.fill(hover && !disabled ? c.rowFillHover : c.rowFill))
         .overlay(shape.strokeBorder(c.rowBorder, lineWidth: 0.5))
         .contentShape(shape)
@@ -476,10 +477,12 @@ struct RowTitle: View {
     let title: String
     let caption: String
     let c: ImportColors
+    /// More than one for a caption that has to be read whole, however long its translation is.
+    var captionLines = 1
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(title).font(.system(size: 14, weight: .medium)).foregroundStyle(c.title).lineLimit(1)
-            Text(caption).font(.system(size: 12)).foregroundStyle(c.caption).lineLimit(1)
+            Text(caption).font(.system(size: 12)).foregroundStyle(c.caption).lineLimit(captionLines)
         }
     }
 }

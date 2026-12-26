@@ -20,14 +20,14 @@ struct PluginsPane: View {
                     if index > 0 { SettingsCardDivider() }
                     SettingsCardRow {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("\(package.manifest.name) \(package.manifest.version)").font(.system(size: 13))
+                            Text("\(L10n.lookup(package.manifest.name)) \(package.manifest.version)").font(.system(size: 13))
                             Text(registry.isBundled(package) ? L10n.tr("Built-in") : L10n.tr("Installed plugin"))
                                 .font(.system(size: 11)).foregroundStyle(.secondary)
                         }
                     } trailing: {
                         HStack(spacing: 12) {
                             if !registry.isBundled(package) { Button(L10n.tr("Remove…")) { remove(package) } }
-                            Toggle(L10n.tr("Enable %@", package.manifest.name), isOn: Binding(
+                            Toggle(L10n.tr("Enable \(L10n.lookup(package.manifest.name))"), isOn: Binding(
                                 get: { registry.isEnabled(package.manifest.id) },
                                 set: { enabled in Task { await registry.setEnabled(enabled, id: package.manifest.id) } }
                             )).labelsHidden().settingsSwitch()
@@ -79,10 +79,8 @@ struct PluginsPane: View {
                     // another in an address: say so, since that is what the user is trusting it with.
                     let message = permissions.isEmpty
                         ? L10n.tr("This plugin doesn’t use your browser session. It can’t read files or reach the network.")
-                        : L10n.tr("This plugin can load pages from these sites signed in as you, with the profile of the Space its folder is in, "
-                            + "and can send what it reads to any of them:\n\n") + permissions.joined(separator: "\n")
-                            + "\n\n" + L10n.tr("Only add plugins from people you trust.")
-                    AppDialog(title: L10n.tr("Add “%@”?", package.manifest.name), message: message,
+                        : L10n.tr("This plugin can load pages from these sites signed in as you, with the profile of the Space its folder is in, and can send what it reads to any of them:\n\n\(permissions.joined(separator: "\n"))\n\nOnly add plugins from people you trust.")
+                    AppDialog(title: L10n.tr("Add “\(package.manifest.name)”?"), message: message,
                         actions: [DialogAction(L10n.tr("Add Plugin")), .cancel]).present(over: window) { result in
                         guard result == .alertFirstButtonReturn else { return }
                         Task {
@@ -97,7 +95,7 @@ struct PluginsPane: View {
 
     private func remove(_ package: LiveFolderPluginPackage) {
         guard let window = AppDialog.parentWindow else { return }
-        AppDialog(title: L10n.tr("Remove “%@”?", package.manifest.name),
+        AppDialog(title: L10n.tr("Remove “\(package.manifest.name)”?"),
             message: L10n.tr("The plugin will move to the Trash. Its existing folders and tabs will stay in the sidebar."),
             actions: [DialogAction(L10n.tr("Remove Plugin"), role: .destructive), .cancel]).present(over: window) { response in
             guard response == .alertFirstButtonReturn else { return }

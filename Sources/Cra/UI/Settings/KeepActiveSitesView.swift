@@ -16,12 +16,12 @@ struct KeepActiveSitesView: View {
         static let keepActive = Copy(
             title: L10n.tr("Always keep these sites active"),
             subtitle: L10n.tr("Their tabs stay in memory and keep running while hidden."),
-            empty: "Tabs on the sites you add here are never put to sleep or frozen, however long they stay hidden.",
+            empty: L10n.tr("Tabs on the sites you add here are never put to sleep or frozen, however long they stay hidden."),
             footnote: "“example.com” with its subdomains also covers app.example.com, never notexample.com. The same list is at chrome://settings/performance.")
         static let keptLight = Copy(
             title: L10n.tr("Sites kept light"),
             subtitle: L10n.tr("Dark websites leaves their pages as the site draws them."),
-            empty: "Pages on the sites you add here are never drawn dark. The Site Control Center’s Dark Website switch adds and removes the site you’re on.",
+            empty: L10n.tr("Pages on the sites you add here are never drawn dark. The Site Control Center’s Dark Website switch adds and removes the site you’re on."),
             footnote: "“example.com” with its subdomains also covers app.example.com, never notexample.com.")
     }
 

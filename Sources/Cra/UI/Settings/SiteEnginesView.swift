@@ -51,14 +51,14 @@ struct SiteEnginesView: View {
                             .frame(width: 16)
                         Text(row.site).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
                         Spacer(minLength: 8)
-                        Text(row.engine == .webKit ? "Safari’s Engine" : "Chromium").font(.system(size: 12)).foregroundStyle(.secondary)
+                        Text(row.engine == .webKit ? L10n.tr("Safari’s Engine") : "Chromium").font(.system(size: 12)).foregroundStyle(.secondary)
                         Button { remove(row.site) } label: {
                             Image(systemName: "minus.circle.fill").font(.system(size: 13))
                                 .symbolRenderingMode(.palette)
                                 .foregroundStyle(.background, .secondary)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Remove \(row.site)")
+                        .accessibilityLabel(L10n.tr("Remove \(row.site)"))
                     }
                 }
             }
