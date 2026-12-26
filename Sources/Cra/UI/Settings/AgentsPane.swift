@@ -231,5 +231,6 @@ struct AgentsPane: View {
     }
 
     /// The tools agents get and what each may reach (docs/mcp.md).
-    static let guide = "https://github.com/crabrowser/cra/blob/main/docs/mcp.md"
+    /// 司南（fork）：指向 fork 自己的文档——它多一节 `allowsUploads`（page_upload 默认关），上游的文档没有。
+    static let guide = "https://github.com/jerry699/sinan-browser/blob/main/docs/mcp.md"
 }

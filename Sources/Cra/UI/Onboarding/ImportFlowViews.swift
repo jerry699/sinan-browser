@@ -234,7 +234,7 @@ private struct SpacesStep: View {
                         if !plan.archive.isEmpty {
                             SelectableRow(c: c, checked: model.includeArchive, toggle: { model.includeArchive.toggle() }) {
                                 RowSymbol(name: "archivebox.fill", c: c)
-                                RowTitle(title: L10n.tr("Archived Tabs"), caption: L10n.tr(plan.archive.count == 1 ? "%d tab" : "%d tabs", plan.archive.count), c: c)
+                                RowTitle(title: L10n.tr("Archived Tabs"), caption: L10n.tr("\(plan.archive.count) tabs"), c: c)
                             }
                         }
                         if !plan.settings.isEmpty {

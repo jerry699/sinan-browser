@@ -619,7 +619,8 @@ extension MCPServer {
         let peer = MCPPeer.of(socket: client)
         let protocolSession = MCPSession()
         protocolSession.disabledTools = { [weak self] in
-            self?.effectiveDisabledTools ?? ["page_evaluate", "page_mock", "browser_headers", "history_search", "browser_repl"]
+            // 司南（fork）：没有设置可读时用默认值本身（含 page_upload 的 allowsUploads 默认关），不再手抄一份清单。
+            self?.effectiveDisabledTools ?? MCPSettings().disabledTools
         }
         protocolSession.offReason = { name in
             switch name {
@@ -1154,9 +1155,9 @@ extension MCPServer {
 
     private func ask(id: String, name: String, via: String, path: String?, signingID: String?) {
         guard asking[id] == nil else { return }
-        let dialog = AppDialog(title: L10n.tr("Let \u{201C}%@\u{201D} use 司南?", name),
+        let dialog = AppDialog(title: L10n.tr("Let \u{201C}\(name)\u{201D} use 司南?"),
                                message: approvalMessage(via: via, path: path, signingID: signingID),
-                               actions: [DialogAction("Allow"), DialogAction("Don\u{2019}t Allow", role: .cancel)])
+                               actions: [DialogAction(L10n.tr("Allow")), DialogAction(L10n.tr("Don\u{2019}t Allow"), role: .cancel)])
         asking[id] = dialog
         let answer: (NSApplication.ModalResponse) -> Void = { [weak self] response in
             guard let self else { return }
@@ -1181,13 +1182,13 @@ extension MCPServer {
     /// the agent asked from and the program that started it; as 司南, it says uploads stay off until turned on.
     private func approvalMessage(via: String, path: String?, signingID: String?) -> String {
         var text = L10n.tr("While it runs, it can open tabs, read your pages, act in them signed in as you, and upload local files if you enable uploads.")
-        if !via.isEmpty { text += L10n.tr(" It's asking from %@.", via) }
+        if !via.isEmpty { text += " " + L10n.tr("It's asking from \(via).") }
         if let path, !path.isEmpty {
-            text += L10n.tr(" Started by %@.", MCPAgents.abbreviatePath(path))
+            text += " " + L10n.tr("Started by \(MCPAgents.abbreviatePath(path)).")
         } else if let signingID = MCPAgents.normalizedSigningID(signingID) {
-            text += L10n.tr(" Signed as %@.", signingID)
+            text += " " + L10n.tr("Signed as \(signingID).")
         }
-        return text + L10n.tr(" You can take this back in Settings ▸ Agents.")
+        return text + " " + L10n.tr("You can take this back in Settings ▸ Agents.")
     }
 
     /// Answers the open approval prompt as the user would (cra://debug?mcpAnswer=allow|deny, test copies).

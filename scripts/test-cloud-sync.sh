@@ -16,21 +16,22 @@ xcrun swiftc "${swift_flags[@]}" "${CRACORE[@]}" \
   Sources/Cra/Services/CloudSyncTransport.swift \
   Sources/Cra/Services/CloudSyncMirror.swift \
   Sources/Cra/Services/CloudKitSyncTransport.swift \
-  iOS/Cra/Spaces/CloudSidebarZone.swift iOS/Cra/Spaces/SidebarBundle.swift \
+  Tests/Support/CloudZone/CloudSidebarZone.swift Tests/Support/CloudZone/SidebarBundle.swift \
   Tests/CloudSyncMirrorTests.swift \
   -o "$TEST_DIR/cloud-sync-tests"
 
+# 司南（fork）：iOS/ 每次合并删，CloudZone/ 两小文件只作 harness 的对端桩（上面两处编译行）。
 # The wiring: SettingsSyncService keeping "Sync with iCloud" in the mirror, on a manual clock, rounds through the same
 # in-memory zone (Tests/CloudSyncServiceTests.swift).
 xcrun swiftc "${swift_flags[@]}" "${CRACORE[@]}" Sources/Cra/Perf/Perf.swift \
   Sources/Cra/Services/Import/*.swift \
-  Sources/Cra/App/L10n.swift Sources/Cra/Services/SidebarStore.swift Sources/Cra/Services/SidebarIntegrity.swift Sources/Cra/Services/Persistence.swift \
+  Packages/CraCore/Sources/CraCore/L10n*.swift Sources/Cra/Services/SidebarStore.swift Sources/Cra/Services/SidebarIntegrity.swift Sources/Cra/Services/Persistence.swift \
   Sources/Cra/Services/SettingsSyncService.swift Sources/Cra/Services/CloudSyncMirror.swift Sources/Cra/Services/CloudSyncTransport.swift \
   Sources/Cra/Services/EaselFolder.swift Sources/Cra/Services/BundleDirectory.swift \
   Sources/Cra/Services/FaviconCache.swift Sources/Cra/Services/SafeStorage.swift Sources/Cra/App/EngineFramework.swift \
   Sources/Cra/Services/CraLog.swift Sources/Cra/Services/Scheduler.swift \
   Sources/Cra/App/AppComposition.swift Sources/Cra/App/FeatureFlags.swift \
-  iOS/Cra/Spaces/CloudSidebarZone.swift iOS/Cra/Spaces/SidebarBundle.swift \
+  Tests/Support/CloudZone/CloudSidebarZone.swift Tests/Support/CloudZone/SidebarBundle.swift \
   Tests/Support/ManualScheduler.swift Tests/CloudSyncServiceTests.swift -o "$TEST_DIR/cloud-sync-service-tests"
 "$TEST_DIR/cloud-sync-service-tests"
 "$TEST_DIR/cloud-sync-tests"

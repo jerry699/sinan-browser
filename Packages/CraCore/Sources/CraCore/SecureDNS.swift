@@ -19,7 +19,7 @@ public struct SecureDNS: Equatable, Sendable {
             // "{?dns}" and other RFC 6570 parts aren't valid in a URL.
             let base = template.prefix { $0 != "{" }
             // zh: 自定义服务器
-            let host = URLComponents(string: String(base))?.host.flatMap { $0.isEmpty ? nil : $0.lowercased() } ?? "a custom server"
+            let host = URLComponents(string: String(base))?.host.flatMap { $0.isEmpty ? nil : $0.lowercased() } ?? L10n.tr("a custom server")
             if !hosts.contains(host) { hosts.append(host) }
         }
         servers = hosts

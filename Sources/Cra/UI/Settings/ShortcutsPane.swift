@@ -350,11 +350,11 @@ struct ShortcutsPane: View {
             Rectangle().fill(Color.settingsHairline).frame(height: 1)
                 .padding(.top, 22)
             Picker(L10n.tr("Priority"), selection: Binding(get: { p }, set: { bindings.setPriority($0, for: a.id) })) {
-                ForEach(ShortcutPriority.allCases, id: \.self) { Text(L10n.tr($0.title)).tag($0) }
+                ForEach(ShortcutPriority.allCases, id: \.self) { Text(L10n.lookup($0.title)).tag($0) }
             }
             .labelsHidden().fixedSize()
             .padding(.top, 16)
-            Text(L10n.tr(p.subtitle))
+            Text(L10n.lookup(p.subtitle))
                 .font(.system(size: 12)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 10)

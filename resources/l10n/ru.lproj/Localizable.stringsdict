@@ -233,13 +233,13 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>few</key>
-			<string>Cra заблокировал %lld трекера</string>
+			<string>司南 заблокировал %lld трекера</string>
 			<key>many</key>
-			<string>Cra заблокировал %lld трекеров</string>
+			<string>司南 заблокировал %lld трекеров</string>
 			<key>one</key>
-			<string>Cra заблокировал %lld трекер</string>
+			<string>司南 заблокировал %lld трекер</string>
 			<key>other</key>
-			<string>Cra заблокировал %lld трекеров</string>
+			<string>司南 заблокировал %lld трекеров</string>
 		</dict>
 	</dict>
 	<key>Cra scrubbed %lld trackers</key>
@@ -253,13 +253,13 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>few</key>
-			<string>Cra удалил %lld трекера</string>
+			<string>司南 удалил %lld трекера</string>
 			<key>many</key>
-			<string>Cra удалил %lld трекеров</string>
+			<string>司南 удалил %lld трекеров</string>
 			<key>one</key>
-			<string>Cra удалил %lld трекер</string>
+			<string>司南 удалил %lld трекер</string>
 			<key>other</key>
-			<string>Cra удалил %lld трекеров</string>
+			<string>司南 удалил %lld трекеров</string>
 		</dict>
 	</dict>
 	<key>Import %lld Extensions</key>
@@ -393,13 +393,13 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>few</key>
-			<string>Отправить %lld отчёта о сбоях, чтобы помочь найти причину? Cra сообщит, что происходило в момент сбоя. Сведения о посещённых сайтах и данные, по которым можно узнать вас или этот Mac, не отправляются.</string>
+			<string>Отправить %lld отчёта о сбоях, чтобы помочь найти причину? 司南 сообщит, что происходило в момент сбоя. Сведения о посещённых сайтах и данные, по которым можно узнать вас или этот Mac, не отправляются.</string>
 			<key>many</key>
-			<string>Отправить %lld отчётов о сбоях, чтобы помочь найти причину? Cra сообщит, что происходило в момент сбоя. Сведения о посещённых сайтах и данные, по которым можно узнать вас или этот Mac, не отправляются.</string>
+			<string>Отправить %lld отчётов о сбоях, чтобы помочь найти причину? 司南 сообщит, что происходило в момент сбоя. Сведения о посещённых сайтах и данные, по которым можно узнать вас или этот Mac, не отправляются.</string>
 			<key>one</key>
-			<string>Отправить %lld отчёт о сбое, чтобы помочь найти причину? Cra сообщит, что происходило в момент сбоя. Сведения о посещённых сайтах и данные, по которым можно узнать вас или этот Mac, не отправляются.</string>
+			<string>Отправить %lld отчёт о сбое, чтобы помочь найти причину? 司南 сообщит, что происходило в момент сбоя. Сведения о посещённых сайтах и данные, по которым можно узнать вас или этот Mac, не отправляются.</string>
 			<key>other</key>
-			<string>Отправить %lld отчёта о сбоях, чтобы помочь найти причину? Cra сообщит, что происходило в момент сбоя. Сведения о посещённых сайтах и данные, по которым можно узнать вас или этот Mac, не отправляются.</string>
+			<string>Отправить %lld отчёта о сбоях, чтобы помочь найти причину? 司南 сообщит, что происходило в момент сбоя. Сведения о посещённых сайтах и данные, по которым можно узнать вас или этот Mac, не отправляются.</string>
 		</dict>
 	</dict>
 	<key>YEARS</key>
@@ -713,13 +713,13 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>few</key>
-			<string>Cra выгрузил %lld вкладки из-за большого расхода памяти</string>
+			<string>司南 выгрузил %lld вкладки из-за большого расхода памяти</string>
 			<key>many</key>
-			<string>Cra выгрузил %lld вкладок из-за большого расхода памяти</string>
+			<string>司南 выгрузил %lld вкладок из-за большого расхода памяти</string>
 			<key>one</key>
-			<string>Cra выгрузил %lld вкладку из-за большого расхода памяти</string>
+			<string>司南 выгрузил %lld вкладку из-за большого расхода памяти</string>
 			<key>other</key>
-			<string>Cra выгрузил %lld вкладок из-за большого расхода памяти</string>
+			<string>司南 выгрузил %lld вкладок из-за большого расхода памяти</string>
 		</dict>
 	</dict>
 	<key>%lld pages stopped responding</key>

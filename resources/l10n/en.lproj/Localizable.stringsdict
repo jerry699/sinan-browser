@@ -304,9 +304,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Cra froze %lld time for a second or more</string>
+			<string>司南 froze %lld time for a second or more</string>
 			<key>other</key>
-			<string>Cra froze %lld times for a second or more</string>
+			<string>司南 froze %lld times for a second or more</string>
 		</dict>
 	</dict>
 	<key>Cra just blocked %lld trackers</key>
@@ -320,9 +320,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Cra just blocked %lld tracker</string>
+			<string>司南 just blocked %lld tracker</string>
 			<key>other</key>
-			<string>Cra just blocked %lld trackers</string>
+			<string>司南 just blocked %lld trackers</string>
 		</dict>
 	</dict>
 	<key>Cra put %lld tabs to sleep that used too much memory</key>
@@ -336,9 +336,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Cra put %lld tab to sleep that used too much memory</string>
+			<string>司南 put %lld tab to sleep that used too much memory</string>
 			<key>other</key>
-			<string>Cra put %lld tabs to sleep that used too much memory</string>
+			<string>司南 put %lld tabs to sleep that used too much memory</string>
 		</dict>
 	</dict>
 	<key>Cra scrubbed %lld trackers</key>
@@ -352,9 +352,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Cra scrubbed %lld tracker</string>
+			<string>司南 scrubbed %lld tracker</string>
 			<key>other</key>
-			<string>Cra scrubbed %lld trackers</string>
+			<string>司南 scrubbed %lld trackers</string>
 		</dict>
 	</dict>
 	<key>Import %lld Extensions</key>
@@ -432,9 +432,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Send the crash report to help fix it? It shows what Cra was doing when it crashed. It never holds the sites you visit, and nothing that identifies you or this Mac.</string>
+			<string>Send the crash report to help fix it? It shows what 司南 was doing when it crashed. It never holds the sites you visit, and nothing that identifies you or this Mac.</string>
 			<key>other</key>
-			<string>Send the %lld crash reports to help fix it? It shows what Cra was doing when it crashed. It never holds the sites you visit, and nothing that identifies you or this Mac.</string>
+			<string>Send the %lld crash reports to help fix it? It shows what 司南 was doing when it crashed. It never holds the sites you visit, and nothing that identifies you or this Mac.</string>
 		</dict>
 	</dict>
 	<key>Tab sleeping has %lld tabs asleep.</key>
@@ -496,9 +496,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Cra just blocked %lld tracker</string>
+			<string>司南 just blocked %lld tracker</string>
 			<key>other</key>
-			<string>Cra just blocked %lld trackers</string>
+			<string>司南 just blocked %lld trackers</string>
 		</dict>
 	</dict>
 	<key>It opens as a new Easel in this space, with %lld items. Changes you make stay on this Mac.</key>

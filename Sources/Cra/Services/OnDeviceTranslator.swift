@@ -64,18 +64,35 @@ enum OnDeviceTranslator {
                                   progress: @escaping ([Int: String]) -> Void) async throws -> [String] {
         let macOS = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
         var ready = false
+        // 司南（fork）：TranslationSession(installedSource:target:)、isReady 和 TranslationError.notInstalled 只在 macOS 26 SDK 里声明，
+        // #available 挡不住编译（本机与 CI 是 SDK 15）。旧 SDK 的构建读不到"是否已装好"，一律按未就绪走 hosted 路径（#2524 之前的行为）。
+#if canImport(FoundationModels)
         if #available(macOS 26.0, *) { ready = await TranslationSession(installedSource: source, target: target).isReady }
+#endif
         let plan = OnDeviceTranslation.session(macOS: macOS, ready: ready, availability: availability)
         CraLog.note("translate session: \(plan), ready \(ready), availability \(availability.map { "\($0)" } ?? "unknown")")
         return try await OnDeviceTranslation.translate(with: plan, ready: {
+#if canImport(FoundationModels)
             guard #available(macOS 26.0, *) else { return true }
             return await TranslationSession(installedSource: source, target: target).isReady
+#else
+            return false
+#endif
         }, missing: {
+#if canImport(FoundationModels)
             guard #available(macOS 26.0, *) else { return false }
             return TranslationError.notInstalled ~= $0
+#else
+            return false
+#endif
         }) {
-            guard #available(macOS 26.0, *) else { return texts }  // OnDeviceTranslation.session never says so there
+            // OnDeviceTranslation.session never says so there
+#if canImport(FoundationModels)
+            guard #available(macOS 26.0, *) else { return texts }
             return try await run(texts, with: TranslationSession(installedSource: source, target: target), progress: progress)
+#else
+            return texts
+#endif
         } download: {
             asks()
             try await hosted(from: source, to: target, in: view) { try await $0.prepareTranslation() }

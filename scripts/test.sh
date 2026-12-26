@@ -40,6 +40,7 @@ suite "Translations: stale keys, placeholders, shipped list (#240)" python3 -I s
 suite "Translation checker (#240)" python3 Tests/test_l10n.py
 suite "Web features check" python3 Tests/test_web_features.py
 suite "Harness list" python3 Tests/test_harnesses.py
+suite "W5 favorites (司南 organize entry, inline folders)" scripts/test-w5-favorites.sh
 suite "Draft housekeeping" python3 Tests/test_draft_housekeeping.py
 suite "Ideas housekeeping" python3 Tests/test_ideas_housekeeping.py
 suite "Test runner (scripts/suites.py)" python3 Tests/test_suites.py
@@ -47,7 +48,6 @@ suite "Perf harness sample check" python3 Tests/test_perf_harness.py
 suite "Virtual display wrapper" python3 Tests/test_virtual_display.py
 suite "Exception diagnostics harness name" python3 Tests/test_exception_diagnostics_harness.py
 suite "Taking an issue (/take, /drop)" python3 Tests/test_issue_take.py
-suite "iPhone UI test result (scripts/ios.sh test)" python3 Tests/test_ios_test_result.py
 suite "Notarize dist (#720)" scripts/test-notarize-dist.sh
 suite "Load paths (#720)" scripts/test-load-paths.sh
 suite "Strip release binaries and dSYMs" scripts/test-strip-release-binaries.sh

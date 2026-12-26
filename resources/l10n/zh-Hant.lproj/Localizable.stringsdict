@@ -196,7 +196,7 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>other</key>
-			<string>要傳送這 %lld 份當機報告以協助修正嗎？報告只會顯示 Cra 當機時的狀態，絕不包含你造訪的網站，也不會包含任何可識別你或這部 Mac 的資訊。</string>
+			<string>要傳送這 %lld 份當機報告以協助修正嗎？報告只會顯示 司南 當機時的狀態，絕不包含你造訪的網站，也不會包含任何可識別你或這部 Mac 的資訊。</string>
 		</dict>
 	</dict>
 	<key>YEARS</key>
@@ -378,7 +378,7 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>other</key>
-			<string>Cra 曾凍結 1 秒以上共 %lld 次</string>
+			<string>司南 曾凍結 1 秒以上共 %lld 次</string>
 		</dict>
 	</dict>
 	<key>Cra just blocked %lld trackers</key>
@@ -392,7 +392,7 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>other</key>
-			<string>Cra 剛剛封鎖了 %lld 個追蹤器</string>
+			<string>司南 剛剛封鎖了 %lld 個追蹤器</string>
 		</dict>
 	</dict>
 	<key>Cra put %lld tabs to sleep that used too much memory</key>
@@ -406,7 +406,7 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>other</key>
-			<string>Cra 已將 %lld 個記憶體用量過高的分頁設為休眠</string>
+			<string>司南 已將 %lld 個記憶體用量過高的分頁設為休眠</string>
 		</dict>
 	</dict>
 	<key>Cra scrubbed %lld trackers</key>
@@ -420,7 +420,7 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>other</key>
-			<string>Cra 已清除 %lld 個追蹤器</string>
+			<string>司南 已清除 %lld 個追蹤器</string>
 		</dict>
 	</dict>
 	<key>Tab sleeping has %lld tabs asleep.</key>

@@ -15,6 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     let bindings = KeyBindingRegistry.shared
     let favicons = FaviconCache()
     private var suggestionEngine: SuggestionEngine?
+    /// 司南（fork，12-26）：应用菜单开始跟踪的观察者（见 buildMenus 末尾）。
+    private var appMenuObserver: NSObjectProtocol?
     var engine: SuggestionEngine {
         if let suggestionEngine { return suggestionEngine }
         let engine = SuggestionEngine(store: store, bindings: bindings)
@@ -1112,7 +1114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// behind the page as in Arc unless Settings ▸ Tabs says to switch (#276). It and the image
     /// search item read in Chromium's language, as Arc's do.
     private func observeLinkMenu() {
-        let newTab = CraEngineRuntime.chromiumString(.openLinkInNewTab) ?? L10n.tr(LinkMenu.newTabTitle)
+        let newTab = CraEngineRuntime.chromiumString(.openLinkInNewTab) ?? L10n.lookup(LinkMenu.newTabTitle)
         observeChanges(of: { [store] in store.settings.openLinksInForeground }) { switches in
             let item = LinkMenu.item(switchesToTab: switches, newTabTitle: newTab)
             CraEngineRuntime.setLinkMenuTitle(item.title, opensInBackground: item.opensInBackground)
@@ -2849,7 +2851,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             return !main.isBlank  // a Blank Window has no pinned section (Arc)
         case "setDefaultBrowser":
             // Only the default browser: the rest of `refresh` held the Cra menu up for seconds on some Macs (#1584).
-            SystemIntegration.shared.refreshDefaultBrowser()
+            // 司南（fork，12-26）：这一次查询也不在主线程做——校验只读缓存；应用菜单开始跟踪时在后台核对
+            // （appMenuBeganTracking），结果变了菜单会重校验。打开菜单不再等 LaunchServices。
             return !SystemIntegration.shared.isDefaultBrowser
         case "pictureInPicture":
             let browser = keyLittleWindow.map { $0.browser } ?? main.currentBrowser
@@ -4109,7 +4112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     private func std(_ title: String, _ sel: Selector, _ key: String = "", _ mods: NSEvent.ModifierFlags = .command,
                      beforePage: Bool = false) -> NSMenuItem {
-        let m = NSMenuItem(title: L10n.tr(title), action: sel, keyEquivalent: key)
+        let m = NSMenuItem(title: L10n.lookup(title), action: sel, keyEquivalent: key)
         m.keyEquivalentModifierMask = mods
         if beforePage { nativePageShortcuts.append(m) }
         return m
@@ -4274,7 +4277,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                              ("Report an Issue…", "https://github.com/jerry699/sinan-browser/issues"), ("Project Home", "https://github.com/jerry699/sinan-browser")] {
             // Release Notes is a command, so the ⌘T bar finds it too (#1025).
             guard let url else { help.addItem(item("releaseNotes")); continue }
-            let link = NSMenuItem(title: L10n.tr(title), action: #selector(openHelpLink(_:)), keyEquivalent: "")
+            let link = NSMenuItem(title: L10n.lookup(title), action: #selector(openHelpLink(_:)), keyEquivalent: "")
             link.target = self
             link.representedObject = SiteLinks.tagged(url, from: .helpMenu)
             help.addItem(link)
@@ -4291,6 +4294,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
         NSApp.mainMenu = menubar
         retitleFlippingRows()
+        // 司南（fork，12-26）：应用菜单开始跟踪时在后台核对默认浏览器（见 validateMenuItem 的 setDefaultBrowser）。
+        if appMenuObserver == nil {
+            appMenuObserver = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { [weak self] note in
+                MainActor.assumeIsolated { self?.appMenuBeganTracking(note.object as? NSMenu) }
+            }
+        }
+    }
+
+    /// 只管应用菜单（主菜单的第一项）；别的菜单跟踪不触发系统查询。
+    func appMenuBeganTracking(_ menu: NSMenu?) {
+        guard let menu, menu === NSApp.mainMenu?.items.first?.submenu else { return }
+        SystemIntegration.shared.refreshDefaultBrowserSoon()
     }
 
     /// Help menu links open as a tab in the normal window in use, like Arc's.
@@ -4320,7 +4335,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
 private extension NSMenu {
     func addItem(submenu: NSMenu, title: String) {
-        let item = NSMenuItem(title: L10n.tr(title), action: nil, keyEquivalent: "")
+        let item = NSMenuItem(title: L10n.lookup(title), action: nil, keyEquivalent: "")
         item.submenu = submenu
         // AppKit syncs submenu.title over the item's, so the translated title must go both ways
         // or the menu bar shows the English construction title.

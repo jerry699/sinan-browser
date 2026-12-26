@@ -41,6 +41,8 @@ SOURCES = [
     ("iOS/CraWidgets", "ios"),
     ("iOS/CraShare", "ios"),
 ]
+# 司南（fork）：不发 iOS，iOS/ 目录随每次合并删除——这里按目录存在与否取源，工具在 fork 上照常可用。
+SOURCES = [entry for entry in SOURCES if os.path.isdir(os.path.join(ROOT, entry[0]))]
 CALL = re.compile(r"\bL10n\.(tr|key|plural)\(\s*")
 
 
@@ -348,6 +350,8 @@ def keys():
             for text, line in plugin_texts(read_text(script)):
                 add(text, "text", "mac", f"{os.path.relpath(script, ROOT)}:{line}")
     for path, platform in ((INFO_PLIST, "mac"), (IOS_INFO_PLIST, "ios")):
+        if not os.path.isfile(path):
+            continue  # 司南（fork）：没有 iOS 工程
         for name, text in permission_texts(path).items():
             add(text.replace("%", "%%"), "text", platform, f"{os.path.relpath(path, ROOT)}:{name}")
     return found

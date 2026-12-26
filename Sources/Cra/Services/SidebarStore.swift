@@ -4431,7 +4431,7 @@ extension SidebarStore {
         moveItems(tabs, to: group.id, index: nil)
 
         // Use the existing header undo without marking these tabs as processed by Apple Intelligence.
-        lastTidy = (sid, before, tabs)
+        lastTidy = (sid, before, tabs, [])   // 司南（fork）：lastTidy 多一个 lessons（手动整理教给模型的组名）
         lastMadeGroup = nil
         touch()
         return group.id

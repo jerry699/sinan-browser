@@ -815,7 +815,7 @@ enum MenuItems {
     @discardableResult
     static func add(_ menu: NSMenu, _ title: String, enabled: Bool = true, on: Bool? = nil, image: NSImage? = nil, _ run: @escaping () -> Void) -> NSMenuItem {
         let a = Action(run)
-        let item = NSMenuItem(title: L10n.tr(title), action: #selector(Action.fire), keyEquivalent: "")
+        let item = NSMenuItem(title: L10n.lookup(title), action: #selector(Action.fire), keyEquivalent: "")
         item.target = a
         item.representedObject = a
         item.isEnabled = enabled
@@ -848,7 +848,7 @@ enum MenuItems {
     static func submenu(_ menu: NSMenu, _ title: String) -> NSMenu {
         let sub = NSMenu()
         sub.autoenablesItems = false
-        let item = NSMenuItem(title: L10n.tr(title), action: nil, keyEquivalent: "")
+        let item = NSMenuItem(title: L10n.lookup(title), action: nil, keyEquivalent: "")
         item.submenu = sub
         menu.addItem(item)
         return sub
@@ -3433,7 +3433,6 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
     override func mouseDragged(with event: NSEvent) {
         // A dragged-out window only looks its Favorites up (#2589): a drop there would take one out of its own window.
         guard let p = press, let grid, !grid.store.isBlank(space: spaceID) else { return }
-        guard let p = press, let grid else { return }
         // 内联展开的子书签不参与拖拽（防误拖出文件夹；重排只在收起时进行）。
         guard model?.isFolderChild != true else { return }
         guard hypot(event.locationInWindow.x - p.locationInWindow.x, event.locationInWindow.y - p.locationInWindow.y) > 3 else { return }

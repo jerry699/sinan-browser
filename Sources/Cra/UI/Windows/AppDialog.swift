@@ -364,11 +364,11 @@ private struct AppDialogView: View {
                     .padding(.top, dialog.messageSpacing ?? 16)
             }
             if let title = dialog.suppressionTitle, dialog.older {
-                DialogCheckbox(title: L10n.tr(title), isOn: $dialog.isSuppressed, palette: dialog.palette)
+                DialogCheckbox(title: L10n.lookup(title), isOn: $dialog.isSuppressed, palette: dialog.palette)
                     .padding(.leading, 1)
                     .padding(.top, 14)
             } else if let title = dialog.suppressionTitle {
-                Toggle(L10n.tr(title), isOn: $dialog.isSuppressed)
+                Toggle(L10n.lookup(title), isOn: $dialog.isSuppressed)
                     .toggleStyle(.checkbox)
                     .font(.system(size: 13))
                     .foregroundStyle(Color(dialog.palette.body))
@@ -411,7 +411,7 @@ private struct AppDialogButtonRow: View {
     private func buttons(_ order: [Int]) -> some View {
         ForEach(order, id: \.self) { index in
             let action = dialog.actions.buttons[index]
-            DialogButton(title: L10n.tr(action.title), key: dialog.actions.key(at: index), enabled: dialog.isEnabled(at: index),
+            DialogButton(title: L10n.lookup(action.title), key: dialog.actions.key(at: index), enabled: dialog.isEnabled(at: index),
                          style: style(action.role)) { dialog.select(index) }
         }
     }

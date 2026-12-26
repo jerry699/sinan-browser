@@ -6,11 +6,11 @@ import CraCore
 /// lands here, and perf.json keeps the original English for issue reports.
 enum PerfFindingLocalization {
     static func title(_ insight: PerfInsight, _ r: PerfReport) -> String {
-        L10n.tr(detailOrTitle(insight, r).0)
+        L10n.lookup(detailOrTitle(insight, r).0)
     }
 
     static func detail(_ insight: PerfInsight, _ r: PerfReport) -> String {
-        L10n.tr(detailOrTitle(insight, r).1)
+        L10n.lookup(detailOrTitle(insight, r).1)
     }
 
     /// Returns (titleKey, detailKey) with the format arguments already substituted into the
@@ -81,6 +81,6 @@ enum PerfFindingLocalization {
     }
 
     private static func zhMemoryPressure(_ raw: String) -> String {
-        L10n.tr(raw.capitalized) // Nominal / Warning / Critical keys exist from the pane pass
+        L10n.lookup(raw.capitalized) // Nominal / Warning / Critical keys exist from the pane pass
     }
 }

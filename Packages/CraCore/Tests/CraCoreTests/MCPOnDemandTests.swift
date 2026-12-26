@@ -173,10 +173,11 @@ struct MCPOnDemandTests {
 
     /// tools/list leaves out what that Cra's mcp.json turns off, and turns off by default what it does with none.
     @Test(.bug("https://github.com/crabrowser/cra/issues/1570")) func turnedOffToolsFollowTheSettingsFile() {
-        #expect(MCPOnDemand.disabledTools(settings: nil) == ["page_evaluate", "page_mock", "browser_headers", "history_search", "browser_repl"])
+        // 司南（fork）: `page_upload` has a gate of its own (`allowsUploads`, off by default and with no switch in Settings).
+        #expect(MCPOnDemand.disabledTools(settings: nil) == ["page_evaluate", "page_upload", "page_mock", "browser_headers", "history_search", "browser_repl"])
         let scriptsAndHistory = Data(#"{"allowsScripts":true,"allowsHistory":true}"#.utf8)
-        #expect(MCPOnDemand.disabledTools(settings: scriptsAndHistory) == ["browser_repl"])
-        let allAllowed = Data(#"{"allowsScripts":true,"allowsHistory":true,"allowsRepl":true}"#.utf8)
+        #expect(MCPOnDemand.disabledTools(settings: scriptsAndHistory) == ["page_upload", "browser_repl"])
+        let allAllowed = Data(#"{"allowsScripts":true,"allowsHistory":true,"allowsRepl":true,"allowsUploads":true}"#.utf8)
         #expect(MCPOnDemand.disabledTools(settings: allAllowed).isEmpty)
     }
 
@@ -209,8 +210,9 @@ struct MCPOnDemandTests {
         #expect(disabledBridge.receive(line(initialized)) == .answered(nil))
         let defaultList = try reply(disabledBridge.receive(line(["jsonrpc": "2.0", "id": 3, "method": "tools/list"])))
         let defaultNames = ((defaultList["result"] as? [String: Any])?["tools"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
-        #expect(defaultNames.count == 37)
-        #expect(!defaultNames.contains("browser_repl"))
+        // 司南（fork）：默认还关着 page_upload（allowsUploads），所以是上游的 37 少一个。
+        #expect(defaultNames.count == 36)
+        #expect(!defaultNames.contains("browser_repl") && !defaultNames.contains("page_upload"))
 
         guard case .needsCra(let replayedLines, let replayIDs) = disabledBridge.receive(call) else {
             Issue.record("expected .needsCra for first tools/call")

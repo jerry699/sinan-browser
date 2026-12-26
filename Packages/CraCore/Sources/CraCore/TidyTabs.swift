@@ -245,6 +245,7 @@ public enum TidyTabs {
             names.append(name)
         }
         return names
+    }
 
     /// The local model's prompt: the shared prompt plus the person's existing group names as
     /// reusable words (the fork). Measured with scripts/tidy-eval.py (12-23, the on-device 1.7B):

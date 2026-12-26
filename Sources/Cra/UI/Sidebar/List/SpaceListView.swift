@@ -852,7 +852,7 @@ final class SpaceListView: NSView, NSDraggingSource {
                 let peeked = expanded ? [] : peekedOrLoaded(in: item.id)
                 let tones = palette.folderColors(nil)
                 row.color = GroupColor.drawn(item.id, cards: cards, item: store.item)
-                row.eager = .groupHeader(GroupHeaderRowModel(id: item.id, title: item.title ?? "Untitled", editing: renaming == item.id, cards: cards, expanded: expanded,
+                row.eager = .groupHeader(GroupHeaderRowModel(id: item.id, title: item.title ?? L10n.tr("Untitled"), editing: renaming == item.id, cards: cards, expanded: expanded,
                                                              peeked: !peeked.isEmpty, tint: NSColor(tones.tint), fill: NSColor(tones.fill),
                                                              back: NSColor(tones.back), color: row.color))
                 row.kind = .groupHeader

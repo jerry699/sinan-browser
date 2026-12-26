@@ -882,7 +882,8 @@ struct MCPProtocolTests {
         let defaultData = try JSONSerialization.data(withJSONObject: defaultResponse, options: [.sortedKeys])
 
         #expect(MCPProtocol.tools.count == 42)
-        #expect(defaultTools.count == 37)
+        // 司南（fork）：page_upload 默认也关着（allowsUploads），默认清单比上游的 37 少一个。
+        #expect(defaultTools.count == 36)
         #expect(fullData.count <= 34_000, "tools/list full wire size \(fullData.count) B exceeds 34,000 B budget")
         #expect(defaultData.count <= 30_000, "tools/list default wire size \(defaultData.count) B exceeds 30,000 B budget")
 

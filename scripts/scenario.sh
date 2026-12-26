@@ -429,7 +429,7 @@ touch "$STARTED"
 # the real ~/Downloads of whoever runs it (DownloadsFolder in CraCore; away.bin and here.bin, 9 Dec 2026). A scenario's
 # own `env CRA_TEST_DOWNLOADS_DIR=` comes later and wins.
 mkdir -p "$DATA/home/Downloads"
-app_env=(env CRA_TEST_DOWNLOADS_DIR="$DATA/home/Downloads")
+app_env=(env CRA_TEST_DOWNLOADS_DIR="$DATA/home/Downloads" CRA_L10N_LANGUAGE="${CRA_SCENARIO_LANG:-en}" CRA_L10N_ENGLISH_AS_IS=1)
 # Standard fetches EasyList for its $popup rules (StandardPopupRules). A run doesn't, unless it says which list to use
 # (popup-filter-standard): the download landing mid-run rebuilt the filter set under popup-filter-rules' own rule.
 app_env+=(CRA_STANDARD_POPUP_LISTS=)
@@ -686,9 +686,8 @@ expand() { local s="$1"; s="${s//\$\{DATA\}/$DATA}"; s="${s//\$\{FIXTURES\}/$FIX
 # Cra restores its own windows from windows.json, so AppKit's restoration is off.
 app_args=(-ApplePersistenceIgnoreState YES)
 # 司南（fork）：场景断言的是英文界面（菜单文字、占位符、提示……），而测试副本读的是这台 Mac 自己的语言偏好——
-# 中文系统上上游场景会成片假失败。界面语言由启动参数定（UserDefaults 的参数域），不动用户的设置；
-# CRA_SCENARIO_LANG=zh-Hans 反过来跑中文界面。
-app_args+=("-interfaceLanguage" "${CRA_SCENARIO_LANG:-en}")
+# 中文系统上上游场景会成片假失败。界面语言由 CRA_L10N_LANGUAGE 定（上游 L10nLaunch 的一次性覆盖，
+# 见 app_env），不动用户的设置；CRA_SCENARIO_LANG=zh-Hans 反过来跑中文界面。
 while read -r _ a; do app_args+=("$(expand "$a")"); done < <(grep '^arg ' "$FILE")
 while read -r _ f; do mkdir -p "$DATA/Extensions" && cp -R "$(expand "$f")" "$DATA/Extensions/"; done < <(grep '^extension ' "$FILE")
 while read -r _ f; do cp -R "$(expand "$f")/." "$DATA/"; done < <(grep '^profile ' "$FILE")
@@ -1146,8 +1145,8 @@ while IFS= read -r raw || [ -n "$raw" ]; do
         fi
       fi ;;
     second-launch)
-      env -u CRA_COMMAND_FILE CRA_TEST_BACKGROUND=1 CRA_DATA_DIR="$DATA" "$EXE" -ApplePersistenceIgnoreState YES \
-        "${line#second-launch }" >"$OUT/second-launch.log" 2>&1 & hp=$!
+      env -u CRA_COMMAND_FILE CRA_TEST_BACKGROUND=1 CRA_DATA_DIR="$DATA" CRA_L10N_LANGUAGE="${CRA_SCENARIO_LANG:-en}" CRA_L10N_ENGLISH_AS_IS=1 \
+        "$EXE" -ApplePersistenceIgnoreState YES "${line#second-launch }" >"$OUT/second-launch.log" 2>&1 & hp=$!
       for _ in $(seq 1 75); do kill -0 "$hp" 2>/dev/null || break; sleep 0.2; done
       if kill -0 "$hp" 2>/dev/null; then
         kill -9 "$hp" 2>/dev/null; wait "$hp" 2>/dev/null; problem "the second launch still runs after 15 s (a dialog waits for a click)"

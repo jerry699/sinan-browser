@@ -533,7 +533,10 @@ struct MCPSnapshotTests {
         }
         let roles1 = noOther.omittedRoles!
         #expect(roles1.count == MCPSnapshotBudget.maxOmittedRoles)
-        #expect(roles1.values.reduce(0, +) == (1...count1).reduce(0, +) + 1)
+        // 司南（fork）：两边的和先落成局部变量——旧工具链（本机 Swift 6.1.2）在 #expect 的宏展开里类型检查不完原式。
+        let omittedSum: Int = roles1.values.reduce(0, +)
+        let recordedSum: Int = (1...count1).reduce(0, +) + 1
+        #expect(omittedSum == recordedSum)
         #expect(roles1["r01"] == 13)
         #expect(roles1["r09"] == 4)
         #expect(roles1["other"] == 3 + 2 + 1) // r10 + r11 + r12

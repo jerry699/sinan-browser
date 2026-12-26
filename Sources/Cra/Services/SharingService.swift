@@ -199,7 +199,7 @@ final class SharingService {
         // user's crash-prompt screenshot still said Cra).
         let question = reports.count == 1
             ? L10n.tr("Send the crash report to help fix it?")
-            : L10n.tr("Send the %d crash reports to help fix it?", reports.count)
+            : L10n.tr("Send the \(reports.count) crash reports to help fix it?")
         let dialog = AppDialog(
             title: quit ? L10n.tr("Cra quit unexpectedly") : L10n.tr("Part of Cra stopped unexpectedly"),
             message: L10n.plural("Send the %lld crash reports to help fix it? It shows what Cra was doing when it crashed. It never holds the sites you visit, and nothing that identifies you or this Mac.", reports.count),

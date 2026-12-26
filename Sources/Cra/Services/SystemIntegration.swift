@@ -92,6 +92,34 @@ final class SystemIntegration {
         setDefaultBrowser(handler, isCra: handler.flatMap { Bundle(url: $0)?.bundleIdentifier } == Bundle.main.bundleIdentifier)
     }
 
+    /// 司南（fork，12-26）：只核对默认浏览器，在后台——应用菜单每次开始跟踪时用。菜单里"设为默认浏览器"一行的校验
+    /// 只读缓存（见 AppDelegate 的 validateMenuItem）：`urlForApplication(toOpen:)` 是 LaunchServices 的同步调用，在主线程上
+    /// 几十到上百毫秒，正是"点了菜单过一会儿才出来"的那一段。核对完若结果变了，开着的应用菜单随即重校验。
+    func refreshDefaultBrowserSoon() {
+        let started = newest
+        let id = Bundle.main.bundleIdentifier ?? ""
+        Task.detached(priority: .utility) { [weak self] in
+            let handler = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!)
+            await self?.tookDefaultBrowser(handler: handler, isCra: handler.flatMap { Bundle(url: $0)?.bundleIdentifier } == id, started: started)
+        }
+    }
+
+    private func tookDefaultBrowser(handler: URL?, isCra: Bool, started: (browser: Int, rest: Int)) {
+        looks.browser += 1
+        guard started.browser == newest.browser else { return }
+        let was = isDefaultBrowser
+        setDefaultBrowser(handler, isCra: isCra)
+        if was != isDefaultBrowser { NSApp.mainMenu?.items.first?.submenu?.update() }
+    }
+
+    /// 司南（fork）：自上一次询问以来各查了几次，再把这里记为新起点（cra://debug?systemLooksSince=…，场景用）。
+    @ObservationIgnored private var looksMark = (browser: 0, dock: 0, loginItem: 0)
+    func looksSinceMark() -> (browser: Int, dock: Int, loginItem: Int) {
+        let since = (browser: looks.browser - looksMark.browser, dock: looks.dock - looksMark.dock, loginItem: looks.loginItem - looksMark.loginItem)
+        looksMark = looks
+        return since
+    }
+
     private func setDefaultBrowser(_ handler: URL?, isCra: Bool) {
         if isDefaultBrowser != isCra { isDefaultBrowser = isCra }
         let other = isCra ? nil : handler

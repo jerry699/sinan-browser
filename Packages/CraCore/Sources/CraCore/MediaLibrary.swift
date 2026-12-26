@@ -65,15 +65,15 @@ public enum MediaLibrary {
         public func title(isVideo: Bool) -> String {
             switch self {
             // zh: "Copy Video" → 拷贝视频；"Copy Image" → 拷贝图像
-            case .copy: return isVideo ? "Copy Video" : "Copy Image"
+            case .copy: return isVideo ? L10n.tr("Copy Video") : L10n.tr("Copy Image")
             // zh: 通过 iMessage 发送
-            case .sendMessage: return "Send via iMessage"
+            case .sendMessage: return L10n.tr("Send via iMessage")
             // zh: 隔空投送（Apple 对 AirDrop 的官方中文名）
             case .airDrop: return "AirDrop"
             // zh: 在访达中显示
-            case .showInFinder: return "Show in Finder"
+            case .showInFinder: return L10n.tr("Show in Finder")
             // zh: 从 Cra 中隐藏
-            case .hide: return "Hide from Cra"
+            case .hide: return L10n.tr("Hide from Cra")
             }
         }
 

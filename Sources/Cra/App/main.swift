@@ -126,7 +126,7 @@ MainActor.assumeIsolated {
     // The run loop has not started, so the list can still hold a Cra that just quit.
     let me = ProcessInfo.processInfo.processIdentifier
     // No other Cra runs at all: Cra's Keychain item and the performance recorder are the Mac's, not a folder's.
-    let noOtherCra = !NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").contains(where: { $0.processIdentifier != me && kill($0.processIdentifier, 0) == 0 })
+    let noOtherCra = !NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "cn.sinanbrowser.sinan").contains(where: { $0.processIdentifier != me && kill($0.processIdentifier, 0) == 0 })
     // No other Cra has this data folder open (Chromium's profile lock in it): another Cra with a folder of its own,
     // such as a test copy while the installed Cra runs, leaves it to this one (DataFolderOwner, #299).
     let lock = AppPaths.chromiumCache.appendingPathComponent("SingletonLock").path

@@ -91,7 +91,8 @@ struct SettingsGateTests {
 
     /// Only that sheet's rows open it: everything else on Privacy, DNS over HTTPS below it in the file too, is on the page.
     @Test func rowsOnThePageOpenNoSheet() throws {
-        for title in ["Ad blocker", "Block lists", "DNS over HTTPS", "Crash reports"] {
+        // 司南（fork）：隐私页不显示上游的「崩溃报告」行（fork 不向上游上报，SharingService.mayReport），索引里也就没有它。
+        for title in ["Ad blocker", "Block lists", "DNS over HTTPS"] {
             let row = try #require(SettingsIndex.entries.first { $0.tab == .privacy && $0.title == title }, "\(title)")
             #expect(row.sheet == nil, "\(title)")
             #expect(SettingsGate.target(for: row, in: state()).sheet == nil, "\(title)")

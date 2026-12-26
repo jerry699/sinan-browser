@@ -2014,7 +2014,8 @@ def main():
             cra.quit()
 
         if run_bench:
-            # First measure real default 37-tool tools/list on a fresh mcp.json with all optional gates off.
+            # First measure real default tools/list on a fresh mcp.json with all optional gates off
+            # (司南（fork）：37 少了默认关着的 page_upload，是 36)。
             mcp_json = cra.profile / "mcp.json"
             if mcp_json.exists():
                 mcp_json.unlink()
@@ -2022,7 +2023,7 @@ def main():
             default_client = cra.connect(name="bench-default")
             default_list, default_bytes = default_client.call_raw("tools/list")
             default_count = len(default_list["result"]["tools"])
-            assert default_count == 37, f"Expected 37 default tools, got {default_count}"
+            assert default_count == 36, f"Expected 36 default tools, got {default_count}"
             default_client.close()
             cra.quit()
 

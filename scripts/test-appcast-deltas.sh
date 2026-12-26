@@ -74,8 +74,9 @@ echo "ok: delta generated, signed, listed in appcast.xml, and applied cleanly (w
 mkdir -p "$DIR/bin" "$DIR/archive"
 ditto "$OLD_APP" "$DIR/archive/Cra.app"
 ditto -c -k --keepParent "$DIR/archive/Cra.app" "$DIR/archive/Cra.zip"
-# The base's feed names the repo's old owner, as every feed from before the move to the crabrowser org does.
-CRA_UPDATE_URL=https://github.com/VictorKildahl/cra/releases/download/v0.1.9/Cra.zip \
+# 司南（fork）：fork 的 feed 一直在 jerry699/sinan-browser 下，没有上游那次换仓库主的一跳，
+# scripts/delta-bases.sh 也不再有 OLD_ROOT。
+CRA_UPDATE_URL=https://github.com/jerry699/sinan-browser/releases/download/v0.1.9/Cra.zip \
   CRA_STABLE_VERSION=0.1.9 scripts/appcast.sh "$DIR/archive/Cra.zip" "$DIR/archive/Cra.app" >/dev/null
 cat > "$DIR/bin/curl" <<'STUB'
 #!/bin/bash

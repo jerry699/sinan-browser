@@ -123,8 +123,8 @@ final class NotifyMePopoverView: NSView, NSTextFieldDelegate {
         for v in [title, page, fieldBox, hint, frequency, error, notificationsNote, primary] as [NSView] { addSubview(v) }
         if let stop { addSubview(stop) }
 
-        frequency.setAccessibilityLabel("Frequency")
-        frequency.setAccessibilityValue(L10n.tr(interval.title))
+        frequency.setAccessibilityLabel(L10n.tr("Frequency"))
+        frequency.setAccessibilityValue(L10n.lookup(interval.title))
         frequency.setAccessibilityIdentifier("notifyMeFrequency")
         frequency.action = { [weak self] in self?.showFrequencies() }
         primary.setAccessibilityIdentifier("notifyMeConfirm")
@@ -255,7 +255,7 @@ final class NotifyMePopoverView: NSView, NSTextFieldDelegate {
         let m = NSMenu()
         m.autoenablesItems = false
         for choice in PageWatchInterval.allCases {
-            let item = BlockMenuItem(title: L10n.tr(choice.title)) { [weak self] in self?.choose(choice) }
+            let item = BlockMenuItem(title: L10n.lookup(choice.title)) { [weak self] in self?.choose(choice) }
             item.state = choice == interval ? .on : .off
             m.addItem(item)
         }
@@ -269,7 +269,7 @@ final class NotifyMePopoverView: NSView, NSTextFieldDelegate {
     func choose(_ choice: PageWatchInterval) {
         interval = choice
         frequency.setTitle(Self.frequencyTitle(choice))
-        frequency.setAccessibilityValue(L10n.tr(choice.title))
+        frequency.setAccessibilityValue(L10n.lookup(choice.title))
     }
 
     func confirm() {

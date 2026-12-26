@@ -10,7 +10,15 @@ enum CraLocalization {
         guard let folder else { return }
         // The data folder's files are decoded after this, so the one value is read from settings.json here.
         let settings = try? Data(contentsOf: AppPaths.readOnlyFile("settings.json"))
-        L10n.install(L10nCatalog.load(language: language(chosen: L10nLaunch.chosen(settings: settings), in: folder), from: folder))
+        let language = language(chosen: L10nLaunch.chosen(settings: settings), in: folder)
+        var catalog = L10nCatalog.load(language: language, from: folder)
+        // 司南（fork，12-26）：英文界面也写司南——上游的英文原句就是键，句子里的 Cra 指的是这个应用。
+        // l10n/en-brand.strings 列出这些键和改写后的英文；CRA_L10N_ENGLISH_AS_IS=1 装上游原样的英文（场景断言的是它）。
+        if language == "en", ProcessInfo.processInfo.environment["CRA_L10N_ENGLISH_AS_IS"] == nil,
+           let brand = NSDictionary(contentsOf: folder.appendingPathComponent("en-brand.strings")) as? [String: String], !brand.isEmpty {
+            catalog = L10nCatalog(language: "en", strings: brand, englishPluralBundle: Bundle(url: folder.appendingPathComponent("en.lproj")))
+        }
+        L10n.install(catalog)
     }
 
     /// What Settings' Language menu offers under "Same as Mac".

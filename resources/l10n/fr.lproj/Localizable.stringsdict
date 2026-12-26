@@ -29,9 +29,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Envoyer le rapport de plantage pour aider à corriger le problème ? Il indique ce que Cra faisait au moment du plantage. Il ne contient ni les sites que vous consultez ni de données permettant de vous identifier ou d’identifier ce Mac.</string>
+			<string>Envoyer le rapport de plantage pour aider à corriger le problème ? Il indique ce que 司南 faisait au moment du plantage. Il ne contient ni les sites que vous consultez ni de données permettant de vous identifier ou d’identifier ce Mac.</string>
 			<key>other</key>
-			<string>Envoyer les %lld rapports de plantage pour aider à corriger le problème ? Ils indiquent ce que Cra faisait au moment des plantages. Ils ne contiennent ni les sites que vous consultez ni de données permettant de vous identifier ou d’identifier ce Mac.</string>
+			<string>Envoyer les %lld rapports de plantage pour aider à corriger le problème ? Ils indiquent ce que 司南 faisait au moment des plantages. Ils ne contiennent ni les sites que vous consultez ni de données permettant de vous identifier ou d’identifier ce Mac.</string>
 		</dict>
 	</dict>
 	<key>%lld spaces</key>
@@ -269,9 +269,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Cra vient de bloquer %lld traceur</string>
+			<string>司南 vient de bloquer %lld traceur</string>
 			<key>other</key>
-			<string>Cra vient de bloquer %lld traceurs</string>
+			<string>司南 vient de bloquer %lld traceurs</string>
 		</dict>
 	</dict>
 	<key>Reading %lld web pages</key>
@@ -317,9 +317,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Cra a supprimé %lld traceur</string>
+			<string>司南 a supprimé %lld traceur</string>
 			<key>other</key>
-			<string>Cra a supprimé %lld traceurs</string>
+			<string>司南 a supprimé %lld traceurs</string>
 		</dict>
 	</dict>
 	<key>rules</key>
@@ -493,9 +493,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Cra s’est bloqué %lld fois pendant au moins une seconde</string>
+			<string>司南 s’est bloqué %lld fois pendant au moins une seconde</string>
 			<key>other</key>
-			<string>Cra s’est bloqué %lld fois pendant au moins une seconde</string>
+			<string>司南 s’est bloqué %lld fois pendant au moins une seconde</string>
 		</dict>
 	</dict>
 	<key>%lld pauses of a quarter second or more since launch.</key>
@@ -557,9 +557,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Cra a mis en veille %lld onglet qui utilisait trop de mémoire</string>
+			<string>司南 a mis en veille %lld onglet qui utilisait trop de mémoire</string>
 			<key>other</key>
-			<string>Cra a mis en veille %lld onglets qui utilisaient trop de mémoire</string>
+			<string>司南 a mis en veille %lld onglets qui utilisaient trop de mémoire</string>
 		</dict>
 	</dict>
 	<key>%lld pages stopped responding</key>

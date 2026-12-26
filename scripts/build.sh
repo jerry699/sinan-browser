@@ -116,7 +116,7 @@ sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" resources/Info.
 # Only release builds (scripts/release.sh) check the update feed; a dev build would
 # otherwise replace itself with the latest release. Intel copies have their own feed,
 # since each update archive holds one CPU's app (scripts/appcast.sh).
-[ "$ARCH" = x86_64 ] && /usr/libexec/PlistBuddy -c "Set :SUFeedURL https://github.com/crabrowser/cra/releases/latest/download/appcast-intel.xml" "$APP/Contents/Info.plist"
+[ "$ARCH" = x86_64 ] && /usr/libexec/PlistBuddy -c "Set :SUFeedURL https://github.com/jerry699/sinan-browser/releases/latest/download/appcast-intel.xml" "$APP/Contents/Info.plist"
 [ "${CRA_RELEASE:-}" = 1 ] || /usr/libexec/PlistBuddy -c "Delete :SUFeedURL" "$APP/Contents/Info.plist"
 # Google API key for Safe Browsing (docs/release.md); the engine hands it to Chromium.
 [ -n "${CRA_GOOGLE_API_KEY:-}" ] && /usr/libexec/PlistBuddy -c "Add :CraGoogleAPIKey string $CRA_GOOGLE_API_KEY" "$APP/Contents/Info.plist"
@@ -148,7 +148,6 @@ cp -R resources/l10n "$APP/Contents/Resources/l10n"
 python3 -I scripts/l10n.py infoplist resources/Info.plist "$APP/Contents/Resources"
 [ -d resources/fonts ] && cp -R resources/fonts "$APP/Contents/Resources/fonts"
 cp -R resources/live-folder-plugins "$APP/Contents/Resources/live-folder-plugins"
-[ -d resources/zh-Hans.lproj ] && cp -R resources/zh-Hans.lproj "$APP/Contents/Resources/zh-Hans.lproj"
 
 IDENTITY="${CRA_SIGN_IDENTITY:--}"
 REUSE_FW=0
@@ -264,7 +263,6 @@ for pid in "${CHECK_PIDS[@]}"; do wait "$pid" || CHECKS_FAILED=1; done
 # signing; nothing in the bundle may point outside it and the system after that.
 scripts/check-load-paths.sh --strip "$APP/Contents/MacOS/$EXE" "$APP/Contents/MacOS/CraPluginHost" \
   "$APP/Contents/MacOS/CraNativeHost" "$APP/Contents/MacOS/CraInferenceHelper" "$APP/Contents/MacOS/CraWhisper" \
-  "$DOCK_TILE/Contents/MacOS/CraDockTile"
   "$DOCK_TILE/Contents/MacOS/CraDockTile" "$PINCH_HELPER/Contents/MacOS/CraPinchHelper"
 scripts/check-load-paths.sh "$APP"
 

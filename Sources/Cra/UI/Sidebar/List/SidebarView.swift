@@ -1402,7 +1402,7 @@ final class SidebarTopBarView: NSView {
             case "toggleSidebar": store.settings.sidebarSide.toggleSymbol
             default: "arrow.clockwise"
             }
-            return .init(symbol: symbol, title: L10n.tr(row.title), keys: keys(row.action), enabled: !row.needsTab || tab != nil) { [weak self] in
+            return .init(symbol: symbol, title: L10n.lookup(row.title), keys: keys(row.action), enabled: !row.needsTab || tab != nil) { [weak self] in
                 switch row.action {
                 case "reload": self?.actions.reload()
                 case "toggleSidebar": self?.actions.toggleSidebar()

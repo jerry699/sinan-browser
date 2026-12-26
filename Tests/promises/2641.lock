@@ -5,4 +5,3 @@
 #2641  Packages/CraCore/Tests/CraCoreTests/ListPageRulesTests.swift::theLaunchReadFindsTheSameRules  362109a6074c
 #2641  Packages/CraCore/Tests/CraCoreTests/ListPageRulesTests.swift::theUserScriptRunsOnItsSites  5c9eecf41769
 #2641  Packages/CraCore/Tests/CraCoreTests/ListPageRulesTests.swift::theyRunWhereBlockAdsIsOn  8eefebc7c692
-#2641  iOS/CraUITests/BrowserTests.swift::testAnAddedListsScriptletsAndTextRulesRunOnThePage  fba37aa109a2

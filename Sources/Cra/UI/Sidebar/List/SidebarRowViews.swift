@@ -3199,7 +3199,7 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         guard let m = model, let ui = list?.ui else { return nil }
         return TabTooltip.renameHint(for: m.id, renamed: m.customTitle != false, windowHintItem: ui.renameHintItemID)
     }
-    var subtitle: String? { renameHint?.shows == true ? L10n.tr(TabTooltip.renameHintText) : nil }
+    var subtitle: String? { renameHint?.shows == true ? L10n.lookup(TabTooltip.renameHintText) : nil }
     var optionText: String? { nil }
     var onShow: (() -> Void)? {
         { [weak self] in
@@ -4383,7 +4383,7 @@ final class InstantLinksRowView: SidebarRowView {
     func apply(_ m: InstantLinksRowModel) {
         guard m != model else { return }
         model = m
-        titleLabel.stringValue = L10n.tr(m.failed ? InstantLinks.errorTitle : InstantLinks.searchingTitle)
+        titleLabel.stringValue = L10n.lookup(m.failed ? InstantLinks.errorTitle : InstantLinks.searchingTitle)
         setAccessibilityLabel(titleLabel.stringValue)
         refreshColors()
         refreshBackground()
@@ -4868,7 +4868,7 @@ final class DividerRowView: SidebarRowView {
             addSubview(label)
             status = label
         }
-        label.stringValue = L10n.tr(text)
+        label.stringValue = L10n.lookup(text)
         label.textColor = colors.textSecondary
         label.sizeToFit()
     }
@@ -4935,7 +4935,6 @@ final class DividerRowView: SidebarRowView {
             tidy.frame = backingAlignedRect(NSRect(x: bounds.width - 16 - t.width, y: (bounds.height - t.height) / 2,
                                                   width: t.width, height: t.height), options: .alignAllEdgesNearest)
             right = tidy.frame.minX + TidyButton.broomInkInset - 9.5
-        }
         }
         let thickness = Self.lineThickness
         line.frame = backingAlignedRect(NSRect(x: 18, y: (bounds.height - thickness) / 2,
@@ -5537,7 +5536,7 @@ final class GroupHeaderRowView: SidebarRowView, NSTextFieldDelegate {
             let id = m.id
             // On cards Create Group, as cards draw the folder it makes as a group (TabGroupEdits.createFolderHelp).
             let folder = SidebarGlyphButton(symbol: "folder.badge.plus", size: 26, iconSize: 13, weight: .regular,
-                                            help: L10n.tr(TabGroupEdits.createFolderHelp(cards: m.cards)), colors: colors) { [weak list] in
+                                            help: L10n.lookup(TabGroupEdits.createFolderHelp(cards: m.cards)), colors: colors) { [weak list] in
                 guard let list, let f = list.store.folderFromGroup(id) else { return }
                 list.store.setExpanded(f.id, true, window: list.ui.windowID)
             }

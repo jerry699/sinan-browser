@@ -11,6 +11,7 @@ struct MaxPane: View {
     let nav: SettingsNavigation
     @Environment(SidebarStore.self) private var store
     private var service: TidyTabsService { TidyTabsService.shared }
+    private var notifier: PageWatchNotifier { PageWatchNotifier.shared }
     /// Max's mark in Arc's tile: Apple's, or sparkles before macOS 15.1.
     static var glyph: String { SettingsTab.ai.symbol }
     private var downloader: ModelDownloader { .shared }
@@ -23,14 +24,14 @@ struct MaxPane: View {
         let kind: Kind
         var id: String { "\(kind)-\(model.id)" }
         var title: String {
-            kind == .download ? L10n.tr("Download %@?", model.name) : L10n.tr("Delete %@?", model.name)
+            kind == .download ? L10n.tr("Download \(model.name)?") : L10n.tr("Delete \(model.name)?")
         }
         func message(source: String) -> String {
             switch kind {
             case .download:
-                return L10n.tr("%@ from %@. It runs on this Mac; nothing is sent anywhere.", MaxPane.bytes(model.bytes), source)
+                return L10n.tr("\(MaxPane.bytes(model.bytes)) from \(source). It runs on this Mac; nothing is sent anywhere.")
             case .delete:
-                return L10n.tr("The %@ file is removed. Tidy turns off until a model is downloaded again.", MaxPane.bytes(model.bytes))
+                return L10n.tr("The \(MaxPane.bytes(model.bytes)) file is removed. Tidy turns off until a model is downloaded again.")
             }
         }
     }
@@ -120,7 +121,7 @@ struct MaxPane: View {
                             }
                         } trailing: {
                             let on = MaxMasterSwitch.pressTurnsOn(features)
-                            Button(L10n.tr(MaxMasterSwitch.title(features))) {
+                            Button(L10n.lookup(MaxMasterSwitch.title(features))) {
                                 store.settings.tidyTabs = on
                                 store.settings.tidyTabTitles = on
                                 store.settings.responsiveTabTitles = on
@@ -369,7 +370,7 @@ struct MaxPane: View {
                         } trailing: {
                             Picker(L10n.tr("Download from"), selection: Binding(get: { ModelDownloader.preferredSource },
                                                                                 set: { ModelDownloader.preferredSource = $0 })) {
-                                ForEach(ModelSource.allCases) { Text(L10n.tr($0.label)).tag($0) }
+                                ForEach(ModelSource.allCases) { Text(L10n.lookup($0.label)).tag($0) }
                             }
                             .labelsHidden().fixedSize()
                         }
@@ -428,7 +429,7 @@ struct MaxPane: View {
             HStack(spacing: 8) {
                 Text(downloader.phase == .verifying
                      ? L10n.tr("Checking…")
-                     : L10n.tr("%d%% · %@ of %@", Int(downloader.fraction * 100), MaxPane.bytes(downloader.received), MaxPane.bytes(downloader.total)))
+                     : L10n.tr("\(Int(downloader.fraction * 100))% · \(MaxPane.bytes(downloader.received)) of \(MaxPane.bytes(downloader.total))"))
                     .font(.system(size: 11)).foregroundStyle(.secondary)
                 Button(L10n.tr("Cancel")) { downloader.cancel() }
                     .buttonStyle(.link)
@@ -481,7 +482,7 @@ private struct MaxFooter: View {
 
     var body: some View {
         VStack(spacing: 3) {
-            Text(L10n.tr(status.explanation))
+            Text(L10n.lookup(status.explanation))
                 .font(.system(size: 12)).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -507,6 +508,87 @@ private struct MaxFooter: View {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// Add emoji to new tab groups' picture: a group's header on its card, with the emoji it got, on amber.
+private struct GroupEmojiPicture: View {
+    var body: some View {
+        ZStack {
+            Color(red: 0.96, green: 0.76, blue: 0.42)
+            HStack(spacing: 3) {
+                Text("✈️").font(.system(size: 7))
+                Text(L10n.tr("Weekend in Rome")).font(.system(size: 6, weight: .semibold)).foregroundStyle(Color.black.opacity(0.8))
+                    .lineLimit(1).fixedSize()
+                Image(systemName: "chevron.down").font(.system(size: 4, weight: .black)).foregroundStyle(Color.black.opacity(0.35))
+            }
+            .padding(.horizontal, 5).padding(.vertical, 3)
+            .background(RoundedRectangle(cornerRadius: 3.5, style: .continuous).fill(Color.white))
+        }
+    }
+}
+
+/// Add color to new tab groups' picture: three pages' colors, two blue and one amber, and the group's header in Dia's blue
+/// on its card, on light blue.
+private struct GroupAutoColorPicture: View {
+    private let blue = Color(.displayP3, red: 0x32 / 255, green: 0x77 / 255, blue: 0xAC / 255)
+    var body: some View {
+        ZStack {
+            Color(red: 0.72, green: 0.84, blue: 0.95)
+            HStack(spacing: 4) {
+                HStack(spacing: 1.5) {
+                    ForEach(Array([blue, Color(red: 0.89, green: 0.67, blue: 0.22), blue].enumerated()), id: \.offset) { _, c in
+                        Circle().fill(c).frame(width: 4, height: 4)
+                    }
+                }
+                Text(L10n.tr("Lisbon Trip")).font(.system(size: 6, weight: .semibold)).foregroundStyle(blue).lineLimit(1).fixedSize()
+                Image(systemName: "chevron.down").font(.system(size: 4, weight: .black)).foregroundStyle(blue)
+            }
+            .padding(.horizontal, 5).padding(.vertical, 3)
+            .background(RoundedRectangle(cornerRadius: 3.5, style: .continuous).fill(Color.white))
+        }
+    }
+}
+
+/// Notify Me's picture: a notification banner with a bell, on amber.
+private struct NotifyMePicture: View {
+    private let ink = Color(red: 0.55, green: 0.36, blue: 0.10)
+    var body: some View {
+        ZStack {
+            Color(red: 0.99, green: 0.80, blue: 0.45)
+            HStack(spacing: 4) {
+                Image(systemName: "bell.badge.fill").font(.system(size: 8)).foregroundStyle(ink)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(L10n.tr("Price dropped")).font(.system(size: 5.5, weight: .semibold)).foregroundStyle(.black).lineLimit(1).fixedSize()
+                    RoundedRectangle(cornerRadius: 1).fill(Color(white: 0.8)).frame(width: 30, height: 2)
+                }
+            }
+            .padding(.horizontal, 5).padding(.vertical, 4)
+            .frame(width: 70)
+            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color.white))
+        }
+    }
+}
+
+/// Tidy Group Names' picture: a folder row, "Group 1" struck through and its new name, with sparkles, on green.
+private struct TidyGroupNamesPicture: View {
+    private let ink = Color(red: 0.20, green: 0.42, blue: 0.33)
+    var body: some View {
+        ZStack {
+            Color(red: 0.70, green: 0.86, blue: 0.78)
+            HStack(spacing: 4) {
+                Image(systemName: "folder.fill").font(.system(size: 6.5)).foregroundStyle(ink)
+                Text(L10n.tr("Group 1")).font(.system(size: 5.5)).strikethrough().foregroundStyle(ink.opacity(0.55)).fixedSize()
+                Text(L10n.tr("Lisbon Trip")).font(.system(size: 6, weight: .medium)).foregroundStyle(ink).fixedSize()
+            }
+            .padding(.horizontal, 5).padding(.vertical, 3)
+            .background(Capsule().fill(Color.white))
+            ForEach(0..<7, id: \.self) { i in
+                Circle().fill(Color.white.opacity(i % 2 == 0 ? 0.9 : 0.6))
+                    .frame(width: i % 3 == 0 ? 1.6 : 1.1, height: i % 3 == 0 ? 1.6 : 1.1)
+                    .offset(x: [-32, -18, -4, 11, 25, 34, -26][i], y: [-12, 13, -14, 12, -13, 9, 9][i])
+            }
+        }
     }
 }
 

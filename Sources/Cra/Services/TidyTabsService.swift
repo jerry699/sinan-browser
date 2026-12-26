@@ -49,7 +49,6 @@ final class TidyTabsService {
         self.generate = generate ?? Self.ask
         self.availability = modelAvailable ?? { Self.pipelineAvailable }
         self.name = name ?? Self.askName
-        self.availability = modelAvailable
         refresh()
     }
 
@@ -318,7 +317,7 @@ extension TidyTabsService {
             // Every loose tab was pre-assigned by rules: no model call at all.
             CraLog.note(String(format: "Tidy Tabs: all %d tabs pre-assigned by domain rules — done without the model", preAssigned.count))
             store.markTidied(sid)
-            store.setTidyNotice(sid, L10n.tr(String(format: "Auto-tidied %d tabs", preAssigned.count)), seconds: 8)
+            store.setTidyNotice(sid, L10n.lookup(String(format: "Auto-tidied %d tabs", preAssigned.count)), seconds: 8)
             return nil
         }
         if allLoose.count > loose.count {
@@ -428,7 +427,7 @@ extension TidyTabsService {
             if plan.newGroups.isEmpty && plan.joins.isEmpty {
                 store.setTidyNotice(key.space, L10n.tr("These tabs don't share a topic — left as they are."), seconds: 8)
             } else if run.auto {
-                store.setTidyNotice(key.space, L10n.tr(String(format: "Auto-tidied %d tabs", answer.request.tabs.count)), seconds: 8)
+                store.setTidyNotice(key.space, L10n.lookup(String(format: "Auto-tidied %d tabs", answer.request.tabs.count)), seconds: 8)
             }
         case .failure(let request):
             store.markTidied(key.space, tabIDs: request.tabIDs)

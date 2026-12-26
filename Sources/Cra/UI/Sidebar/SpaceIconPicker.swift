@@ -529,7 +529,7 @@ struct SpaceSymbolGrid: View {
                 Label(L10n.tr("All Symbols"), systemImage: "square.grid.2x2").tag(SFSymbolCatalog.Scope.all)
                 Divider()
                 ForEach(catalog.categories) { c in
-                    Label(L10n.tr(c.title), systemImage: c.icon).tag(SFSymbolCatalog.Scope.category(c.id))
+                    Label(L10n.lookup(c.title), systemImage: c.icon).tag(SFSymbolCatalog.Scope.category(c.id))
                 }
             }
             .pickerStyle(.inline)

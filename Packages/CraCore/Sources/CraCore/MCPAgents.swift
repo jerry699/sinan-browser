@@ -244,6 +244,7 @@ public struct MCPSettings: Codable, Equatable, Sendable {
             off.insert("browser_headers")
         }
         if !allowsHistory { off.insert("history_search") }
+        if !allowsUploads { off.insert("page_upload") }
         if !allowsRepl { off.insert("browser_repl") }
         return off
     }

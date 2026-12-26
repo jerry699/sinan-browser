@@ -562,7 +562,7 @@ final class RiseHomeView: HomeDesignView {
         let menu = NSMenu()
         menu.autoenablesItems = false
         for e in HomeExtra.allCases where !(e == .sites && extras.isPrivate) {
-            let item = NSMenuItem(title: L10n.tr(e.title), action: #selector(toggleExtra(_:)), keyEquivalent: "")
+            let item = NSMenuItem(title: L10n.lookup(e.title), action: #selector(toggleExtra(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = e.rawValue
             item.state = extras.choices.shows(e) ? .on : .off
@@ -1331,15 +1331,15 @@ extension RiseHomeView {
     fileprivate func gatherExtras() {
         extras = host?.designExtras() ?? HomeExtrasData()
         let on = extras.choices
-        greetingLabel.stringValue = L10n.tr(extras.greeting)
+        greetingLabel.stringValue = L10n.lookup(extras.greeting)
         spaceLabel.stringValue = extras.spaceTitle
         greetingLabel.isHidden = !on.greeting
         spaceLabel.isHidden = !on.greeting || extras.spaceTitle.isEmpty
-        whatsNewLine.show(text: L10n.tr("Cra %@ is here", extras.whatsNewVersion ?? ""), link: L10n.tr(HomeWhatsNew.seeLabel))
+        whatsNewLine.show(text: L10n.tr("Cra \(extras.whatsNewVersion ?? "") is here"), link: L10n.lookup(HomeWhatsNew.seeLabel))
         whatsNewLine.isHidden = !(on.whatsNew && extras.whatsNew != nil)
         defaultBar.show(extras.defaultBar)
         defaultBar.isHidden = extras.defaultBar == .none
-        if let t = extras.tip { tipLabel.show(keys: t.keys, text: L10n.tr(t.text)) }
+        if let t = extras.tip { tipLabel.show(keys: t.keys, text: L10n.lookup(t.text)) }
         // The bar takes the foot while it asks; the tip comes back after.
         tipLabel.isHidden = extras.tip == nil || !defaultBar.isHidden
         restyleExtras()

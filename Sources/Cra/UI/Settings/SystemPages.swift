@@ -61,7 +61,7 @@ struct SystemAboutPage: View {
                                  detail: L10n.tr("New gets each version first. Stable gets it once it has held up."),
                                  trailing: {
                                      Picker(L10n.tr("Update channel"), selection: $updater.channel) {
-                                         ForEach(UpdateChannel.allCases, id: \.self) { Text(L10n.tr($0.title)).tag($0) }
+                                         ForEach(UpdateChannel.allCases, id: \.self) { Text(L10n.lookup($0.title)).tag($0) }
                                      }
                                      .labelsHidden().fixedSize()
                                      .disabled(!updater.isAvailable)

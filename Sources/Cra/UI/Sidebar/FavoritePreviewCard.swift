@@ -710,7 +710,7 @@ private struct GmailPreviewView: View {
     private var empty: some View {
         CardStyle.card(
             VStack(spacing: -2) {
-                Text(L10n.tr(GmailPreview.emptyText)).font(.system(size: 13)).multilineTextAlignment(.center)
+                Text(L10n.lookup(GmailPreview.emptyText)).font(.system(size: 13)).multilineTextAlignment(.center)
                 Text("🍃").font(.system(size: 14))
             }
             .foregroundStyle(CardStyle.muted)

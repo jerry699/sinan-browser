@@ -192,6 +192,13 @@ enum PageEngines {
                 guard let result, let answer = try? JSONSerialization.jsonObject(with: Data(result.utf8)) as? [String: Any],
                       let encoded = answer["history"] as? String, let state = Data(base64Encoded: encoded), !state.isEmpty,
                       let url = answer["url"] as? String else { return reply(nil) }
+                // 司南（fork）P5 修复 (2026-11-15): a cra:// page's state (the user's Settings tab) crashed
+                // Cra.restoreHistory in the renderer on the next launch — only http(s) pages
+                // get a saved back/forward list.
+                guard url.lowercased().hasPrefix("http") else {
+                    CraLog.note("PageHistory: not saving a non-http state (\(url.prefix(40)))")
+                    return reply(nil)
+                }
                 reply(PageHistory(engine: .chromium, url: url, state: state, index: answer["index"] as? Int ?? 0, savedAt: now()))
             }
         }

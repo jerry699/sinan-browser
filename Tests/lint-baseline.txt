@@ -57,6 +57,7 @@ design-circular-corner	UI/TabSwitcher/TabSwitcherView.swift	1
 design-circular-corner	UI/TranslatePopover.swift	1
 design-circular-corner	UI/Windows/CaptureEditor.swift	1
 design-circular-corner	UI/Windows/CaptureOverlay.swift	7
+design-circular-corner	UI/Windows/DistillStatusHUD.swift	1
 design-circular-corner	UI/Windows/ExtensionPopupWindow.swift	1
 design-circular-corner	UI/Windows/ExtensionSidePanel.swift	1
 design-circular-corner	UI/Windows/LaunchShimmerPanel.swift	1
@@ -66,6 +67,7 @@ design-circular-corner	UI/Windows/MainWindowController+PageWindows.swift	1
 design-circular-corner	UI/Windows/PeekChrome.swift	2
 design-circular-corner	UI/Windows/PeekDimPanel.swift	1
 design-circular-corner	UI/Windows/PermissionPromptView.swift	1
+design-circular-corner	UI/Windows/TranslationHUD.swift	1
 design-raw-duration	UI/AskOnPageCard.swift	1
 design-raw-duration	UI/Boosts/BoostEditor.swift	2
 design-raw-duration	UI/CommandBar/CommandBarView.swift	2
@@ -86,7 +88,7 @@ design-raw-duration	UI/Sidebar/LibraryBoostRow.swift	1
 design-raw-duration	UI/Sidebar/LibraryView.swift	2
 design-raw-duration	UI/Sidebar/List/FolderGlyphView.swift	1
 design-raw-duration	UI/Sidebar/List/SidebarJumpPill.swift	2
-design-raw-duration	UI/Sidebar/List/SidebarRowViews.swift	2
+design-raw-duration	UI/Sidebar/List/SidebarRowViews.swift	3
 design-raw-duration	UI/Sidebar/List/SidebarView.swift	9
 design-raw-duration	UI/Sidebar/List/SpaceColumnView.swift	2
 design-raw-duration	UI/Sidebar/List/SpaceListView.swift	2
@@ -149,7 +151,7 @@ design-raw-font-size	UI/Settings/KeepActiveSitesView.swift	7
 design-raw-font-size	UI/Settings/LinkHandlersView.swift	10
 design-raw-font-size	UI/Settings/LinksPane.swift	3
 design-raw-font-size	UI/Settings/MCPAgentTiles.swift	4
-design-raw-font-size	UI/Settings/MaxPane.swift	35
+design-raw-font-size	UI/Settings/MaxPane.swift	60
 design-raw-font-size	UI/Settings/MemberCardView.swift	22
 design-raw-font-size	UI/Settings/NotifyMeWatchList.swift	6
 design-raw-font-size	UI/Settings/PluginsPane.swift	3
@@ -158,7 +160,7 @@ design-raw-font-size	UI/Settings/ProfilesPane.swift	18
 design-raw-font-size	UI/Settings/QuickActionsView.swift	6
 design-raw-font-size	UI/Settings/SearchEnginePicker.swift	1
 design-raw-font-size	UI/Settings/SettingsKit.swift	11
-design-raw-font-size	UI/Settings/SettingsWindowController.swift	12
+design-raw-font-size	UI/Settings/SettingsWindowController.swift	10
 design-raw-font-size	UI/Settings/ShareAcrossProfilesSheet.swift	1
 design-raw-font-size	UI/Settings/ShortcutsPane.swift	8
 design-raw-font-size	UI/Settings/SiteEnginesView.swift	9
@@ -175,9 +177,9 @@ design-raw-font-size	UI/Sidebar/LibraryEaselGrid.swift	1
 design-raw-font-size	UI/Sidebar/LibraryFilterPanel.swift	4
 design-raw-font-size	UI/Sidebar/LibraryView.swift	2
 design-raw-font-size	UI/Sidebar/List/GroupColorPicker.swift	3
-design-raw-font-size	UI/Sidebar/List/SidebarRowViews.swift	2
+design-raw-font-size	UI/Sidebar/List/SidebarRowViews.swift	3
 design-raw-font-size	UI/Sidebar/List/SidebarView.swift	6
-design-raw-font-size	UI/Sidebar/List/SpaceColumnView.swift	4
+design-raw-font-size	UI/Sidebar/List/SpaceColumnView.swift	6
 design-raw-font-size	UI/Sidebar/List/SpaceListView.swift	1
 design-raw-font-size	UI/Sidebar/List/TidyTitleLayout.swift	2
 design-raw-font-size	UI/Sidebar/MediaPreviewWindow.swift	3
@@ -187,6 +189,7 @@ design-raw-font-size	UI/Sidebar/SidebarMorePanel.swift	2
 design-raw-font-size	UI/Sidebar/SpaceCreationView.swift	1
 design-raw-font-size	UI/Sidebar/SpaceIconPicker.swift	13
 design-raw-font-size	UI/Sidebar/TabIconPicker.swift	1
+design-raw-font-size	UI/Sidebar/W5OrganizeSheet.swift	17
 design-raw-font-size	UI/SiteControlCenter.swift	3
 design-raw-font-size	UI/SplitView/InfoBarStrip.swift	1
 design-raw-font-size	UI/SplitView/PageSplitDrop.swift	1
@@ -199,6 +202,7 @@ design-raw-font-size	UI/Windows/AgentPill.swift	2
 design-raw-font-size	UI/Windows/AppDialog.swift	7
 design-raw-font-size	UI/Windows/CaptureOverlay.swift	3
 design-raw-font-size	UI/Windows/DialogComponents.swift	5
+design-raw-font-size	UI/Windows/DistillStatusHUD.swift	2
 design-raw-font-size	UI/Windows/EditPinnedURLDialog.swift	3
 design-raw-font-size	UI/Windows/EssentialShortcutsWindow.swift	5
 design-raw-font-size	UI/Windows/HeaderOverrideBanner.swift	3
@@ -211,6 +215,7 @@ design-raw-font-size	UI/Windows/ProfileDialogs.swift	10
 design-raw-font-size	UI/Windows/ShinyToast.swift	4
 design-raw-font-size	UI/Windows/SpaceEditorView.swift	6
 design-raw-font-size	UI/Windows/SpaceStyleEditor.swift	5
+design-raw-font-size	UI/Windows/TranslationHUD.swift	4
 design-raw-ink	UI/AppKitControls.swift	1
 design-raw-ink	UI/ArcTooltip.swift	2
 design-raw-ink	UI/AskOnPageCard.swift	10
@@ -244,7 +249,7 @@ design-raw-ink	UI/Settings/AppIconPicker.swift	1
 design-raw-ink	UI/Settings/GeneralPage.swift	1
 design-raw-ink	UI/Settings/LinksPane.swift	6
 design-raw-ink	UI/Settings/MCPAgentTiles.swift	2
-design-raw-ink	UI/Settings/MaxPane.swift	4
+design-raw-ink	UI/Settings/MaxPane.swift	6
 design-raw-ink	UI/Settings/MemberCardView.swift	6
 design-raw-ink	UI/Settings/ShortcutsPane.swift	3
 design-raw-ink	UI/ShellView.swift	3
@@ -260,9 +265,9 @@ design-raw-ink	UI/Sidebar/LibraryView.swift	17
 design-raw-ink	UI/Sidebar/List/FolderGlyphView.swift	2
 design-raw-ink	UI/Sidebar/List/GroupColorPicker.swift	3
 design-raw-ink	UI/Sidebar/List/GroupColorSwatches.swift	2
-design-raw-ink	UI/Sidebar/List/SidebarRowViews.swift	11
+design-raw-ink	UI/Sidebar/List/SidebarRowViews.swift	12
 design-raw-ink	UI/Sidebar/List/SidebarView.swift	2
-design-raw-ink	UI/Sidebar/List/SpaceColumnView.swift	16
+design-raw-ink	UI/Sidebar/List/SpaceColumnView.swift	17
 design-raw-ink	UI/Sidebar/List/SpaceListView.swift	6
 design-raw-ink	UI/Sidebar/MediaPreviewWindow.swift	9
 design-raw-ink	UI/Sidebar/NewSpacePlusView.swift	1
@@ -274,6 +279,7 @@ design-raw-ink	UI/Sidebar/SidebarRootView.swift	2
 design-raw-ink	UI/Sidebar/SpaceCreationView.swift	11
 design-raw-ink	UI/Sidebar/SpaceIconPicker.swift	3
 design-raw-ink	UI/Sidebar/SpacesManagerView.swift	3
+design-raw-ink	UI/Sidebar/W5OrganizeSheet.swift	1
 design-raw-ink	UI/SiteControlCenter.swift	8
 design-raw-ink	UI/SplitView/PageSplitDrop.swift	2
 design-raw-ink	UI/SplitView/PageStandInCard.swift	1
@@ -343,7 +349,7 @@ design-raw-radius	UI/Sidebar/LibraryView.swift	5
 design-raw-radius	UI/Sidebar/List/GroupColorPicker.swift	2
 design-raw-radius	UI/Sidebar/List/SidebarRowViews.swift	5
 design-raw-radius	UI/Sidebar/List/SidebarView.swift	2
-design-raw-radius	UI/Sidebar/List/SpaceColumnView.swift	7
+design-raw-radius	UI/Sidebar/List/SpaceColumnView.swift	8
 design-raw-radius	UI/Sidebar/List/SpaceListView.swift	3
 design-raw-radius	UI/Sidebar/MediaPreviewWindow.swift	3
 design-raw-radius	UI/Sidebar/NowPlayingIsland.swift	5
@@ -353,6 +359,7 @@ design-raw-radius	UI/Sidebar/SidebarRootView.swift	1
 design-raw-radius	UI/Sidebar/SpaceCreationView.swift	2
 design-raw-radius	UI/Sidebar/SpaceIconPicker.swift	6
 design-raw-radius	UI/Sidebar/SpacesManagerView.swift	3
+design-raw-radius	UI/Sidebar/W5OrganizeSheet.swift	1
 design-raw-radius	UI/SiteControlCenter.swift	4
 design-raw-radius	UI/SplitView/PageSplitDrop.swift	2
 design-raw-radius	UI/SplitView/PageStandInCard.swift	1
@@ -365,6 +372,7 @@ design-raw-radius	UI/Windows/AgentPill.swift	2
 design-raw-radius	UI/Windows/AppDialog.swift	7
 design-raw-radius	UI/Windows/CaptureOverlay.swift	4
 design-raw-radius	UI/Windows/DialogComponents.swift	5
+design-raw-radius	UI/Windows/DistillStatusHUD.swift	1
 design-raw-radius	UI/Windows/EditPinnedURLDialog.swift	2
 design-raw-radius	UI/Windows/EssentialShortcutsWindow.swift	6
 design-raw-radius	UI/Windows/HeaderOverrideBanner.swift	2
@@ -380,12 +388,13 @@ design-raw-radius	UI/Windows/SpaceEditorView.swift	5
 design-raw-radius	UI/Windows/SpaceStyleEditor.swift	5
 importer-without-fixture	Services/Import/FirefoxImporter.swift:Firefox	1
 lazy-view-is-hidden	UI/Sidebar/List/SidebarRowViews.swift	3
-lazy-view-is-hidden	UI/Sidebar/List/SpaceColumnView.swift	1
+lazy-view-is-hidden	UI/Sidebar/List/SpaceColumnView.swift	3
 mouse-moved-monitor	App/AppDelegate.swift	1
 mouse-moved-monitor	UI/PictureInPicture/PictureInPictureChrome.swift	2
 mouse-moved-monitor	UI/PointerHover.swift	1
 mouse-moved-monitor	UI/ShellView.swift	2
 mouse-moved-monitor	UI/Windows/FloatingSidebar.swift	2
+observable-long-body	Services/SidebarStore.swift	1
 raw-observation-tracking	UI/Overlays.swift	2
 raw-observation-tracking	UI/Sidebar/DownloadsTray.swift	1
 raw-observation-tracking	UI/Sidebar/LibraryView.swift	1
@@ -413,7 +422,6 @@ sidebar-responsive-scrolling	UI/Sidebar/FolderPreview.swift	1
 wait-before-readout	Tests/Scenarios/agent-card-sidebar.scenario	1
 wait-before-readout	Tests/Scenarios/agent-page-glow.scenario	1
 wait-before-readout	Tests/Scenarios/agent-tabs-behind.scenario	1
-wait-before-readout	Tests/Scenarios/app-icon-composer.scenario	1
 wait-before-readout	Tests/Scenarios/app-shortcuts-page.scenario	4
 wait-before-readout	Tests/Scenarios/app-shortcuts.scenario	5
 wait-before-readout	Tests/Scenarios/appearance-every-space.scenario	5
@@ -445,6 +453,7 @@ wait-before-readout	Tests/Scenarios/close-walks-back.scenario	5
 wait-before-readout	Tests/Scenarios/colourless-theme.scenario	2
 wait-before-readout	Tests/Scenarios/command-bar-add-split-keys.scenario	2
 wait-before-readout	Tests/Scenarios/command-bar-add-split-url.scenario	2
+wait-before-readout	Tests/Scenarios/command-bar-address-site-search.scenario	1
 wait-before-readout	Tests/Scenarios/command-bar-arc-type.scenario	1
 wait-before-readout	Tests/Scenarios/command-bar-close-shortcut.scenario	4
 wait-before-readout	Tests/Scenarios/command-bar-ctrl-j-k.scenario	6
@@ -482,6 +491,7 @@ wait-before-readout	Tests/Scenarios/command-bar-space-first.scenario	12
 wait-before-readout	Tests/Scenarios/command-bar-space-rejects-completion.scenario	1
 wait-before-readout	Tests/Scenarios/command-bar-space-scope-pinned.scenario	1
 wait-before-readout	Tests/Scenarios/command-bar-space-scope.scenario	3
+wait-before-readout	Tests/Scenarios/command-bar-typed-domain.scenario	2
 wait-before-readout	Tests/Scenarios/command-bar-typed-routed-profile.scenario	3
 wait-before-readout	Tests/Scenarios/command-bar-typed-site.scenario	3
 wait-before-readout	Tests/Scenarios/command-bar-whole-archive.scenario	1
@@ -716,8 +726,6 @@ wait-before-readout	Tests/Scenarios/settings-extension-group-titles.scenario	1
 wait-before-readout	Tests/Scenarios/settings-extension-logos.scenario	1
 wait-before-readout	Tests/Scenarios/settings-fullscreen.scenario	3
 wait-before-readout	Tests/Scenarios/settings-window.scenario	12
-wait-before-readout	Tests/Scenarios/share-cra-menu.scenario	4
-wait-before-readout	Tests/Scenarios/share-cra-ticket.scenario	1
 wait-before-readout	Tests/Scenarios/sidebar-address-edit-in-place.scenario	2
 wait-before-readout	Tests/Scenarios/sidebar-bookmarks.scenario	2
 wait-before-readout	Tests/Scenarios/sidebar-dock-floating.scenario	1

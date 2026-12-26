@@ -307,7 +307,7 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>other</key>
-			<string>問題の修正に役立てるため、%lld件のクラッシュレポートを送信しますか? レポートには、クラッシュしたときにCraが何をしていたかが記録されています。訪れたサイトや、あなたやこのMacを特定できる情報は含まれません。</string>
+			<string>問題の修正に役立てるため、%lld件のクラッシュレポートを送信しますか? レポートには、クラッシュしたときに司南が何をしていたかが記録されています。訪れたサイトや、あなたやこのMacを特定できる情報は含まれません。</string>
 		</dict>
 	</dict>
 	<key>%lld tabs haven’t been touched in a while</key>

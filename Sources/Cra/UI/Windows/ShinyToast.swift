@@ -338,14 +338,12 @@ final class ShinyToast {
     /// Lays out what show(…) was given at the top right of `page` in `window`, cut to the window when the toast is
     /// wider (ToastPlacement), its text then ending in "…".
     private func layOut(page: NSRect, in window: NSWindow, colors: Colors) {
-        // 司南（fork）：屏幕上的文案过一遍译文；`text`、`keyCap` 和按钮标题本身不变——
-        // cra://debug?toastShown 读到的、以及 WindowFullscreenEscape 比较的 keyCap.after，仍是原文。
-        // 英文界面下 tr 原样返回。
-        let text = L10n.toast(self.text)
-        let keyCap = self.keyCap.map { (keys: $0.keys, after: L10n.toast($0.after)) }
-        let action = self.action.map { $0.withTitle(L10n.toast($0.title)) }
-        let second = self.second.map { $0.withTitle(L10n.toast($0.title)) }
-        let accessory = self.accessory.map { $0.withTitle(L10n.toast($0.title)) }
+        // The words arrive translated (Discussion #240: CraCore's toasts go through L10n where they are made).
+        let text = self.text
+        let keyCap = self.keyCap
+        let action = self.action
+        let second = self.second
+        let accessory = self.accessory
         let closeRoom = persistent ? Self.closeGap + Self.closeSize : 0
         let glyph = action?.symbol
         let measure = { (t: String, f: NSFont) in ceil((t as NSString).size(withAttributes: [.font: f]).width) }

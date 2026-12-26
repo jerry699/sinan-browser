@@ -538,6 +538,13 @@ extension AppDelegate {
             CraLog.note("system looks \(label): browser=\(looks.browser) dock=\(looks.dock) loginItem=\(looks.loginItem)")
             return true
         }
+        // systemLooksSince=<label> (司南 fork): how many looks since the previous systemLooksSince readout — opening
+        // the app menu looks up nothing on the main thread, so validating it moves no count.
+        if let label = dict["systemLooksSince"] {
+            let since = SystemIntegration.shared.looksSinceMark()
+            CraLog.note("system looks since \(label): browser=\(since.browser) dock=\(since.dock) loginItem=\(since.loginItem)")
+            return true
+        }
         // systemLooksOnMain=<label>: how many of the Dock's and the login item's looks ran on the main thread; Cra coming
         // forward makes them off it (Discord, nyx: ⌘Tab back to Cra took about a second).
         if let label = dict["systemLooksOnMain"] {

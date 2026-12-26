@@ -36,13 +36,13 @@ public struct Boost: Codable, Equatable, Identifiable, Sendable {
         public var title: String {
             switch self {
             // zh: 保持原样
-            case .none: "As Is"
+            case .none: L10n.tr("As Is")
             // zh: 全部大写
-            case .upper: "UPPERCASE"
+            case .upper: L10n.tr("UPPERCASE")
             // zh: 全部小写
-            case .lower: "lowercase"
+            case .lower: L10n.tr("lowercase")
             // zh: 首字母大写
-            case .capitalize: "Title Case"
+            case .capitalize: L10n.tr("Title Case")
             }
         }
     }

@@ -28,29 +28,18 @@ struct IconPane: View {
                     VStack(alignment: .leading, spacing: 0) {
                         SettingsHeader(L10n.tr("Icon")).padding(.top, 10).padding(.leading, 6)
                         IconTileRow {
-                            ForEach(shippedIcons, id: \.self) { id in
-                                // 司南（fork）：默认图标是随包的印章（AppIcon.icns），不是上游的 Segments 图。
-                                let own = id == AppIconManager.defaultID
-                                let name = own ? L10n.tr("Sinan") : (AppIconManager.name(of: id) ?? id)
-                                IconTile(name: name, label: L10n.tr("%@ icon", name),
-                                         image: own ? (seal ?? icons.picture(for: id)) : icons.picture(for: id), selected: current == id) { icons.select(id) }
-                            }
+                            // 司南（fork）：图标页只列随包的印章（AppIcon.icns 的图）和"你自己的图标"。上游的
+                            // 标记×背景组合与现成图标包画的是上游的 C，是上游的品牌，不在司南里列出（fork 的构建也不随包
+                            // 带它们的图）；以前选过的仍被识别，预览照旧，点印章即可换回。
+                            IconTile(name: L10n.tr("Sinan"), label: L10n.tr("Sinan icon"),
+                                     image: seal ?? icons.picture(for: AppIconManager.defaultID),
+                                     selected: current == AppIconManager.defaultID) { icons.select(AppIconManager.defaultID) }
                         }
                     }
                 }
             }
             if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26 {
                 SettingsFootnote(L10n.tr("The tiles show the default icon style; the preview follows System Settings ▸ Appearance."))
-            }
-
-            SettingsHeader(L10n.tr("Ready-made")).padding(.top, 14)
-            SettingsCard {
-                IconTileRow {
-                    ForEach(AppIconManager.readyMade) { option in
-                        IconTile(name: option.name, label: L10n.tr("\(option.name) app icon"), image: icons.picture(for: option.id),
-                                 selected: current == option.id) { icons.select(option.id) }
-                    }
-                }
             }
 
             SettingsHeader(L10n.tr("Your own")).padding(.top, 14)
@@ -200,11 +189,10 @@ private struct TileFlow: Layout {
     }
 }
 
-/// 司南（fork）：随包发布的「标志 + 底色」图标只有这五个。build.sh 不跑上游的合成管线
+/// 司南（fork）：图标页只列随包的印章和"你自己的图标"。build.sh 不跑上游的合成管线
 /// （scripts/make-layered-app-icons.py；本机没有 Xcode 26 的 ictool，编出来的也是 Cra 的图），
-/// 只拷贝已提交的图片，所以上面不列上游的「标志 × 底色」两行——其余 31 种组合没有图片，
-/// 只会是一排点了没反应的虚线占位块。要给印章配更多底色，得先给 fork 接上出图的那一步。
-private let shippedIcons = ["segments", "midnight", "mono", "violet", "original"]
+/// 只拷贝已提交的图片，所以上游的「标志 × 底色」两行和「预设」图标包都不列——它们画的是上游的 C，
+/// 多数组合在包里也没有图片，只会是一排点了没反应的虚线占位块。
 
 /// For cra://debug?settingsIconTiles=<label>: how many mark, background and ready-made tiles Settings ▸ Icon lays out,
 /// and how many lie past the edge of the Settings window, where nobody can see or click them (PR #1410). Each tile

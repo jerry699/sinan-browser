@@ -536,7 +536,7 @@ class CoreAndShownGuardrails(unittest.TestCase):
             finally:
                 l10n.ENGLISH_LIST, l10n.plain_files, l10n.mac_files, l10n.core_files = saved
         self.assertEqual(len(problems), 1)
-        self.assertIn("wrap user-facing text in L10n.tr(…)", problems[0])
+        self.assertIn("wrap user-facing text in L10n.lookup(…)", problems[0])
         self.assertIn("only list non-UI text that nobody reads", problems[0])
 
 

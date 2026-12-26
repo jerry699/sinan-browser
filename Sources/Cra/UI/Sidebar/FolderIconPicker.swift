@@ -54,7 +54,7 @@ struct FolderIconPicker: View {
     /// Arc's glyphs are the folder's own artwork; every other cell is an SF Symbol.
     private static func artwork(_ id: String) -> (image: NSImage, title: String)? {
         guard case .arc(let symbol)? = FolderIconPick(pickerID: id) else { return nil }
-        return (symbol.image, L10n.tr(symbol.title))
+        return (symbol.image, L10n.lookup(symbol.title))
     }
 
     @MainActor

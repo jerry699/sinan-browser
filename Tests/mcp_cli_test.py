@@ -314,10 +314,9 @@ with tempfile.TemporaryDirectory(prefix="cra-mcp-cli-", dir="/tmp") as folder:
     except BrokenPipeError:
         saw_broken_pipe = True
     finally:
-        try:
-            proc.stdin.close()
-        except BrokenPipeError:
-            pass
+        pass
+    # 司南（fork）：stdin 留给 communicate() 去 flush 和关——它只吞 BrokenPipeError。先手动 close() 再 communicate()，
+    # 在本机的 Python 3.12.11 上会撞上 "flush of closed file"（ValueError）。
     _, err_bytes = proc.communicate(timeout=15)
     assert proc.returncode == 2 and b"over 1 MB" in err_bytes, (proc.returncode, err_bytes)
     assert saw_broken_pipe and written < 8 * LIMIT, (saw_broken_pipe, written)

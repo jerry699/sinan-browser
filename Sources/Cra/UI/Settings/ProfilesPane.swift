@@ -213,7 +213,7 @@ struct ProfilesPane: View {
                 Image(systemName: page.symbol).font(.system(size: 12)).foregroundStyle(.white)
                     .frame(width: 24, height: 24)
                     .background(RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(page.color))
-                Text(L10n.tr(page.title)).font(.system(size: 13))
+                Text(L10n.lookup(page.title)).font(.system(size: 13))
                 Spacer(minLength: 8)
                 Image(systemName: "arrow.right").font(.system(size: 11)).foregroundStyle(Color.settingsAccent)
             }
@@ -269,7 +269,7 @@ struct ProfilesPane: View {
             set: { store.settings.setNewDocumentApp($0, profileID: profileID) })
         return Picker(L10n.tr("Default Document App"), selection: app) {
             Text("——").tag(NewDocumentApp?.none)
-            ForEach(NewDocumentApp.allCases) { Text(L10n.tr($0.name)).tag(NewDocumentApp?.some($0)) }
+            ForEach(NewDocumentApp.allCases) { Text(L10n.lookup($0.name)).tag(NewDocumentApp?.some($0)) }
         }
         .labelsHidden()
         .fixedSize()

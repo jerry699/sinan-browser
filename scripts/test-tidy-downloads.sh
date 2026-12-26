@@ -10,10 +10,12 @@ xcrun swiftc -swift-version 5 -parse-as-library -emit-module -emit-object -modul
 xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} -I "$TEST_DIR" "$TEST_DIR/CraEngine.o" \
   "${CRACORE[@]}" Sources/Cra/Perf/Perf.swift \
   Sources/Cra/Services/Import/*.swift \
-  Sources/Cra/App/L10n.swift Sources/Cra/Services/SidebarStore.swift Sources/Cra/Services/SidebarIntegrity.swift Sources/Cra/Services/Persistence.swift \
+  Sources/Cra/Services/SidebarStore.swift Sources/Cra/Services/SidebarIntegrity.swift Sources/Cra/Services/Persistence.swift \
   Sources/Cra/Services/SettingsSyncService.swift Sources/Cra/Services/CloudSyncMirror.swift Sources/Cra/Services/CloudSyncTransport.swift Sources/Cra/Services/EaselFolder.swift Sources/Cra/Services/BundleDirectory.swift \
   Sources/Cra/Services/FaviconCache.swift Sources/Cra/Services/SafeStorage.swift Sources/Cra/App/EngineFramework.swift \
   Sources/Cra/Services/CraLog.swift Sources/Cra/Services/Scheduler.swift \
+  Sources/Cra/Services/MaxLocal.swift Sources/Cra/Services/LocalRuntime.swift Sources/Cra/Services/MaxProvider.swift Sources/Cra/Services/ModelDownloader.swift \
+  Sources/Cra/Services/WhisperService.swift \
   Sources/Cra/Services/TidyDownloadsService.swift Sources/Cra/Services/TidyDownloadFiles.swift Sources/Cra/Services/TidyTabsService.swift Sources/Cra/Services/TidyGroupNamesService.swift Sources/Cra/Services/TidyTabsModel.swift Sources/Cra/Services/LanguageModelFailure.swift \
   Sources/Cra/Services/DownloadHistory.swift Sources/Cra/Services/DownloadDestinations.swift \
   Tests/Support/TidyDownloadsHistory.swift Tests/Support/ManualScheduler.swift Tests/TidyDownloadsServiceTests.swift -o "$TEST_DIR/tidy-downloads-tests"

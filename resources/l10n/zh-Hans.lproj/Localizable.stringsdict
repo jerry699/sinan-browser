@@ -181,7 +181,7 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>other</key>
-			<string>Cra 刚刚拦截了 %lld 个跟踪器</string>
+			<string>司南 刚刚拦截了 %lld 个跟踪器</string>
 		</dict>
 	</dict>
 	<key>Cra scrubbed %lld trackers</key>
@@ -195,7 +195,7 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>other</key>
-			<string>Cra 已清除 %lld 个跟踪器</string>
+			<string>司南 已清除 %lld 个跟踪器</string>
 		</dict>
 	</dict>
 	<key>Import %lld Extensions</key>
@@ -265,7 +265,7 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>other</key>
-			<string>发送 %lld 份崩溃报告以帮助修复问题？报告会说明 Cra 崩溃时正在执行的操作，绝不包含你访问的网站，也不会包含可识别你或此 Mac 的信息。</string>
+			<string>发送 %lld 份崩溃报告以帮助修复问题？报告会说明 司南 崩溃时正在执行的操作，绝不包含你访问的网站，也不会包含可识别你或此 Mac 的信息。</string>
 		</dict>
 	</dict>
 	<key>YEARS</key>
@@ -517,7 +517,7 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>other</key>
-			<string>Cra 曾卡死 1 秒及以上共 %lld 次</string>
+			<string>司南 曾卡死 1 秒及以上共 %lld 次</string>
 		</dict>
 	</dict>
 	<key>Cra put %lld tabs to sleep that used too much memory</key>
@@ -531,7 +531,7 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>other</key>
-			<string>Cra 已将 %lld 个内存占用过高的标签页设为休眠</string>
+			<string>司南 已将 %lld 个内存占用过高的标签页设为休眠</string>
 		</dict>
 	</dict>
 	<key>Tab sleeping has %lld tabs asleep.</key>

@@ -38,8 +38,8 @@ struct SyncSection: View {
         SettingsFeatureCard {
             SettingsPlainRow(SettingsTab.syncSwitch,
                                detail: sync.iCloudAvailable
-                                   ? L10n.tr((sync.cloudAvailability ?? .documents).switchDetail)
-                                   : L10n.tr(sync.cloudAvailability?.reason ?? iCloudUnavailableReason),
+                                   ? L10n.lookup((sync.cloudAvailability ?? .documents).switchDetail)
+                                   : L10n.lookup(sync.cloudAvailability?.reason ?? iCloudUnavailableReason),
                                trailing: {
                 Toggle(SettingsTab.syncSwitch, isOn: Binding(get: { sync.location == .iCloud }, set: { on in on ? enableICloud() : sync.disable() }))
                     .settingsSwitch().labelsHidden()
@@ -59,7 +59,7 @@ struct SyncSection: View {
             }) {
                 // Wraps like the detail above it: one line cut "The signed rele…" at the window's width.
                 if let note = sync.cloudKitSwitch.note {
-                    Text(L10n.tr(note)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(L10n.lookup(note)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             if case .folder(let path)? = sync.location {
@@ -105,14 +105,14 @@ struct SyncSection: View {
                     .disabled(sync.transferring)
             }
         }
-        SettingsFootnote(notice.map(L10n.tr) ?? L10n.tr("Spaces, tabs, settings and shortcuts sync. Logins and history stay on each Mac."))
+        SettingsFootnote(notice.map(L10n.lookup) ?? L10n.tr("Spaces, tabs, settings and shortcuts sync. Logins and history stay on each Mac."))
     }
 
     static let appleAccountSettings = URL(string: "x-apple.systempreferences:com.apple.systempreferences.AppleIDSettings")!
 
     /// With iCloud Drive off, it points at Sync through CloudKit when that could turn on.
     private var iCloudUnavailableReason: String {
-        L10n.tr(sync.cloudKitSwitch.unavailableLine(hasIdentity: FileManager.default.ubiquityIdentityToken != nil))
+        L10n.lookup(sync.cloudKitSwitch.unavailableLine(hasIdentity: FileManager.default.ubiquityIdentityToken != nil))
     }
 
     private var status: String {

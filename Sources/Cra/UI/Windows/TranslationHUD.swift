@@ -87,9 +87,9 @@ enum TranslationHUD {
         case (.some(let t), _):
             mainText = t; mainFont = resultFont; mainColor = .labelColor
         case (nil, true):
-            mainText = "翻译失败——本地模型没有给出译文"; mainFont = statusFont; mainColor = .secondaryLabelColor
+            mainText = L10n.tr("Translation failed — the local model gave no translation"); mainFont = statusFont; mainColor = .secondaryLabelColor
         case (nil, false):
-            mainText = "正在翻译…"; mainFont = statusFont; mainColor = .tertiaryLabelColor
+            mainText = L10n.tr("Translating…"); mainFont = statusFont; mainColor = .tertiaryLabelColor
         }
         let textHeight = ceil((mainText as NSString).boundingRect(
             with: NSSize(width: width - 36, height: .greatestFiniteMagnitude),
@@ -132,9 +132,9 @@ enum TranslationHUD {
         originalLabel.maximumNumberOfLines = 2
         bubble.addSubview(originalLabel)
 
-        let hint = NSTextField(labelWithString: failed ? "点卡片外或按 Esc 关闭"
-                               : translation == nil ? "译文就绪后会自动替换这一行"
-                               : "点击卡片外关闭 · 译文已复制")
+        let hint = NSTextField(labelWithString: failed ? L10n.tr("Click outside the card or press Esc to close")
+                               : translation == nil ? L10n.tr("The translation replaces this line when it is ready")
+                               : L10n.tr("Click outside the card to close · Translation copied"))
         hint.frame = NSRect(x: 18, y: inner.minY + 6, width: width - 36, height: hintHeight)
         hint.font = NSFont.systemFont(ofSize: 10)
         hint.textColor = .tertiaryLabelColor

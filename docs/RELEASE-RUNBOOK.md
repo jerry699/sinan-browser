@@ -16,7 +16,7 @@
 - [ ] **`CRA_RELEASE=1` 必须带上**——不带会删掉 SUFeedURL，用户拿到的包完全没有自动更新（v0.3.00 差点中招，11-19 发现）
 - [ ] 跨架构构建带齐环境变量：`CRA_ARCH=arm64 CRA_LLAMA_BUILD=$PWD/vendor/llama.cpp/build-arm64 CRA_WHISPER_BUILD=$PWD/vendor/whisper.cpp/build-arm64`（arm64 静态库需先交叉编译：`-DCMAKE_OSX_ARCHITECTURES=arm64 -DGGML_NATIVE=OFF`）
 - [ ] 构建后核对 Info.plist 三样：版本号、SUFeedURL（指向 `jerry699/sinan-browser`）、CFBundleDisplayName=司南浏览器
-- [ ] `grep -r 'VictorKildahl.*appcast' scripts/` 应无结果（曾把 Intel 更新源指到上游 appcast——用户会升级成上游 Cra，11-19 抓出的大雷）
+- [ ] `grep -nE '(crabrowser|VictorKildahl)' scripts/build.sh scripts/appcast.sh scripts/release.sh scripts/delta-bases.sh` 应无结果（曾把 Intel 更新源指到上游 appcast——用户会升级成上游 Cra，11-19 抓出的大雷；12-26 合并又从上游带回一次。上游仓库已改名 crabrowser/cra，只搜 VictorKildahl 会漏检）
 
 ## 2. 图标与品牌资源
 

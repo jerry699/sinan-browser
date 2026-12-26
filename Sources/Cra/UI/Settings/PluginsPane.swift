@@ -74,7 +74,7 @@ struct PluginsPane: View {
                     let archive = try await Task.detached { try LiveFolderPluginArchive(url: url) }.value
                     let package = archive.package
                     var permissions = package.manifest.sessionOrigins.map { "• " + $0 }
-                    if package.manifest.sessionSetting != nil { permissions.append("• " + L10n.tr("The address you enter when you add its folder")) }
+                    if package.manifest.sessionSetting != nil { permissions.append(L10n.tr("• The address you enter when you add its folder")) }
                     // A plugin reads these sites signed in as you, and can pass what it read from one to
                     // another in an address: say so, since that is what the user is trusting it with.
                     let message = permissions.isEmpty

@@ -478,7 +478,7 @@ class HomeSiteControl: NSView {
         add(L10n.tr("Copy Link"), #selector(copyLink))
         menu.addItem(.separator())
         if onEdit != nil { add(L10n.tr("Edit…"), #selector(edit)) }
-        if onPin != nil { add(L10n.tr(pinned ? "Unpin from Home Page" : "Pin to Home Page"), #selector(pin)) }
+        if onPin != nil { add(L10n.lookup(pinned ? "Unpin from Home Page" : "Pin to Home Page"), #selector(pin)) }
         if onMove != nil {
             let room = canMove()
             add(L10n.tr("Move Left"), #selector(moveCardLeft), enabled: room.left)

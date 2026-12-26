@@ -83,7 +83,7 @@ struct PrivacyStep: View {
                           subtitle: L10n.tr("Cra works fully signed out. Your spaces, tabs and archive are plain files on your Mac."), c: c)
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(Self.rows) { view(of: $0) }
-                Link(destination: URL(string: SiteLinks.tagged("https://crabrowser.app/privacy", from: .privacy))!) {
+                Link(destination: URL(string: SiteLinks.tagged("https://github.com/jerry699/sinan-browser#-设计哲学", from: .privacy))!) {
                     Text(L10n.tr("\(L10nSlots.at(0)) about what Cra shares and what it never does."), slots: [Text(L10n.tr("Learn more")).underline()])
                         .font(.system(size: 12))
                         .foregroundStyle(c.body)

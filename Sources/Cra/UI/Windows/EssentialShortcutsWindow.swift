@@ -80,8 +80,8 @@ private struct EssentialShortcutsView: View {
                 }
                 HStack(alignment: .center, spacing: 12) {
                     VStack(alignment: .leading, spacing: 2.5) {
-                        Text(L10n.tr(row.title)).font(.system(size: 15)).foregroundStyle(.white)
-                        Text(L10n.tr(row.detail)).font(.system(size: 12)).foregroundStyle(.white.opacity(0.62)).lineLimit(1)
+                        Text(L10n.lookup(row.title)).font(.system(size: 15)).foregroundStyle(.white)
+                        Text(L10n.lookup(row.detail)).font(.system(size: 12)).foregroundStyle(.white.opacity(0.62)).lineLimit(1)
                     }
                     Spacer(minLength: 8)
                     HStack(spacing: 3) {

@@ -13,13 +13,13 @@
    digits. Boost, Easel, Little Window, Peek, Max, Zap and Air Traffic Control stay in English. */
 
 /* The menu bar: Cra, File and Edit */
-"Cra" = "Cra";
-"About Cra" = "Craについて";
-"Share Cra" = "Craを共有";
-"Hide Cra" = "Craを非表示";
+"Cra" = "司南";
+"About Cra" = "司南について";
+"Share Cra" = "司南を共有";
+"Hide Cra" = "司南を非表示";
 "Hide Others" = "ほかを非表示";
 "Show All" = "すべてを表示";
-"Quit Cra" = "Craを終了";
+"Quit Cra" = "司南を終了";
 "File" = "ファイル";
 "Edit" = "編集";
 "Undo" = "取り消す";
@@ -69,11 +69,11 @@
 "Zoom" = "拡大/縮小";
 "Bring All to Front" = "すべてを手前に移動";
 "Help" = "ヘルプ";
-"Cra Help" = "Craヘルプ";
+"Cra Help" = "司南ヘルプ";
 "Report an Issue…" = "問題を報告…";
-"Join the Cra Discord…" = "CraのDiscordに参加…";
-"Star Cra on GitHub" = "GitHubでCraにスターを付ける";
-"Support Cra…" = "Craを支援…";
+"Join the Cra Discord…" = "司南のDiscordに参加…";
+"Star Cra on GitHub" = "GitHubで司南にスターを付ける";
+"Support Cra…" = "司南を支援…";
 "Troubleshooting" = "トラブルシューティング";
 "Export Diagnostics…" = "診断情報を書き出す…";
 
@@ -214,8 +214,8 @@
 "Check for Updates…" = "アップデートを確認…";
 "Essential Keyboard Shortcuts" = "基本のキーボードショートカット";
 "Release Notes" = "リリースノート";
-"Reveal Cra Data" = "CraのデータをFinderに表示";
-"Copy Cra Info" = "Craの情報をコピー";
+"Reveal Cra Data" = "司南のデータをFinderに表示";
+"Copy Cra Info" = "司南の情報をコピー";
 
 /* What a command says when it is done */
 "Open a Page First" = "先にページを開いてください";
@@ -224,8 +224,8 @@
 "Copied URL as Markdown" = "URLをMarkdownとしてコピーしました";
 "Copied Folder URL" = "フォルダーのURLをコピーしました";
 "Copied %@ URL" = "%@のURLをコピーしました";
-"Copied Cra Info!" = "Craの情報をコピーしました";
-"Cra version copied to clipboard" = "Craのバージョンをクリップボードにコピーしました";
+"Copied Cra Info!" = "司南の情報をコピーしました";
+"Cra version copied to clipboard" = "司南のバージョンをクリップボードにコピーしました";
 "Nothing to Cast" = "キャストできるものがありません";
 "You need at least one space." = "スペースは少なくとも1つ必要です。";
 /* The key ⌘Z stands between these two. */
@@ -247,11 +247,11 @@
 "Create" = "作成";
 "Create %@" = "%@を作成";
 "Quit" = "終了";
-"Quit Cra?" = "Craを終了しますか?";
+"Quit Cra?" = "司南を終了しますか?";
 "Quit, and don’t ask again" = "終了し、次回から確認しない";
 "Downloads in progress" = "ダウンロード中";
-"There are downloads in progress. Closing the application will cancel them." = "ダウンロード中の項目があります。Craを終了すると、ダウンロードはキャンセルされます。";
-"Close Cra" = "Craを終了";
+"There are downloads in progress. Closing the application will cancel them." = "ダウンロード中の項目があります。司南を終了すると、ダウンロードはキャンセルされます。";
+"Close Cra" = "司南を終了";
 "Keep browsing" = "終了しない";
 "Delete your “%@” Space?" = "スペース“%@”を削除しますか?";
 "This will archive all the tabs and folders inside it." = "中のタブとフォルダーはすべてアーカイブされます。";
@@ -494,7 +494,7 @@
 "Containers" = "コンテナー";
 "Max" = "Max";
 "Agents" = "Agents";
-"About" = "Craについて";
+"About" = "司南について";
 "Environment" = "環境";
 "Reports" = "レポート";
 
@@ -522,8 +522,8 @@
 "Right-click the Home Page to add your own sites." = "ホームページを右クリックすると、好きなサイトを追加できます。";
 "Browsing" = "閲覧";
 "Default browser" = "デフォルトのブラウザー";
-"Links you click in other apps open in Cra." = "ほかのアプリでクリックしたリンクはCraで開きます。";
-"Links you click in other apps open in %@. Cra works best as your default browser." = "ほかのアプリでクリックしたリンクは%@で開きます。Craをデフォルトのブラウザーにすると、より便利に使えます。";
+"Links you click in other apps open in Cra." = "ほかのアプリでクリックしたリンクは司南で開きます。";
+"Links you click in other apps open in %@. Cra works best as your default browser." = "ほかのアプリでクリックしたリンクは%@で開きます。司南をデフォルトのブラウザーにすると、より便利に使えます。";
 "another browser" = "別のブラウザー";
 "Confirm in the Dialog…" = "ダイアログで確認…";
 "Make Default" = "デフォルトに設定";
@@ -536,14 +536,14 @@
 "Language" = "言語";
 "Same as Mac" = "Macと同じ";
 "Websites keep their own language." = "ウェブサイトの表示言語は変わりません。";
-"When Cra opens" = "Craの起動時";
-"Open Cra at login" = "ログイン時にCraを開く";
-"Cra opens by itself when you log in to your Mac." = "Macにログインすると、Craが自動的に開きます。";
-"Allow Cra in System Settings ▸ General ▸ Login Items." = "“システム設定” ▸ “一般” ▸ “ログイン項目”でCraを許可してください。";
+"When Cra opens" = "司南の起動時";
+"Open Cra at login" = "ログイン時に司南を開く";
+"Cra opens by itself when you log in to your Mac." = "Macにログインすると、司南が自動的に開きます。";
+"Allow Cra in System Settings ▸ General ▸ Login Items." = "“システム設定” ▸ “一般” ▸ “ログイン項目”で司南を許可してください。";
 "Restore windows from the last session" = "前回のウインドウを復元";
 "Reopen every window you had open when you quit." = "終了したときに開いていたウインドウをすべて開き直します。";
 "Start on a new tab" = "新規タブで始める";
-"When Cra opens, it starts on a new tab instead of the tab you used last." = "Craを開いたときに、最後に使ったタブではなく新規タブを表示します。";
+"When Cra opens, it starts on a new tab instead of the tab you used last." = "司南を開いたときに、最後に使ったタブではなく新規タブを表示します。";
 
 /* Settings: search engines */
 "“%@” sets your search engine" = "“%@”が検索エンジンを設定しています";
@@ -751,10 +751,10 @@
 "Your own icon" = "自分のアイコン";
 "An image of your own" = "自分で選んだ画像";
 "Choose Image…" = "画像を選択…";
-"Choose an image for Cra’s icon" = "Craのアイコンに使う画像を選択してください";
+"Choose an image for Cra’s icon" = "司南のアイコンに使う画像を選択してください";
 "Use as Icon" = "アイコンに使用";
-"“%@” isn’t an image Cra can read." = "“%@”は、Craで読み取れる画像ではありません。";
-"Pick any image or drop one on “Your own icon”. It’s sized to match the other icons in the Dock, and a photo or a logo on a background fills the rounded tile. The Dock keeps the icon after Cra quits." = "画像を選択するか、“自分のアイコン”にドロップしてください。大きさは、Dockのほかのアイコンに合わせて調整されます。写真や背景付きのロゴは、角丸のタイル全体に表示されます。Craを終了しても、Dockのアイコンはそのまま残ります。";
+"“%@” isn’t an image Cra can read." = "“%@”は、司南で読み取れる画像ではありません。";
+"Pick any image or drop one on “Your own icon”. It’s sized to match the other icons in the Dock, and a photo or a logo on a background fills the rounded tile. The Dock keeps the icon after Cra quits." = "画像を選択するか、“自分のアイコン”にドロップしてください。大きさは、Dockのほかのアイコンに合わせて調整されます。写真や背景付きのロゴは、角丸のタイル全体に表示されます。司南を終了しても、Dockのアイコンはそのまま残ります。";
 "CURRENT ICON" = "現在のアイコン";
 "Current icon: %@, %@" = "現在のアイコン: %@、%@";
 "%@ mark on %@" = "%@のマーク、背景は%@";
@@ -840,8 +840,8 @@
 "⇧⌘T reopens tabs from the Space you’re in." = "⇧⌘Tで、現在のスペースのタブだけを開き直します。";
 "Reopen tabs without switching to them" = "開き直したタブに切り替えない";
 "⇧⌘T and ⌘Z reopen a tab without switching to it." = "⇧⌘Tや⌘Zでタブを開き直しても、そのタブには切り替わりません。";
-"Switch tabs from behind other apps" = "Craが後ろにあっても1回のクリックでタブを切り替え";
-"One click on a tab brings Cra forward and opens it." = "タブを1回クリックするだけで、Craが手前に表示され、そのタブが開きます。";
+"Switch tabs from behind other apps" = "司南が後ろにあっても1回のクリックでタブを切り替え";
+"One click on a tab brings Cra forward and opens it." = "タブを1回クリックするだけで、司南が手前に表示され、そのタブが開きます。";
 "⌃Tab stays in the current Space" = "⌃Tabの対象を現在のスペースに限定";
 "⌃Tab lists recent tabs from this Space only." = "⌃Tabで、このスペースの最近使ったタブだけを表示します。";
 "Ring tabs the tab switcher brings from another Space" = "⌃Tabで別のスペースのタブに切り替えたら枠で囲む";
@@ -859,13 +859,13 @@
 "Favorites and Today" = "お気に入りと今日のタブ";
 "Favorites, Pinned and Today" = "お気に入り、固定、今日";
 "Reset pinned tabs when Cra opens" = "固定したタブを起動時にリセット";
-"Pinned tabs start on their pinned page when Cra opens." = "Craを開いたときに、固定したタブを、固定したときのページに戻します。";
+"Pinned tabs start on their pinned page when Cra opens." = "司南を開いたときに、固定したタブを、固定したときのページに戻します。";
 "Load pinned tabs when Cra opens" = "固定したタブを起動時に読み込む";
-"Pinned tabs load in the background when Cra opens." = "Craを開いたときに、固定したタブをバックグラウンドで読み込みます。";
+"Pinned tabs load in the background when Cra opens." = "司南を開いたときに、固定したタブをバックグラウンドで読み込みます。";
 "Renamed pinned tabs show the page you’re on" = "名称を変更した固定タブに現在のページのタイトルを表示";
 "A renamed pinned tab shows the page’s title once you browse away." = "名称を変更した固定タブで別のページに移動すると、そのページのタイトルを表示します。";
 "Links" = "リンク";
-"Choose where links open inside Cra." = "リンクをCraのどこで開くかを選べます。";
+"Choose where links open inside Cra." = "リンクを司南のどこで開くかを選べます。";
 "Air Traffic Control…" = "Air Traffic Control…";
 "Send links from other apps to the space you choose, by what their address contains." = "ほかのアプリからのリンクを、アドレスの内容に応じて、選んだスペースで開きます。";
 "Websites that open links" = "リンクを開くウェブサイト";
@@ -876,12 +876,12 @@
 "Apps…" = "アプリ…";
 "Links to other sites in apps:" = "アプリ内のほかのサイトへのリンク:";
 "Links to other sites in apps" = "アプリ内のほかのサイトへのリンク";
-"A link you click in an installed app to another site opens in Cra, through Air Traffic Control, or stays in the app’s window." = "インストールしたアプリでほかのサイトへのリンクをクリックしたときに、Air Traffic Controlに従ってCraで開くか、アプリのウインドウで開くかを選べます。";
-"Open in Cra" = "Craで開く";
+"A link you click in an installed app to another site opens in Cra, through Air Traffic Control, or stays in the app’s window." = "インストールしたアプリでほかのサイトへのリンクをクリックしたときに、Air Traffic Controlに従って司南で開くか、アプリのウインドウで開くかを選べます。";
+"Open in Cra" = "司南で開く";
 "Stay in the App" = "アプリ内で開く";
 "Videos" = "動画";
 "Full-screen videos in their own Space" = "フルスクリーンの動画を専用の操作スペースで表示";
-"A full-screen video gets its own Space; the window stays put." = "動画だけをmacOSの新しい操作スペースに表示し、Craのウインドウは元の場所に残します。";
+"A full-screen video gets its own Space; the window stays put." = "動画だけをmacOSの新しい操作スペースに表示し、司南のウインドウは元の場所に残します。";
 "Tuck Picture in Picture away at the screen’s edge" = "ピクチャインピクチャを画面の端に隠す";
 "Drag it past the left or right edge. Click the strip to bring it back." = "画面の左端か右端の外へドラッグすると、細い帯を残して隠れます。帯をクリックすると元に戻ります。";
 "Enable Picture in Picture when you leave a video tab" = "動画のタブを離れたらピクチャインピクチャを有効にする";
@@ -889,7 +889,7 @@
 
 /* Settings ▸ Tabs & Links: websites that open links, and sites installed as apps */
 "Sites you let open email and other links, instead of an app on your Mac." = "Macのアプリの代わりに、メールなどのリンクを開くことを許可したサイトです。";
-"A site asks when you visit it, as Gmail does for email links. Allowing it also makes Cra your Mac’s app for those links. The same list is at chrome://settings/handlers." = "対応しているサイトを開くと、リンクを開く許可を求められます（Gmailの場合はメールのリンク）。許可すると、Macでそのリンクを開くアプリがCraになります。同じ一覧はchrome://settings/handlersにもあります。";
+"A site asks when you visit it, as Gmail does for email links. Allowing it also makes Cra your Mac’s app for those links. The same list is at chrome://settings/handlers." = "対応しているサイトを開くと、リンクを開く許可を求められます（Gmailの場合はメールのリンク）。許可すると、Macでそのリンクを開くアプリが司南になります。同じ一覧はchrome://settings/handlersにもあります。";
 "When a website like Gmail asks to open email links and you allow it, it’s listed here." = "Gmailなどのウェブサイトからの求めに応じて、メールのリンクを開くことを許可すると、ここに表示されます。";
 "Let it ask again" = "次にこのサイトを開いたときに、もう一度確認する";
 "Stop it opening these links" = "これらのリンクを開かないようにする";
@@ -911,7 +911,7 @@
 "Apps" = "アプリ";
 "Sites you installed as apps, each with its own window and Dock icon." = "アプリとしてインストールしたサイトです。それぞれに専用のウインドウとDockのアイコンがあります。";
 "Use File ▸ Install Page as App… on any site to give it a window and Dock icon of its own." = "サイトを開いて“ファイル” ▸ “ページをアプリとしてインストール…”を選ぶと、そのサイト専用のウインドウとDockのアイコンを作れます。";
-"Apps open on the profile you installed them from, so you stay signed in. Their launchers are in Applications ▸ Cra Apps." = "アプリはインストールしたときのプロファイルで開くので、ログインしたまま使えます。起動用のアプリは“アプリケーション” ▸ “Cra Apps”にあります。";
+"Apps open on the profile you installed them from, so you stay signed in. Their launchers are in Applications ▸ Cra Apps." = "アプリはインストールしたときのプロファイルで開くので、ログインしたまま使えます。起動用のアプリは“アプリケーション” ▸ “司南 Apps”にあります。";
 "Open" = "開く";
 "Remove the app" = "アプリを削除";
 "Web App" = "ウェブアプリ";
@@ -1003,9 +1003,9 @@
 "Its tabs go back to their space’s profile; its cookies and site data are deleted." = "タブはスペースのプロファイルに戻り、コンテナーのCookieとサイトデータは削除されます。";
 
 /* Settings: the first tab, with the Cra card and your data */
-"Cra isn’t your default browser." = "Craはデフォルトのブラウザーではありません。";
-"Make Cra your default" = "Craをデフォルトにする";
-"My Cra card" = "自分のCraカード";
+"Cra isn’t your default browser." = "司南はデフォルトのブラウザーではありません。";
+"Make Cra your default" = "司南をデフォルトにする";
+"My Cra card" = "自分の司南カード";
 "Share your card" = "カードを共有";
 "Save your card as a picture" = "カードを画像として保存";
 "Copy your card" = "カードをコピー";
@@ -1017,12 +1017,12 @@
 "OPEN\nSOURCE" = "OPEN\nSOURCE";
 /* A stamp on the card, over the year someone joined in Cra's first year */
 "EARLY" = "EARLY";
-"Share Cra with a Friend" = "Craを友だちに紹介";
-"Cra is free and open source, and it grows by word of mouth. Know someone who’d like it? Send them the link." = "Craは無料のオープンソースブラウザーで、口コミを通じて広まっています。気に入ってくれそうな人がいたら、リンクを送ってください。";
-"Share Cra\nwith a friend" = "Craを\n友だちに紹介";
-"Thanks for sharing Cra!" = "Craを紹介していただき、ありがとうございます!";
+"Share Cra with a Friend" = "司南を友だちに紹介";
+"Cra is free and open source, and it grows by word of mouth. Know someone who’d like it? Send them the link." = "司南は無料のオープンソースブラウザーで、口コミを通じて広まっています。気に入ってくれそうな人がいたら、リンクを送ってください。";
+"Share Cra\nwith a friend" = "司南を\n友だちに紹介";
+"Thanks for sharing Cra!" = "司南を紹介していただき、ありがとうございます!";
 /* What a friend gets, above the link */
-"Here’s a link to download Cra, the browser I was telling you about!" = "前に話した、Craというブラウザーのダウンロードリンクです!";
+"Here’s a link to download Cra, the browser I was telling you about!" = "前に話した、司南というブラウザーのダウンロードリンクです!";
 "COPY LINK" = "リンクをコピー";
 "COPIED!" = "コピーしました";
 "Your data" = "データの読み込みと書き出し";
@@ -1047,19 +1047,19 @@
 "Sign in to iCloud in System Settings to sync this way." = "この方法で同期するには、システム設定でiCloudにサインインしてください。";
 "Sign in to iCloud and turn on iCloud Drive in System Settings to sync this way." = "この方法で同期するには、システム設定でiCloudにサインインし、iCloud Driveをオンにしてください。";
 "%@ Or turn on Sync through CloudKit below, which works with iCloud Drive off." = "%@または、下の“CloudKitで同期”をオンにしてから、“iCloudで同期”をオンにしてください。iCloud Driveがオフでも使えます。";
-"This build of Cra cannot use iCloud. The signed release can." = "このビルドのCraではiCloudを使えません。署名された正式版では使えます。";
+"This build of Cra cannot use iCloud. The signed release can." = "このビルドの司南ではiCloudを使えません。署名された正式版では使えます。";
 "iCloud Settings…" = "iCloudの設定…";
 "Sync through CloudKit" = "CloudKitで同期";
 "Syncs even with iCloud Drive off." = "“iCloudで同期”でCloudKitを使います。iCloud Driveがオフでも同期できます。";
-"This build of Cra isn't signed for CloudKit, so it can't sync this way. The signed release can." = "このビルドのCraは、CloudKitを使うための署名がないため、この方法では同期できません。署名された正式版では同期できます。";
-"On for this copy of Cra, which was opened with %@=1." = "このCraは%@=1を指定して開かれたため、オンになっています。";
-"This copy names a test zone (%@), which syncs only through CloudKit, and CloudKit is off in it." = "このCraにはテスト用のゾーン（%@）が指定されています。テスト用のゾーンはCloudKitでしか同期できませんが、CloudKitがオフになっています。";
-"%@=\"%@\" isn't a test zone's name (1 to 64 of A-Z, a-z, 0-9, _ and -, not CraSync), so this copy doesn't sync." = "%@=\"%@\"はテスト用のゾーンの名前ではないため、このCraは同期しません。名前に使えるのは、A-Z、a-z、0-9、_、-の1〜64文字です（CraSyncは使えません）。";
+"This build of Cra isn't signed for CloudKit, so it can't sync this way. The signed release can." = "このビルドの司南は、CloudKitを使うための署名がないため、この方法では同期できません。署名された正式版では同期できます。";
+"On for this copy of Cra, which was opened with %@=1." = "この司南は%@=1を指定して開かれたため、オンになっています。";
+"This copy names a test zone (%@), which syncs only through CloudKit, and CloudKit is off in it." = "この司南にはテスト用のゾーン（%@）が指定されています。テスト用のゾーンはCloudKitでしか同期できませんが、CloudKitがオフになっています。";
+"%@=\"%@\" isn't a test zone's name (1 to 64 of A-Z, a-z, 0-9, _ and -, not CraSync), so this copy doesn't sync." = "%@=\"%@\"はテスト用のゾーンの名前ではないため、この司南は同期しません。名前に使えるのは、A-Z、a-z、0-9、_、-の1〜64文字です（司南Syncは使えません）。";
 "Or sync through a folder in Dropbox, OneDrive or a similar service" = "または、DropboxやOneDriveなどのフォルダーで同期";
 "Use a Folder…" = "フォルダーを使う…";
 "Sync folder" = "同期フォルダー";
 "Stop Syncing" = "同期を停止";
-"Choose a folder your Macs share, in Dropbox, OneDrive or a similar service. Cra keeps its files in a “Cra” folder inside it." = "DropboxやOneDriveなどから、同期するMacで共有しているフォルダーを選択してください。Craのファイルは、その中の“Cra”フォルダーに保存されます。";
+"Choose a folder your Macs share, in Dropbox, OneDrive or a similar service. Cra keeps its files in a “Cra” folder inside it." = "DropboxやOneDriveなどから、同期するMacで共有しているフォルダーを選択してください。司南のファイルは、その中の“司南”フォルダーに保存されます。";
 "Sync Here" = "ここで同期";
 "Also on %@" = "ほかのMac: %@";
 "Details…" = "詳細…";
@@ -1085,15 +1085,15 @@
 "%@ Importing replaces this Mac’s sidebar, settings and shortcuts, and adds its easels without removing any of this Mac’s." = "%@読み込むと、このMacのサイドバー、設定、ショートカットが置き換わります。Easelは追加されるだけで、このMacのEaselは削除されません。";
 "Settings imported." = "設定を読み込みました。";
 "Not imported: %@" = "読み込めませんでした: %@";
-"The folder holds no Cra settings." = "このフォルダーにはCraの設定がありません。";
-"Choose the folder that holds the exported “Cra” folder, or that folder itself." = "書き出した“Cra”フォルダーか、それが入っているフォルダーを選択してください。";
-"Choose where to save a “Cra” folder with your sidebar, settings, shortcuts and easels." = "サイドバー、設定、ショートカット、Easelが入った“Cra”フォルダーの保存先を選択してください。";
-"Exported to %@/Cra." = "%@/Craに書き出しました。";
+"The folder holds no Cra settings." = "このフォルダーには司南の設定がありません。";
+"Choose the folder that holds the exported “Cra” folder, or that folder itself." = "書き出した“司南”フォルダーか、それが入っているフォルダーを選択してください。";
+"Choose where to save a “Cra” folder with your sidebar, settings, shortcuts and easels." = "サイドバー、設定、ショートカット、Easelが入った“司南”フォルダーの保存先を選択してください。";
+"Exported to %@/Cra." = "%@/司南に書き出しました。";
 "Not exported: %@" = "書き出せませんでした: %@";
 
 /* Settings: the first tab ▸ Sync: what went wrong */
 "Sign in to iCloud in System Settings to keep syncing." = "同期を続けるには、システム設定でiCloudにサインインしてください。";
-"Your other Mac syncs with a newer version of Cra. Update Cra on this Mac to keep syncing." = "ほかのMacが、より新しいバージョンのCraで同期しています。同期を続けるには、このMacのCraをアップデートしてください。";
+"Your other Mac syncs with a newer version of Cra. Update Cra on this Mac to keep syncing." = "ほかのMacが、より新しいバージョンの司南で同期しています。同期を続けるには、このMacの司南をアップデートしてください。";
 "Your iCloud storage is full, so Sync with iCloud can't save. Free up space or get more in System Settings ▸ Apple Account ▸ iCloud." = "iCloudのストレージがいっぱいのため、“iCloudで同期”のデータを保存できません。“システム設定” ▸ “Apple Account” ▸ “iCloud”で、空き容量を増やすか、ストレージを追加してください。";
 "iCloud didn't let Cra in, so Sync with iCloud can't save. Check that you're signed in to iCloud in System Settings." = "iCloudの認証に失敗したため、“iCloudで同期”のデータを保存できません。システム設定で、iCloudにサインインしているか確認してください。";
 "iCloud asked Cra to wait a little, so Sync with iCloud tries again in a few minutes by itself." = "しばらく待つようにiCloudから求められたため、数分後に自動でもう一度同期します。";
@@ -1103,7 +1103,7 @@
 "The folder could not be made: %@" = "フォルダーを作成できませんでした: %@";
 "The sync folder could not be written: %@" = "同期フォルダーに書き込めませんでした: %@";
 "%@ changed while Cra read it. Try again." = "読み取り中に“%@”が変更されました。もう一度試してください。";
-"Cra can't read the %@ folder in its data folder, so sync waits and your other Mac keeps its easels." = "Craのデータフォルダーにある“%@”フォルダーを読み取れないため、同期を保留しています。ほかのMacのEaselはそのまま残ります。";
+"Cra can't read the %@ folder in its data folder, so sync waits and your other Mac keeps its easels." = "司南のデータフォルダーにある“%@”フォルダーを読み取れないため、同期を保留しています。ほかのMacのEaselはそのまま残ります。";
 "Cra can't read the easel file %@, so sync waits and your other Mac keeps its copy of that easel." = "Easelのファイル“%@”を読み取れないため、同期を保留しています。ほかのMacにある同じEaselはそのまま残ります。";
 "Easels from %@ could not be saved on this Mac: %@" = "“%@”のEaselをこのMacに保存できませんでした: %@";
 
@@ -1119,7 +1119,7 @@
 "iCloud account" = "iCloudアカウント";
 "Push" = "iCloudからのプッシュ通知";
 "On: changes from other Macs arrive right away" = "オン: ほかのMacでの変更がすぐに届きます";
-"Off: Cra checks every 30 seconds" = "オフ: Craの使用中は30秒ごとに確認します";
+"Off: Cra checks every 30 seconds" = "オフ: 司南の使用中は30秒ごとに確認します";
 "Got another Mac's changes from iCloud" = "ほかのMacの変更をiCloudから受信しました";
 "Sent this Mac's changes to iCloud" = "このMacの変更をiCloudに送信しました";
 "Nothing to send or get" = "送受信するものはありませんでした";
@@ -1131,19 +1131,19 @@
 "Temporarily unavailable" = "一時的に利用できません";
 "iCloud couldn't say" = "確認できませんでした";
 "Fetch Everything Again" = "すべて取得し直す";
-"Fetch Everything Again reads every record in iCloud again. Use it when another Mac’s changes never arrive." = "“すべて取得し直す”を押すと、iCloudにあるCraの同期データを最初からすべて取得します。ほかのMacの変更が届かないときに使ってください。";
+"Fetch Everything Again reads every record in iCloud again. Use it when another Mac’s changes never arrive." = "“すべて取得し直す”を押すと、iCloudにある司南の同期データを最初からすべて取得します。ほかのMacの変更が届かないときに使ってください。";
 "Copy Report" = "レポートをコピー";
 "Copied" = "コピーしました";
 
 /* Settings ▸ AI ▸ Max */
-"Let Cra do more for you with Max, so you can do less. Power up your browsing with Apple Intelligence on this Mac and spend time on the things that matter — on or off screen." = "Maxを使うと、Craがもっと手伝ってくれます。このMacのApple Intelligenceでブラウザーがさらに便利になり、画面の中でも外でも、大切なことに時間を使えます。";
+"Let Cra do more for you with Max, so you can do less. Power up your browsing with Apple Intelligence on this Mac and spend time on the things that matter — on or off screen." = "Maxを使うと、司南がもっと手伝ってくれます。このMacのApple Intelligenceでブラウザーがさらに便利になり、画面の中でも外でも、大切なことに時間を使えます。";
 "Enable Max" = "Maxを有効にする";
 "Turn on Apple Intelligence in System Settings" = "システム設定でApple Intelligenceをオンにする";
 "Runs on Apple Intelligence on this Mac. Nothing leaves it." = "Apple Intelligenceの処理はこのMacの中で行われ、データが外部に送られることはありません。";
 "Apple Intelligence is off on this Mac." = "このMacではApple Intelligenceがオフになっています。";
 "Apple Intelligence is still downloading." = "Apple Intelligenceをダウンロード中です。";
 "Apple Intelligence needs a Mac with Apple silicon." = "Apple Intelligenceを使うには、Appleシリコンを搭載したMacが必要です。";
-"This Intel copy of Cra can’t use it. Get Cra for Apple silicon." = "Intel版のCraではApple Intelligenceを使えません。Appleシリコン版のCraを入手してください。";
+"This Intel copy of Cra can’t use it. Get Cra for Apple silicon." = "Intel版の司南ではApple Intelligenceを使えません。Appleシリコン版の司南を入手してください。";
 "Apple doesn’t offer its model to apps on this Mac yet." = "このMacでは、まだAppleのモデルをアプリから使えません。";
 "Apple Intelligence needs macOS 26 or later." = "Apple Intelligenceを使うには、macOS 26以降が必要です。";
 "Apple Intelligence isn’t available right now." = "現在、Apple Intelligenceを利用できません。";
@@ -1189,8 +1189,8 @@
 
 /* Settings ▸ AI ▸ Max ▸ Notify Me: pages Cra checks for a change */
 "Notify Me" = "変更を通知";
-"Cra watches a page for you and tells you when it changes." = "指定したページをCraが定期的に確認し、変更があると通知します。";
-"Notifications for Cra are turned off in System Settings, so matches will show in Cra only." = "システム設定でCraの通知がオフになっているため、見つかった変更はCraの中だけに表示されます。";
+"Cra watches a page for you and tells you when it changes." = "指定したページを司南が定期的に確認し、変更があると通知します。";
+"Notifications for Cra are turned off in System Settings, so matches will show in Cra only." = "システム設定で司南の通知がオフになっているため、見つかった変更は司南の中だけに表示されます。";
 "Price dropped" = "値下がりしました";
 "Watched Pages" = "変更を通知するページ";
 "Stop Watching" = "通知を停止";
@@ -1217,7 +1217,7 @@
 "Couldn't load the page %@" = "ページを読み込めませんでした（%@）";
 "The page asked to sign in %@" = "ページでログインを求められました（%@）";
 "The page answered with an error %@" = "ページがエラーを返しました（%@）";
-"The page led somewhere Cra doesn't watch %@" = "Craが確認できないページに転送されました（%@）";
+"The page led somewhere Cra doesn't watch %@" = "司南が確認できないページに転送されました（%@）";
 "Couldn't judge a change %@" = "変更の内容を判断できませんでした（%@）";
 "The check took too long %@" = "確認に時間がかかりすぎました（%@）";
 "The page changed." = "ページに変更がありました。";
@@ -1225,7 +1225,7 @@
 "Cra can't load this page any more, so it isn't being watched. Open it to see why." = "このページを読み込めなくなったため、変更を確認できていません。ページを開いて理由を確かめてください。";
 "This page now asks to sign in. Open it and sign in so Cra can keep watching it." = "このページでログインが必要になりました。変更の確認を続けるには、ページを開いてログインしてください。";
 "This page keeps answering with an error, so it isn't being watched. Open it to see why." = "このページがエラーを返し続けているため、変更を確認できていません。ページを開いて理由を確かめてください。";
-"This page now leads somewhere Cra doesn't watch." = "このページは、Craが確認できないページに転送されるようになりました。";
+"This page now leads somewhere Cra doesn't watch." = "このページは、司南が確認できないページに転送されるようになりました。";
 "This page changed, but Cra couldn't tell whether it's what you asked for. Open it to see." = "このページに変更がありましたが、通知の対象かどうかを判断できませんでした。ページを開いて確かめてください。";
 "Checking this page keeps taking too long, so it isn't being watched." = "このページの確認に毎回時間がかかりすぎるため、変更を確認できていません。";
 "Only web pages can be watched." = "変更を確認できるのはウェブページだけです。";
@@ -1235,16 +1235,16 @@
 "Cra is already watching this page." = "このページの変更は、すでに通知するように設定されています。";
 
 /* Settings ▸ AI ▸ Agents */
-"Let the AI agents you already use, like Claude, Codex and Cursor, work in Cra: they open tabs, read pages and act in them, signed in as you. Pick yours and Cra adds itself to it." = "Claude、Codex、Cursorなど、普段使っているAIエージェントにCraで作業してもらえます。エージェントは、あなたがログインしている状態で、タブを開いたり、ページを読んで操作したりします。使っているエージェントを選ぶと、Craがそのエージェントに追加されます。";
-"Agents can use Cra" = "エージェントがCraを使えます";
-"Agents can’t use Cra yet" = "エージェントはまだCraを使えません";
-"Pick your agent below, then ask it to do something in Cra." = "下でエージェントを選んでから、そのエージェントに、Craでしてほしいことを頼んでください。";
+"Let the AI agents you already use, like Claude, Codex and Cursor, work in Cra: they open tabs, read pages and act in them, signed in as you. Pick yours and Cra adds itself to it." = "Claude、Codex、Cursorなど、普段使っているAIエージェントに司南で作業してもらえます。エージェントは、あなたがログインしている状態で、タブを開いたり、ページを読んで操作したりします。使っているエージェントを選ぶと、司南がそのエージェントに追加されます。";
+"Agents can use Cra" = "エージェントが司南を使えます";
+"Agents can’t use Cra yet" = "エージェントはまだ司南を使えません";
+"Pick your agent below, then ask it to do something in Cra." = "下でエージェントを選んでから、そのエージェントに、司南でしてほしいことを頼んでください。";
 "Pick your agent below and Cra turns this on." = "下でエージェントを選ぶと、このスイッチがオンになります。";
 "Last tool: %@" = "最後に使ったツール: %@";
 "Last tool: none yet" = "最後に使ったツール: なし";
-"Allow local agents to control Cra" = "ローカルのエージェントにCraの操作を許可";
-"Allow local agents to control Cra is on now." = "“ローカルのエージェントにCraの操作を許可”をオンにしました。";
-"%@ Allow local agents to control Cra is on now." = "%@“ローカルのエージェントにCraの操作を許可”をオンにしました。";
+"Allow local agents to control Cra" = "ローカルのエージェントに司南の操作を許可";
+"Allow local agents to control Cra is on now." = "“ローカルのエージェントに司南の操作を許可”をオンにしました。";
+"%@ Allow local agents to control Cra is on now." = "%@“ローカルのエージェントに司南の操作を許可”をオンにしました。";
 "+%@ more" = "ほか%@件";
 "Every agent you answered is listed under Agents that asked." = "許可または拒否したエージェントは、すべて“許可を求めたエージェント”に表示されます。";
 "Profiles agents can access" = "エージェントが使えるプロファイル";
@@ -1255,8 +1255,8 @@
 "No profiles" = "なし";
 "Agents can’t use any profile until you choose one." = "プロファイルを選ぶまで、エージェントはどのプロファイルも使えません。";
 "Agents can’t see the other profiles. Claude in Chrome pauses until All Profiles is on." = "エージェントからは、ほかのプロファイルは見えません。Claude in Chromeは、“すべてのプロファイル”をオンにするまで一時停止します。";
-"How agents use Cra" = "エージェントがCraを使うしくみ";
-"Let “%@” use Cra?" = "“%@”にCraの使用を許可しますか?";
+"How agents use Cra" = "エージェントが司南を使うしくみ";
+"Let “%@” use Cra?" = "“%@”に司南の使用を許可しますか?";
 "Allow" = "許可";
 "Don’t Allow" = "許可しない";
 
@@ -1268,36 +1268,36 @@
 "Not on this Mac" = "このMacにありません";
 "Other Agent" = "ほかのエージェント";
 "Copy MCP Configuration" = "MCPの設定をコピー";
-"Add Cra to %@’s MCP settings." = "%@のMCP設定にCraを追加します。";
-"Cra is in %@’s MCP settings." = "Craは%@のMCP設定に追加されています。";
+"Add Cra to %@’s MCP settings." = "%@のMCP設定に司南を追加します。";
+"Cra is in %@’s MCP settings." = "司南は%@のMCP設定に追加されています。";
 "Cra didn’t find %@ on this Mac." = "このMacに%@が見つかりませんでした。";
-"%@ has Cra at another location. Click to point it at this Cra." = "%@には、別の場所にあるCraが設定されています。クリックすると、このCraに切り替わります。";
-"%@’s settings file isn’t one Cra can change safely. Copy the configuration and add it by hand." = "%@の設定ファイルは、Craからは安全に変更できません。設定をコピーして、手動で追加してください。";
-"Remove Cra from %@" = "%@からCraを削除";
+"%@ has Cra at another location. Click to point it at this Cra." = "%@には、別の場所にある司南が設定されています。クリックすると、この司南に切り替わります。";
+"%@’s settings file isn’t one Cra can change safely. Copy the configuration and add it by hand." = "%@の設定ファイルは、司南からは安全に変更できません。設定をコピーして、手動で追加してください。";
+"Remove Cra from %@" = "%@から司南を削除";
 "Show Settings File in Finder" = "設定ファイルをFinderに表示";
-"Cra is added to %@." = "Craを%@に追加しました。";
-"Cra asks before it’s used the first time." = "初めて使われるときに、Craが許可を求めます。";
-"Cra is added to %@, but it couldn’t start listening for agents: %@" = "Craを%@に追加しましたが、エージェントからの接続の受け付けを開始できませんでした: %@";
-"Cra couldn’t add itself to %@: %@" = "Craを%@に追加できませんでした: %@";
+"Cra is added to %@." = "司南を%@に追加しました。";
+"Cra asks before it’s used the first time." = "初めて使われるときに、司南が許可を求めます。";
+"Cra is added to %@, but it couldn’t start listening for agents: %@" = "司南を%@に追加しましたが、エージェントからの接続の受け付けを開始できませんでした: %@";
+"Cra couldn’t add itself to %@: %@" = "司南を%@に追加できませんでした: %@";
 "Cra couldn’t change %@, so it left the file as it was. Copy the configuration and add it by hand." = "%@を変更できなかったため、ファイルは元のままです。設定をコピーして、手動で追加してください。";
 "Cra couldn’t change %@, so it left the file as it was." = "%@を変更できなかったため、ファイルは元のままです。";
-"Cra is removed from %@." = "Craを%@から削除しました。";
-"Cra couldn’t remove itself from %@: %@" = "Craを%@から削除できませんでした: %@";
-"New Claude Code sessions can use Cra." = "Claude Codeの新しいセッションからCraを使えます。";
-"Quit and reopen Claude to use Cra in its chats and Cowork." = "Claudeを終了して開き直すと、チャットとCoworkでCraを使えます。";
-"New Codex sessions can use Cra." = "Codexの新しいセッションからCraを使えます。";
-"Cursor lists Cra in Settings ▸ MCP; new chats can use it." = "CursorのSettings ▸ MCPにCraが表示され、新しいチャットから使えます。";
-"New T3 Code threads can use Cra." = "T3 Codeの新しいスレッドからCraを使えます。";
-"New Conductor workspaces can use Cra." = "Conductorの新しいワークスペースからCraを使えます。";
-"VS Code lists Cra under MCP Servers; start it from there." = "VS CodeのMCPサーバーの一覧にCraが表示されます。そこから起動してください。";
-"Refresh Windsurf's MCP servers to use Cra." = "WindsurfのMCPサーバーを更新すると、Craを使えます。";
-"New Gemini CLI sessions can use Cra." = "Gemini CLIの新しいセッションからCraを使えます。";
-"LM Studio's chats can use Cra once it's turned on in Program ▸ Integrations." = "LM StudioのProgram ▸ IntegrationsでCraをオンにすると、チャットで使えます。";
+"Cra is removed from %@." = "司南を%@から削除しました。";
+"Cra couldn’t remove itself from %@: %@" = "司南を%@から削除できませんでした: %@";
+"New Claude Code sessions can use Cra." = "Claude Codeの新しいセッションから司南を使えます。";
+"Quit and reopen Claude to use Cra in its chats and Cowork." = "Claudeを終了して開き直すと、チャットとCoworkで司南を使えます。";
+"New Codex sessions can use Cra." = "Codexの新しいセッションから司南を使えます。";
+"Cursor lists Cra in Settings ▸ MCP; new chats can use it." = "CursorのSettings ▸ MCPに司南が表示され、新しいチャットから使えます。";
+"New T3 Code threads can use Cra." = "T3 Codeの新しいスレッドから司南を使えます。";
+"New Conductor workspaces can use Cra." = "Conductorの新しいワークスペースから司南を使えます。";
+"VS Code lists Cra under MCP Servers; start it from there." = "VS CodeのMCPサーバーの一覧に司南が表示されます。そこから起動してください。";
+"Refresh Windsurf's MCP servers to use Cra." = "WindsurfのMCPサーバーを更新すると、司南を使えます。";
+"New Gemini CLI sessions can use Cra." = "Gemini CLIの新しいセッションから司南を使えます。";
+"LM Studio's chats can use Cra once it's turned on in Program ▸ Integrations." = "LM StudioのProgram ▸ Integrationsで司南をオンにすると、チャットで使えます。";
 
 /* Settings ▸ AI ▸ Agents: the cra command */
 "Command line" = "コマンドライン";
 "The cra command" = "craコマンド";
-"Lets agents without MCP drive Cra from the shell." = "MCPに対応していないエージェントが、シェルからCraを操作できるようにします。";
+"Lets agents without MCP drive Cra from the shell." = "MCPに対応していないエージェントが、シェルから司南を操作できるようにします。";
 "Install" = "インストール";
 "Installed" = "インストール済み";
 "Installed %@ and the skill for %@." = "%@と、%@用のスキルをインストールしました。";
@@ -1307,11 +1307,11 @@
 "%@ is another skill, so Cra left it." = "%@は別のスキルのため、変更しませんでした。";
 "Cra couldn’t write %@." = "%@に書き込めませんでした。";
 "If your shell can’t find %@, add ~/%@ to your PATH." = "シェルで%@が見つからない場合は、~/%@をPATHに追加してください。";
-"Local agents are off in Cra. Turn on Settings ▸ AI ▸ Agents ▸ Allow local agents to control Cra before using %@." = "Craでは、ローカルのエージェントによる操作がオフになっています。%@を使う前に、“設定” ▸ “AI” ▸ “Agents” ▸ “ローカルのエージェントにCraの操作を許可”をオンにしてください。";
+"Local agents are off in Cra. Turn on Settings ▸ AI ▸ Agents ▸ Allow local agents to control Cra before using %@." = "司南では、ローカルのエージェントによる操作がオフになっています。%@を使う前に、“設定” ▸ “AI” ▸ “Agents” ▸ “ローカルのエージェントに司南の操作を許可”をオンにしてください。";
 
 /* Settings ▸ AI ▸ Agents: what they may do */
 "What agents may do" = "エージェントに許可する操作";
-"What agents may do shows here once you allow local agents to control Cra." = "ローカルのエージェントにCraの操作を許可すると、ここで詳しく設定できます。";
+"What agents may do shows here once you allow local agents to control Cra." = "ローカルのエージェントに司南の操作を許可すると、ここで詳しく設定できます。";
 "Let agents run JavaScript in pages" = "ページでのJavaScriptの実行を許可";
 "Scripts can read pages, passwords, network bodies, headers and mocks." = "スクリプトは、ページの内容やパスワード、通信の本文とヘッダーを読み取れます。ヘッダーの書き換えや、開発用ページの通信の差し替えもできます。";
 "Let agents automate multiple browser actions" = "複数の操作の自動化を許可";
@@ -1319,7 +1319,7 @@
 "Let agents read your history" = "履歴の読み取りを許可";
 "Agents can search your history, not only open tabs." = "エージェントが、開いているタブに加えて履歴も検索できるようになります。";
 "Approve local agents without asking" = "ローカルのエージェントを確認せずに許可";
-"Any program on this Mac can use Cra right away, without asking you first." = "拒否したものを除き、このMacのどのプログラムも、確認なしでCraを使えるようになります。";
+"Any program on this Mac can use Cra right away, without asking you first." = "拒否したものを除き、このMacのどのプログラムも、確認なしで司南を使えるようになります。";
 "Keep an agent on screen for" = "エージェントを表示しておく時間";
 "How long the agent’s cursor and face stay after its last step." = "エージェントの最後の操作の後、そのカーソルとアイコンを表示しておく時間です。";
 "%@ seconds" = "%@秒";
@@ -1359,7 +1359,7 @@
 "Copy Path" = "パスをコピー";
 "Show in Finder" = "Finderに表示";
 "Forgetting an agent clears its saved answer." = "記録を削除すると、そのエージェントに対する許可や拒否の設定が消去されます。";
-"An agent you forget asks again the next time it wants to use Cra." = "記録を削除したエージェントは、次にCraを使うときにもう一度許可を求めます。";
+"An agent you forget asks again the next time it wants to use Cra." = "記録を削除したエージェントは、次に司南を使うときにもう一度許可を求めます。";
 
 /* Settings ▸ Shortcuts */
 "Start with the basics" = "まずは基本から";
@@ -1377,7 +1377,7 @@
 "Custom Shortcuts" = "ショートカットのカスタマイズ";
 "No matching tabs" = "一致するタブがありません";
 "Pin a tab or add a favorite to give it a shortcut." = "タブを固定するかお気に入りに追加すると、ショートカットを設定できます。";
-"Change shortcuts for your favorite actions, and even choose whether Cra or a website takes priority." = "よく使う操作のショートカットを変更できます。Craとウェブサイトのどちらを優先するかも選べます。";
+"Change shortcuts for your favorite actions, and even choose whether Cra or a website takes priority." = "よく使う操作のショートカットを変更できます。司南とウェブサイトのどちらを優先するかも選べます。";
 "Choose a pinned tab or favorite to switch to it from any space in Cra." = "固定したタブかお気に入りを選ぶと、どのスペースからでもそのタブに切り替えられるショートカットを設定できます。";
 "Jump to this tab from any space. Click its keys and press a shortcut with Command or Control." = "どのスペースからでもこのタブに切り替えます。左のリストでキーの欄をクリックして、⌘か⌃を含むショートカットを押してください。";
 "This shortcut is inactive. Restore the original pin or remove its shortcut to reuse these keys." = "このショートカットは無効です。元のタブを固定し直すと、また使えます。このキーをほかで使うには、ショートカットを削除してください。";
@@ -1393,11 +1393,11 @@
 "Reset All Shortcuts" = "すべてリセット";
 "Extension Shortcuts…" = "拡張機能のショートカット…";
 "Priority" = "優先順位";
-"Prefer Cra" = "Craを優先";
+"Prefer Cra" = "司南を優先";
 "Use Both" = "両方を使う";
 "Prefer Websites" = "ウェブサイトを優先";
-"When shortcuts conflict, Cra wins." = "ショートカットが重なったときは、Craのショートカットを使います。";
-"Press this shortcut once to use the website’s shortcut. Press it twice to use Cra’s shortcut." = "ショートカットが重なったときは、1回押すとウェブサイト、2回押すとCraのショートカットを使います。";
+"When shortcuts conflict, Cra wins." = "ショートカットが重なったときは、司南のショートカットを使います。";
+"Press this shortcut once to use the website’s shortcut. Press it twice to use Cra’s shortcut." = "ショートカットが重なったときは、1回押すとウェブサイト、2回押すと司南のショートカットを使います。";
 "When shortcuts conflict, the website wins." = "ショートカットが重なったときは、ウェブサイトのショートカットを使います。";
 
 /* Settings ▸ Shortcuts: what each command does */
@@ -1419,7 +1419,7 @@
 "Compose a ChatGPT message in the Command Bar." = "コマンドバーでChatGPTへのメッセージを書きます。";
 "Print the page." = "ページをプリントします。";
 "Make the page an app of its own, with its own window and Dock icon." = "ページを、専用のウインドウとDockのアイコンを持つアプリにします。";
-"Have Cra check the page now and then, and tell you when what you described shows up." = "Craがページを定期的に確認し、変更があると通知します。通知してほしい内容も指定できます。";
+"Have Cra check the page now and then, and tell you when what you described shows up." = "司南がページを定期的に確認し、変更があると通知します。通知してほしい内容も指定できます。";
 "Copy the page’s URL." = "ページのURLをコピーします。";
 "Copy the page’s title and URL as a Markdown link." = "ページのタイトルとURLを、Markdownのリンクとしてコピーします。";
 "Open the copied link as a new tab, or search the copied text. In a text field it just pastes." = "コピーしたリンクを新しいタブで開くか、コピーしたテキストを検索します。テキスト欄では、通常どおりペーストします。";
@@ -1494,14 +1494,14 @@
 "Close all Little Windows." = "Little Windowをすべて閉じます。";
 "Open Settings." = "設定を開きます。";
 "Open your own ad block filters, ready to type in." = "自分用の広告ブロックのフィルターを開きます。すぐに入力できます。";
-"Copy or share a link that helps a friend move from Arc to Cra." = "友だちがArcからCraに移行するためのリンクを、コピーまたは共有します。";
-"Make Cra the default browser." = "Craをデフォルトのブラウザーにします。";
+"Copy or share a link that helps a friend move from Arc to Cra." = "友だちがArcから司南に移行するためのリンクを、コピーまたは共有します。";
+"Make Cra the default browser." = "司南をデフォルトのブラウザーにします。";
 "Bring tabs, spaces and extensions over from Arc or Dia." = "ArcやDiaなど、ほかのブラウザーからタブ、スペース、拡張機能などを読み込みます。";
-"Let Claude, Codex, Cursor or another AI agent on this Mac use Cra." = "このMacのClaude、Codex、CursorなどのAIエージェントがCraを使えるようにします。";
+"Let Claude, Codex, Cursor or another AI agent on this Mac use Cra." = "このMacのClaude、Codex、CursorなどのAIエージェントが司南を使えるようにします。";
 "Put spaces imported from Arc back on their Arc profiles, with their sign-ins and extensions." = "Arcから読み込んだスペースを、Arcで使っていたプロファイルに戻します。ログイン状態と拡張機能も引き継ぎます。";
 "Delete history, cookies and cached files with Chrome’s dialog." = "閲覧履歴、Cookie、キャッシュされたファイルを削除する画面を開きます。";
 "Choose the languages websites show their pages in, for this space’s profile." = "このスペースのプロファイルで、ウェブサイトの表示に使う言語を選びます。";
-"Look for a newer version of Cra." = "Craの新しいバージョンがあるか確認します。";
+"Look for a newer version of Cra." = "司南の新しいバージョンがあるか確認します。";
 "Exit" = "今の表示を終了";
 "Exit the current context. Such as closing a Peek window or exiting fullscreen." = "今の表示を終了します。Peekを閉じたり、フルスクリーンを解除したりできます。";
 "Edit the shortcut" = "ショートカットを編集";
@@ -1533,11 +1533,11 @@
 "View All" = "すべて表示";
 
 /* Settings ▸ System ▸ About */
-"Cra %@" = "Cra %@";
-"Copy the Cra version" = "Craのバージョンをコピー";
+"Cra %@" = "司南 %@";
+"Copy the Cra version" = "司南のバージョンをコピー";
 "Updates" = "アップデート";
-"Automatically update Cra" = "Craを自動的にアップデート";
-"Download updates in the background and install them on restart." = "アップデートをバックグラウンドでダウンロードし、Craの再起動時にインストールします。";
+"Automatically update Cra" = "司南を自動的にアップデート";
+"Download updates in the background and install them on restart." = "アップデートをバックグラウンドでダウンロードし、司南の再起動時にインストールします。";
 "Development builds don’t update." = "開発用ビルドはアップデートできません。";
 "Not checked yet." = "まだ確認していません。";
 "Last checked %@." = "%@に確認しました。";
@@ -1545,27 +1545,27 @@
 "New" = "最新版";
 "Stable" = "安定版";
 "New gets each version first. Stable gets it once it has held up." = "“最新版”には新しいバージョンがすぐに届きます。“安定版”には、大きな問題がないとわかってから届きます。";
-"Stable is Cra %@. This Mac stays on Cra %@ until Stable passes it, or you can install Stable now." = "現在の安定版はCra %1$@です。このMacのCra %2$@は、安定版がそれより新しいバージョンになるまでアップデートされません。安定版を今すぐインストールすることもできます。";
-"Download Cra %@" = "Cra %@をダウンロード";
+"Stable is Cra %@. This Mac stays on Cra %@ until Stable passes it, or you can install Stable now." = "現在の安定版は司南 %1$@です。このMacの司南 %2$@は、安定版がそれより新しいバージョンになるまでアップデートされません。安定版を今すぐインストールすることもできます。";
+"Download Cra %@" = "司南 %@をダウンロード";
 "Opening and quitting" = "起動と終了";
 "Dock" = "Dock";
-"Cra is in the Dock." = "CraはDockに追加されています。";
+"Cra is in the Dock." = "司南はDockに追加されています。";
 "In the Dock" = "追加済み";
-"Control-click its Dock icon, then Options ▸ Keep in Dock." = "DockのCraのアイコンを、Controlキーを押しながらクリックし、“オプション” ▸ “Dockに追加”を選んでください。";
+"Control-click its Dock icon, then Options ▸ Keep in Dock." = "Dockの司南のアイコンを、Controlキーを押しながらクリックし、“オプション” ▸ “Dockに追加”を選んでください。";
 "Allow window dragging from the top of webpages" = "ウェブページの上端をドラッグしてウインドウを移動";
 "A drag near the top of a page moves the window, as in Arc." = "Arcのように、ページの上端付近をドラッグするとウインドウが動きます。";
 "Disable window dragging from empty sidebar space" = "サイドバーの余白をドラッグしてもウインドウを移動しない";
 "The top of the sidebar and the toolbar still move the window." = "オンにしても、サイドバーの上端とツールバーをドラッグすればウインドウを移動できます。";
 "Warn before quitting" = "終了する前に確認";
-"⌘Q asks “Quit Cra?” first." = "⌘Qを押すと、終了する前に“Craを終了しますか?”と確認します。";
-"Off while Cra stays in the menu bar, where ⌘Q leaves it." = "“Craをメニューバーに残す”がオンのときは、⌘Qを押してもCraは終了しないため、確認しません。";
-"Keep Cra in the menu bar" = "Craをメニューバーに残す";
-"⌘Q keeps Cra in the menu bar, so %@ opens at once." = "⌘Qを押してもCraはメニューバーに残り、%@でLittle Windowをすぐに開けます。";
+"⌘Q asks “Quit Cra?” first." = "⌘Qを押すと、終了する前に“司南を終了しますか?”と確認します。";
+"Off while Cra stays in the menu bar, where ⌘Q leaves it." = "“司南をメニューバーに残す”がオンのときは、⌘Qを押しても司南は終了しないため、確認しません。";
+"Keep Cra in the menu bar" = "司南をメニューバーに残す";
+"⌘Q keeps Cra in the menu bar, so %@ opens at once." = "⌘Qを押しても司南はメニューバーに残り、%@でLittle Windowをすぐに開けます。";
 "More Settings…" = "その他の設定…";
 "Reset Translated-site Prompts" = "サイトの翻訳設定をリセット";
 
 /* Settings ▸ System ▸ Environment */
-"Play Cra sound effects" = "Craの効果音を鳴らす";
+"Play Cra sound effects" = "司南の効果音を鳴らす";
 "Show launch animation" = "起動時のアニメーションを表示";
 "Haptic feedback when reordering tabs" = "タブを並べ替えるときの触覚フィードバック";
 "Haptic feedback when switching spaces" = "スペースを切り替えるときの触覚フィードバック";
@@ -1575,8 +1575,8 @@
 "Sites with their own engine" = "エンジンを個別に設定したサイト";
 "Sites you moved to Safari’s engine or back." = "SafariのエンジンまたはChromiumに切り替えたサイトの一覧です。";
 "Set with Safari’s Engine in a site’s controls, or Open in Safari’s Engine in the command bar." = "サイトコントロールセンターの“Safariのエンジン”か、コマンドバーの“Safariのエンジンで開く”で設定します。";
-"Removing a site gives it back the engine Cra picks: Safari’s for streaming services that need its DRM, like Netflix and Spotify, and Chromium for the rest. Tabs already open on it keep their engine until Cra opens them again." = "一覧からサイトを削除すると、Craが選ぶエンジンに戻ります。NetflixやSpotifyなど、SafariのDRMが必要なストリーミングサービスはSafariのエンジン、それ以外はChromiumです。すでに開いているタブのエンジンは、Craがタブを開き直すまで変わりません。";
-"Every site opens in the engine Cra picks. A site you move to Safari’s engine, or take back to Chromium, shows here." = "どのサイトも、Craが選んだエンジンで開きます。SafariのエンジンまたはChromiumに切り替えたサイトは、ここに表示されます。";
+"Removing a site gives it back the engine Cra picks: Safari’s for streaming services that need its DRM, like Netflix and Spotify, and Chromium for the rest. Tabs already open on it keep their engine until Cra opens them again." = "一覧からサイトを削除すると、司南が選ぶエンジンに戻ります。NetflixやSpotifyなど、SafariのDRMが必要なストリーミングサービスはSafariのエンジン、それ以外はChromiumです。すでに開いているタブのエンジンは、司南がタブを開き直すまで変わりません。";
+"Every site opens in the engine Cra picks. A site you move to Safari’s engine, or take back to Chromium, shows here." = "どのサイトも、司南が選んだエンジンで開きます。SafariのエンジンまたはChromiumに切り替えたサイトは、ここに表示されます。";
 "Safari’s Engine" = "Safariのエンジン";
 "Open in Safari’s Engine" = "Safariのエンジンで開く";
 "Open in Chromium" = "Chromiumで開く";
@@ -1647,7 +1647,7 @@
 "Recording is off." = "記録はオフです。";
 "Nothing has happened this session: no stalls, crashed pages or failed loads." = "このセッションでは、フリーズ、ページのクラッシュ、読み込みの失敗は起きていません。";
 "Hide site names" = "サイト名を隠す";
-"Sites in the exported files become site-1, site-2… in every file, logs included. Without it they keep their host name (never the full address), as Cra's logs always have." = "書き出すファイルでは、ログも含めて、サイト名がsite-1、site-2…に置き換わります。オフのときは、Craの普段のログと同じようにホスト名が残ります（アドレス全体は含まれません）。";
+"Sites in the exported files become site-1, site-2… in every file, logs included. Without it they keep their host name (never the full address), as Cra's logs always have." = "書き出すファイルでは、ログも含めて、サイト名がsite-1、site-2…に置き換わります。オフのときは、司南の普段のログと同じようにホスト名が残ります（アドレス全体は含まれません）。";
 "Copy Summary" = "要約をコピー";
 "Clear…" = "削除…";
 "Copy Summary never names a site. The recording lives in %@ and stays under 2 MB." = "“要約をコピー”でコピーする内容に、サイト名は含まれません。記録は%@に保存され、2 MBを超えることはありません。";
@@ -1657,7 +1657,7 @@
 
 /* Settings ▸ System ▸ Reports: Findings */
 "The last session ended without quitting" = "前回のセッションは正常に終了しませんでした";
-"Cra %@ crashed, was forced to quit or the Mac lost power. Its last minute is in the export." = "Cra %@がクラッシュしたか、強制終了されたか、Macの電源が切れました。最後の1分間の記録は、書き出すファイルに含まれます。";
+"Cra %@ crashed, was forced to quit or the Mac lost power. Its last minute is in the export." = "司南 %@がクラッシュしたか、強制終了されたか、Macの電源が切れました。最後の1分間の記録は、書き出すファイルに含まれます。";
 "The longest lasted %@; %@ went past 2 s." = "最長は%@でした。2秒を超えたものは%@回です。";
 "The longest lasted %@." = "最長は%@でした。";
 "Frequent short stalls" = "短いフリーズが頻発";
@@ -1665,7 +1665,7 @@
 "Not counted as freezes: Cra was in a loop of its own on purpose." = "メニューやドラッグの操作中、警告の表示中、起動中の処理は、フリーズには数えません。";
 "Recording costs %@ %% of a core" = "記録にCPU 1コアの%@%%を使用";
 "Over its %@ %% budget. The numbers still hold; selfCost in perf.json says which part costs it." = "目安の上限（%@%%）を超えています。計測値への影響はありません。どの処理の負荷が大きいかは、perf.jsonのselfCostで確認できます。";
-"Cra kept working while the Mac was idle" = "Macを操作していない間もCraが処理を続けていました";
+"Cra kept working while the Mac was idle" = "Macを操作していない間も司南が処理を続けていました";
 "%@ %% of a core on average over %@ min without keyboard or mouse input. A playing video counts too." = "キーボードやマウスの入力がなかった%2$@分間に、平均でCPU 1コアの%1$@%%を使いました。動画の再生も含まれます。";
 "A page's process crashed, ran out of memory or was ended." = "ページのプロセスがクラッシュしたか、メモリ不足になったか、終了させられました。";
 "A page grew past %@ GB while out of sight (%@). It loads again when you open it. Exporting diagnostics and sending them helps find out why." = "表示していないページのメモリ使用量が%@ GBを超えました（%@）。次に開くと、もう一度読み込まれます。診断情報を書き出して送っていただけると、原因の調査に役立ちます。";
@@ -1680,7 +1680,7 @@
 "Video and scrolling may be less smooth." = "動画やスクロールの滑らかさが落ちることがあります。";
 "The disk is almost full" = "ディスクの空きがほとんどありません";
 "%@ free. Chromium's caches and swap need room." = "空き容量は%@です。Chromiumのキャッシュとスワップには空き容量が必要です。";
-"Cra uses %@ of memory" = "Craが%@のメモリを使用中";
+"Cra uses %@ of memory" = "司南が%@のメモリを使用中";
 "Pages you haven't looked at in a while (4 hours unless you change it) close, and reload when you open them. Settings ▸ System ▸ Environment can free them sooner, or when the Mac is short of memory." = "しばらく表示していないページ（変更していなければ4時間）はメモリから解放され、次に開いたときに再読み込みされます。“設定” ▸ “システム” ▸ “環境”で、解放するまでの時間を短くしたり、Macのメモリが不足したときに解放したりできます。";
 "%@ MB" = "%@ MB";
 "%@ GB" = "%@ GB";
@@ -1728,8 +1728,8 @@
 /* Settings ▸ Privacy */
 "Content blocking" = "コンテンツブロック";
 "Ad blocker" = "広告ブロッカー";
-"Cra’s own lists, on every page." = "すべてのページで、Cra独自のリストを使います。";
-"Cra’s lists still block on pages in Safari’s engine, where uBlock Origin can’t run." = "Safariのエンジンで開いたページではuBlock Originが動作しないため、引き続きCraのリストでブロックします。";
+"Cra’s own lists, on every page." = "すべてのページで、司南独自のリストを使います。";
+"Cra’s lists still block on pages in Safari’s engine, where uBlock Origin can’t run." = "Safariのエンジンで開いたページではuBlock Originが動作しないため、引き続き司南のリストでブロックします。";
 "uBlock Origin" = "uBlock Origin";
 "Install…" = "インストール…";
 "Replace…" = "置き換える…";
@@ -1789,32 +1789,32 @@
 /* Settings ▸ Privacy: passkeys, translation and data */
 "Passkeys" = "パスキー";
 "Passkeys saved on this Mac" = "このMacに保存されたパスキー";
-"Allow Cra to Use Passkeys…" = "Craにパスキーの使用を許可…";
+"Allow Cra to Use Passkeys…" = "司南にパスキーの使用を許可…";
 "Open System Settings" = "システム設定を開く";
-"This copy can’t use the Mac’s passkeys. Cra from crabrowser.app can." = "このCraでは、Macのパスキーを使えません。crabrowser.appからダウンロードしたCraなら使えます。";
+"This copy can’t use the Mac’s passkeys. Cra from crabrowser.app can." = "この司南では、Macのパスキーを使えません。crabrowser.appからダウンロードした司南なら使えます。";
 "Set up a passkey app in System Settings ▸ AutoFill & Passwords." = "“システム設定” ▸ “自動入力とパスワード”で、パスキーを管理するアプリを設定してください。";
 "Let websites use the passkeys saved on this Mac." = "このMacに保存されたパスキーを、ウェブサイトで使えるようにします。";
 "Websites can use the passkeys saved on this Mac." = "このMacに保存されたパスキーを、ウェブサイトで使えます。";
-"Allow Cra in Privacy & Security ▸ Passkeys Access for Web Browsers." = "“プライバシーとセキュリティ” ▸ “ウェブブラウザのパスキーへのアクセス”で、Craを許可してください。";
+"Allow Cra in Privacy & Security ▸ Passkeys Access for Web Browsers." = "“プライバシーとセキュリティ” ▸ “ウェブブラウザのパスキーへのアクセス”で、司南を許可してください。";
 "Translation" = "翻訳";
 "Translate with Google" = "Googleで翻訳";
 "Faster, but sends the page’s text to Google." = "翻訳が速くなりますが、ページの文章がGoogleに送信されます。";
 "Data" = "データ";
 "Clear browsing data" = "閲覧履歴データを削除";
 "Delete history, cookies and cache for this space’s profile." = "このスペースのプロファイルの履歴、Cookie、キャッシュを削除します。";
-"Send anonymous data to Cra" = "匿名データをCraに送信";
+"Send anonymous data to Cra" = "匿名データを司南に送信";
 "A daily anonymous count. Off, Cra sends nothing about itself." = "利用者数を数えるため、1日1回、匿名で送信します。オフにすると、下の使用状況とクラッシュレポートも送信しません。";
 "Show What’s Sent" = "送信内容を表示";
-"How Cra handles your data" = "Craでのデータの取り扱い";
+"How Cra handles your data" = "司南でのデータの取り扱い";
 "Share anonymous usage stats" = "匿名の使用状況を共有";
 "Daily rough counts and changed settings. Never sites or searches." = "スペースやタブなどのおおまかな数と、変更した設定を1日1回送信します。訪れたサイトや検索した内容は送信しません。";
 "Crash reports" = "クラッシュレポート";
-"What Cra was doing when it crashed, with nothing that identifies you." = "クラッシュしたときにCraが何をしていたかの記録です。あなたを特定できる情報は含まれません。";
+"What Cra was doing when it crashed, with nothing that identifies you." = "クラッシュしたときに司南が何をしていたかの記録です。あなたを特定できる情報は含まれません。";
 "Ask each time" = "毎回確認";
 "Send automatically" = "自動的に送信";
 "Never send" = "送信しない";
-"Cra quit unexpectedly" = "Craが予期しない理由で終了しました";
-"Part of Cra stopped unexpectedly" = "Craの一部が予期しない理由で停止しました";
+"Cra quit unexpectedly" = "司南が予期しない理由で終了しました";
+"Part of Cra stopped unexpectedly" = "司南の一部が予期しない理由で停止しました";
 "Send" = "送信";
 "Show Report" = "レポートを表示";
 "Don’t Send" = "送信しない";
@@ -1850,11 +1850,11 @@
 "Save Changes" = "変更を保存";
 /* "%@ %@" is a number and the word "rules" from Localizable.stringsdict. */
 "%@ %@" = "%@%@";
-"%@ Cra can’t use" = "%@件はCraで使えません";
+"%@ Cra can’t use" = "%@件は司南で使えません";
 "1 domain" = "1個のドメイン";
 "%@ domains" = "%@個のドメイン";
-"1 rule Cra can’t use" = "1件のルールはCraで使えません";
-"%@ rules Cra can’t use" = "%@件のルールはCraで使えません";
+"1 rule Cra can’t use" = "1件のルールは司南で使えません";
+"%@ rules Cra can’t use" = "%@件のルールは司南で使えません";
 "Only the selected built-in lists are active." = "選択した内蔵リストだけが有効です。";
 "Your previous filters remain active." = "以前のフィルターが引き続き有効です。";
 "Selection needs %@ network rules. Chromium allows %@." = "選択したリストには%@件のネットワークルールが必要ですが、Chromiumの上限は%@件です。";
@@ -1864,7 +1864,7 @@
 "The server answered %@. Cra tries again later." = "サーバーの応答は%@でした。後でもう一度試します。";
 "Cra couldn’t read the file." = "ファイルを読み込めませんでした。";
 "The list is bigger than 64 MB." = "リストのサイズが64 MBを超えています。";
-"Cra found no supported domain, network or element-hiding rules in this list." = "このリストには、Craで使えるドメイン、ネットワーク、要素非表示のルールが見つかりませんでした。";
+"Cra found no supported domain, network or element-hiding rules in this list." = "このリストには、司南で使えるドメイン、ネットワーク、要素非表示のルールが見つかりませんでした。";
 
 /* Settings ▸ Privacy ▸ Block lists: the lists' groups and what each one blocks */
 "Ad blocking" = "広告ブロック";
@@ -1955,13 +1955,13 @@
 "That file is not an image." = "このファイルは画像ではありません。";
 "That folder has no manifest.json." = "このフォルダーにはmanifest.jsonがありません。";
 "Open Chrome’s Extension Manager" = "Chromeの拡張機能の管理画面を開く";
-"Managed by Cra" = "Craによって管理されています";
-"Cra manages this extension. Remove it, or choose its profiles, in Cra's Settings ▸ Extensions." = "この拡張機能はCraによって管理されています。削除やプロファイルの選択は、Craの“設定” ▸ “拡張機能”で行えます。";
-"Restart Cra to apply the change." = "変更を反映するには、Craを再起動してください。";
-"Extensions load when Cra starts." = "拡張機能はCraの起動時に読み込まれます。";
+"Managed by Cra" = "司南によって管理されています";
+"Cra manages this extension. Remove it, or choose its profiles, in Cra's Settings ▸ Extensions." = "この拡張機能は司南によって管理されています。削除やプロファイルの選択は、司南の“設定” ▸ “拡張機能”で行えます。";
+"Restart Cra to apply the change." = "変更を反映するには、司南を再起動してください。";
+"Extensions load when Cra starts." = "拡張機能は司南の起動時に読み込まれます。";
 "Extensions need System ▸ Environment ▸ Chrome extensions and DevTools." = "拡張機能を使うには、“システム” ▸ “環境” ▸ “Chromeの拡張機能とデベロッパーツール”をオンにしてください。";
 "Shared across Profiles" = "プロファイル間で共有中";
-"Added to Cra" = "Craに追加した拡張機能";
+"Added to Cra" = "司南に追加した拡張機能";
 "Settings and sign-in from %@" = "“%@”の設定とログイン状態を使用";
 "Turn %@ on or off in every profile it is shared with" = "共有しているすべてのプロファイルで“%@”のオンとオフを切り替え";
 "On or off in every profile it is shared with" = "共有しているすべてのプロファイルでオンとオフを切り替え";
@@ -1980,7 +1980,7 @@
 "%@ (set up here)" = "%@（設定の共有元）";
 "Select None" = "選択をすべて解除";
 "Share “%@” with every profile?" = "“%@”をすべてのプロファイルで共有しますか?";
-"Cra installs it from the Chrome Web Store in each of your profiles, and in profiles you make later. Each profile keeps its own settings for it.\n\nChrome’s extension manager then shows it as managed by Cra: choose its profiles or remove it here, in Settings." = "今あるすべてのプロファイルと、これから作成するプロファイルに、Chromeウェブストアからインストールします。設定はプロファイルごとに別々です。\n\n共有すると、Chromeの拡張機能の管理画面では、Craが管理する拡張機能として表示されます。使うプロファイルの選択や拡張機能の削除は、この設定画面で行ってください。";
+"Cra installs it from the Chrome Web Store in each of your profiles, and in profiles you make later. Each profile keeps its own settings for it.\n\nChrome’s extension manager then shows it as managed by Cra: choose its profiles or remove it here, in Settings." = "今あるすべてのプロファイルと、これから作成するプロファイルに、Chromeウェブストアからインストールします。設定はプロファイルごとに別々です。\n\n共有すると、Chromeの拡張機能の管理画面では、司南が管理する拡張機能として表示されます。使うプロファイルの選択や拡張機能の削除は、この設定画面で行ってください。";
 "%@ (its settings)" = "%@（設定の共有元）";
 "Stop Sharing" = "共有を停止";
 "Stop Sharing (uncheck the other profiles first)" = "共有を停止（先にほかのプロファイルのチェックを外してください）";
@@ -2003,7 +2003,7 @@
 "The side panel’s name sits above its page, as in Dia." = "Diaのように、サイドパネルのページの上に名前を表示します。";
 
 /* Adding an extension, and extensions in the command bar */
-"Add the “%@” extension to Cra?" = "拡張機能“%@”をCraに追加しますか?";
+"Add the “%@” extension to Cra?" = "拡張機能“%@”を司南に追加しますか?";
 "This extension requires no special permissions." = "この拡張機能に特別な権限は必要ありません。";
 "It can:" = "この拡張機能ができること:";
 "Add Extension" = "拡張機能を追加";
@@ -2152,17 +2152,17 @@
 
 /* The cards about an update and about usage stats */
 "An update is ready!" = "アップデートの準備ができました!";
-"New Cra Version Available" = "Craの新しいバージョンがあります";
+"New Cra Version Available" = "司南の新しいバージョンがあります";
 "Click to restart" = "クリックして再起動";
 "Restart" = "再起動";
-"Cra updated!" = "Craがアップデートされました!";
+"Cra updated!" = "司南がアップデートされました!";
 "What’s new" = "新機能";
 "Star on GitHub" = "GitHubでスターを付ける";
-"Sponsor Cra" = "Craを支援";
+"Sponsor Cra" = "司南を支援";
 "Thanks! Usage stats are on" = "ありがとうございます! 使用状況の共有をオンにしました";
 "Share usage stats" = "使用状況を共有";
 "What’s sent" = "送信される内容";
-"Help improve Cra" = "Craの改善に協力";
+"Help improve Cra" = "司南の改善に協力";
 "Anonymous, never the sites you visit" = "訪れたサイトを含まない匿名データです";
 
 /* The command bar */
@@ -2189,7 +2189,7 @@
 "Delete Suggestion (⌥⌘⌫)" = "候補を削除（⌥⌘⌫）";
 "About search suggestions" = "検索候補について";
 "We talk to your search engine to help us suggest results." = "候補を表示するために、検索エンジンと通信します。";
-"Learn more about your data on Cra %@." = "Craでのデータの扱いについて、詳しくは%@をご覧ください。";
+"Learn more about your data on Cra %@." = "司南でのデータの扱いについて、詳しくは%@をご覧ください。";
 "here" = "こちら";
 
 /* The sidebar's header and address field */
@@ -2262,7 +2262,7 @@
 "Clear Today tabs" = "今日のタブをクリア";
 "Tidy" = "整理";
 "Organize Today Tabs" = "今日のタブを整理";
-"Cra can archive them for you. You can always reopen them from the Archive menu." = "Craでまとめてアーカイブできます。“アーカイブ”メニューから、いつでも開き直せます。";
+"Cra can archive them for you. You can always reopen them from the Archive menu." = "司南でまとめてアーカイブできます。“アーカイブ”メニューから、いつでも開き直せます。";
 "Clean Up Once" = "今回だけ整理";
 "Clean Up Daily" = "毎日整理";
 "Don’t Ask Again" = "次回から確認しない";
@@ -2406,7 +2406,7 @@
 "Drop a PNG or SVG here" = "PNGまたはSVGをここにドロップ";
 "Choose Another…" = "ほかの画像を選択…";
 "Tint with theme" = "テーマの色を付ける";
-"That file isn't a picture Cra can read." = "このファイルは、Craで読み込める画像ではありません。";
+"That file isn't a picture Cra can read." = "このファイルは、司南で読み込める画像ではありません。";
 "Drawn in the theme's colour, as the symbols are." = "記号と同じように、テーマの色で表示します。";
 "Shown in full colour when the space is open, faded when it isn't." = "スペースを開いているときは元の色で、開いていないときは薄く表示します。";
 "Choose a PNG or SVG for this space's icon" = "このスペースのアイコンに使うPNGまたはSVGを選択してください";
@@ -2499,7 +2499,7 @@
 /* The Library */
 "View Library (⇧⌘L)" = "ライブラリを表示（⇧⌘L）";
 "Exit the Library (Esc)" = "ライブラリを閉じる（esc）";
-"Share Cra with a friend" = "Craを友だちに紹介";
+"Share Cra with a friend" = "司南を友だちに紹介";
 "Media" = "メディア";
 "Easels" = "Easel";
 "Archived Tabs" = "アーカイブ";
@@ -2530,7 +2530,7 @@
 
 /* The Library's Media page */
 "Your Media in the Library" = "ライブラリにメディアを表示";
-"Quickly grab screenshots, images, and videos from your computer by showing them in the Cra Library!" = "コンピューターにあるスクリーンショット、画像、動画をCraのライブラリに表示して、すばやく取り出せます!";
+"Quickly grab screenshots, images, and videos from your computer by showing them in the Cra Library!" = "コンピューターにあるスクリーンショット、画像、動画を司南のライブラリに表示して、すばやく取り出せます!";
 "Show Media" = "メディアを表示";
 "Media never leaves your computer and is not viewable by anyone but you." = "メディアがコンピューターの外に送られることはなく、あなた以外の人には見えません。";
 "Hide Media" = "メディアを非表示";
@@ -2539,7 +2539,7 @@
 "Screenshots, pictures and videos in the folders you show appear here." = "選択したフォルダーにあるスクリーンショット、画像、動画が、ここに表示されます。";
 "Desktop" = "デスクトップ";
 "Screenshots" = "スクリーンショット";
-"Cra Captures" = "Craのキャプチャ";
+"Cra Captures" = "司南のキャプチャ";
 "Yesterday" = "昨日";
 "Previous" = "前へ";
 "More" = "その他";
@@ -2551,7 +2551,7 @@
 
 /* Downloads */
 "Downloads" = "ダウンロード";
-"Hide from Cra" = "Craで非表示にする";
+"Hide from Cra" = "司南で非表示にする";
 "Move to Trash" = "ゴミ箱に入れる";
 "Pause Download" = "ダウンロードを一時停止";
 "Resume Download" = "ダウンロードを再開";
@@ -2615,7 +2615,7 @@
 
 /* The extensions menu */
 "Manage Extension" = "拡張機能を管理";
-"Remove from Cra" = "Craから削除";
+"Remove from Cra" = "司南から削除";
 "View Web Permissions" = "ウェブ権限を表示";
 "Options" = "オプション";
 "This Can Read and Change Site Data" = "サイトのデータの読み取りと変更を許可";
@@ -2751,7 +2751,7 @@
 
 /* Install Page as App */
 "Install Page as App" = "ページをアプリとしてインストール";
-"It opens in a window of its own, with its own icon in the Dock and in Applications ▸ Cra Apps." = "専用のウインドウで開きます。アイコンは、Dockと“アプリケーション” ▸ “Cra Apps”に表示されます。";
+"It opens in a window of its own, with its own icon in the Dock and in Applications ▸ Cra Apps." = "専用のウインドウで開きます。アイコンは、Dockと“アプリケーション” ▸ “司南 Apps”に表示されます。";
 "Only a Website Installs as an App" = "アプリとしてインストールできるのはウェブサイトだけです";
 "This Page Can’t Be Installed" = "このページはインストールできません";
 "Couldn’t Install %@" = "“%@”をインストールできませんでした";
@@ -2803,25 +2803,25 @@
 "Full Release Notes" = "リリースノートをすべて表示";
 
 /* Starting Cra */
-"Cra %@ is still open" = "Cra %@がまだ開いています";
-"Quit it to open Cra %@. If it asked whether to quit, choose Quit." = "Cra %@を開くには、開いているCraを終了してください。終了するか確認された場合は、“終了”を選択してください。";
+"Cra %@ is still open" = "司南 %@がまだ開いています";
+"Quit it to open Cra %@. If it asked whether to quit, choose Quit." = "司南 %@を開くには、開いている司南を終了してください。終了するか確認された場合は、“終了”を選択してください。";
 "Try Again" = "やり直す";
 "Force Quit" = "強制終了";
-"Cra was replaced while it opened" = "起動中にCraが置き換えられました";
-"Open Cra again." = "Craをもう一度開いてください。";
-"Cra could not start Chromium" = "CraがChromiumを起動できませんでした";
+"Cra was replaced while it opened" = "起動中に司南が置き換えられました";
+"Open Cra again." = "司南をもう一度開いてください。";
+"Cra could not start Chromium" = "司南がChromiumを起動できませんでした";
 "Chromium failed to initialize. See %@." = "Chromiumの初期化に失敗しました。%@を確認してください。";
-"Let a tool on this Mac control Cra?" = "このMacのツールにCraの操作を許可しますか?";
-"It will see and control everything open in Cra, including the sites you’re signed in to. Allow it only if you just started the tool yourself. You can turn this off at chrome://inspect." = "許可すると、ログイン中のサイトも含めて、Craで開いているすべてのものを見たり操作したりできるようになります。自分でこのツールを起動した直後の場合だけ、許可してください。この機能はchrome://inspectでオフにできます。";
+"Let a tool on this Mac control Cra?" = "このMacのツールに司南の操作を許可しますか?";
+"It will see and control everything open in Cra, including the sites you’re signed in to. Allow it only if you just started the tool yourself. You can turn this off at chrome://inspect." = "許可すると、ログイン中のサイトも含めて、司南で開いているすべてのものを見たり操作したりできるようになります。自分でこのツールを起動した直後の場合だけ、許可してください。この機能はchrome://inspectでオフにできます。";
 
 /* Chromium draws on the CPU until Cra restarts */
 "Graphics are running slowly." = "グラフィックスの動作が遅くなっています。";
-"Relaunch Cra to fix it." = "解決するには、Craを再起動してください。";
+"Relaunch Cra to fix it." = "解決するには、司南を再起動してください。";
 "Relaunch" = "再起動";
 
 /* Help ▸ Export Diagnostics */
 "Export Diagnostics" = "診断情報を書き出す";
-"Cra's logs, its performance record, the state of the pages on screen and recent crash reports. Site names only: no addresses, history, cookies or passwords." = "Craのログ、パフォーマンスの記録、表示中のページの状態、最近のクラッシュレポートが含まれます。サイトはサイト名だけが記録され、アドレス、履歴、Cookie、パスワードは含まれません。";
+"Cra's logs, its performance record, the state of the pages on screen and recent crash reports. Site names only: no addresses, history, cookies or passwords." = "司南のログ、パフォーマンスの記録、表示中のページの状態、最近のクラッシュレポートが含まれます。サイトはサイト名だけが記録され、アドレス、履歴、Cookie、パスワードは含まれません。";
 "Cra couldn’t save the diagnostics" = "診断情報を保存できませんでした";
 "Try another folder." = "別のフォルダーを試してください。";
 
@@ -2846,7 +2846,7 @@
 "Edit (menu)" = "編集";
 
 /* What macOS shows when Cra asks for access */
-"Cra reads the browser you picked to import from: its spaces, tabs, bookmarks, passwords and sign-ins, and the desktop apps its extensions talk to, like 1Password. Nothing leaves your Mac." = "Craは、読み込み元に選んだブラウザーのスペース、タブ、ブックマーク、パスワード、ログイン情報と、1Passwordなど拡張機能と連携するデスクトップアプリのデータを読み取ります。データがMacの外に送られることはありません。";
+"Cra reads the browser you picked to import from: its spaces, tabs, bookmarks, passwords and sign-ins, and the desktop apps its extensions talk to, like 1Password. Nothing leaves your Mac." = "司南は、読み込み元に選んだブラウザーのスペース、タブ、ブックマーク、パスワード、ログイン情報と、1Passwordなど拡張機能と連携するデスクトップアプリのデータを読み取ります。データがMacの外に送られることはありません。";
 "Web sites you share your screen with can ask to include the sound your Mac plays." = "画面を共有しているウェブサイトが、Macで再生中の音声も含めるように求めることがあります。";
 "Web sites you visit can ask to connect to Bluetooth devices, and passkey sign-ins can use your phone nearby." = "アクセスしたウェブサイトが、Bluetoothデバイスへの接続を求めることがあります。また、パスキーでのログインに、近くのスマートフォンを使うことができます。";
 "Web sites you visit can ask to use the camera." = "アクセスしたウェブサイトが、カメラの使用を求めることがあります。";
@@ -2856,10 +2856,10 @@
 
 /* Settings: putting spaces imported from Arc back on their Arc profiles */
 "Cra couldn't read Arc's spaces." = "Arcのスペースを読み取れませんでした。";
-"Arc's sidebar file is missing or in a format this version doesn't know." = "Arcのサイドバーのファイルが見つからないか、このバージョンのCraでは読み取れない形式です。";
+"Arc's sidebar file is missing or in a format this version doesn't know." = "Arcのサイドバーのファイルが見つからないか、このバージョンの司南では読み取れない形式です。";
 "No spaces to move" = "移動するスペースはありません";
 "Every space named like one of your Arc spaces is already on the right profile, or Arc has it on its Default profile." = "Arcのスペースと同じ名前のスペースは、どれもすでに正しいプロファイルを使っているか、Arcでデフォルトのプロファイルを使っています。";
-"%@\n\nCra brings over the sign-ins, passwords and extensions these Arc profiles have, so the spaces work as they did in Arc. Sign-ins and passwords you added in Cra since the import stay with Default. macOS asks for your password to unlock Arc's data, then Cra restarts." = "%@\n\nこれらのArcのプロファイルにあるログイン状態、パスワード、拡張機能も引き継ぐため、スペースをArcと同じように使えます。Arcから読み込んだ後にCraで追加したログイン状態とパスワードは、デフォルトのプロファイルに残ります。Arcのデータのロックを解除するため、macOSからパスワードの入力を求められます。その後、Craが再起動します。";
+"%@\n\nCra brings over the sign-ins, passwords and extensions these Arc profiles have, so the spaces work as they did in Arc. Sign-ins and passwords you added in Cra since the import stay with Default. macOS asks for your password to unlock Arc's data, then Cra restarts." = "%@\n\nこれらのArcのプロファイルにあるログイン状態、パスワード、拡張機能も引き継ぐため、スペースをArcと同じように使えます。Arcから読み込んだ後に司南で追加したログイン状態とパスワードは、デフォルトのプロファイルに残ります。Arcのデータのロックを解除するため、macOSからパスワードの入力を求められます。その後、司南が再起動します。";
 "Move this space to its Arc profile?" = "このスペースを、Arcで使っていたプロファイルに移動しますか?";
 "Move these spaces to their Arc profiles?" = "これらのスペースを、Arcで使っていたプロファイルに移動しますか?";
 "Move and Restart" = "移動して再起動";
@@ -2901,7 +2901,7 @@
 "Copied Boost URL, Without Its JavaScript" = "BoostのURLをコピーしました（JavaScriptは含まれません）";
 
 /* Why a shared Boost can't be added. %@ in "is out of range" is one of the five after it, or Contrast or Brightness */
-"Made by a newer Cra (format %@)." = "新しいバージョンのCraで作成されています（形式%@）。";
+"Made by a newer Cra (format %@)." = "新しいバージョンの司南で作成されています（形式%@）。";
 "It has no name." = "名前がありません。";
 "Its name is longer than %@ characters." = "名前が%@文字を超えています。";
 "Its description is longer than %@ characters." = "説明が%@文字を超えています。";
@@ -3044,7 +3044,7 @@
 "Send via iMessage..." = "iMessageで送信…";
 "Retake" = "撮り直す";
 "Edit Capture" = "キャプチャを編集";
-"Captured with Cra" = "Craでキャプチャ";
+"Captured with Cra" = "司南でキャプチャ";
 "Use Website Color" = "ウェブサイトの色を使用";
 "Use Desktop Wallpaper" = "デスクトップの壁紙を使用";
 "Show Watermark" = "透かしを表示";
@@ -3172,14 +3172,14 @@
 "Your Picture" = "自分の画像";
 "Ribbons" = "リボン";
 "Dusk" = "夕暮れ";
-"Cra works best as your default browser" = "Craをデフォルトのブラウザーにすると、より便利に使えます";
+"Cra works best as your default browser" = "司南をデフォルトのブラウザーにすると、より便利に使えます";
 "Try It for a Week" = "1週間試す";
-"Set Cra as Default" = "Craをデフォルトに設定";
-"You've had Cra as your default browser for a week" = "Craをデフォルトのブラウザーにして1週間がたちました";
+"Set Cra as Default" = "司南をデフォルトに設定";
+"You've had Cra as your default browser for a week" = "司南をデフォルトのブラウザーにして1週間がたちました";
 "Switch Back" = "元のブラウザーに戻す";
 "Switch Back to %@" = "%@に戻す";
-"Keep Cra" = "Craを使い続ける";
-"Cra %@ is here" = "Cra %@にアップデートしました";
+"Keep Cra" = "司南を使い続ける";
+"Cra %@ is here" = "司南 %@にアップデートしました";
 "See What's New" = "新機能を見る";
 "Updated" = "アップデート済み";
 "See what's new" = "新機能を見る";
@@ -3215,41 +3215,41 @@
 "Lisbon Sights" = "リスボン観光";
 
 /* First launch */
-"Welcome to Cra" = "Craへようこそ";
+"Welcome to Cra" = "司南へようこそ";
 "A calmer way\nto browse" = "ウェブを、\nもっと穏やかに";
-"Cra is a native macOS browser with a sidebar instead of a tab strip. Spaces, pinned tabs, a command bar that learns, and an archive that tidies up after you." = "Craは、タブをサイドバーに並べるmacOSネイティブのブラウザーです。スペース、固定したタブ、使うほど賢くなるコマンドバー、自動アーカイブがあります。";
+"Cra is a native macOS browser with a sidebar instead of a tab strip. Spaces, pinned tabs, a command bar that learns, and an archive that tidies up after you." = "司南は、タブをサイドバーに並べるmacOSネイティブのブラウザーです。スペース、固定したタブ、使うほど賢くなるコマンドバー、自動アーカイブがあります。";
 "Get Started" = "始める";
 "Privacy in Cra,\nyou're in control" = "プライバシーは自分で決める";
-"Cra works fully signed out. Your spaces, tabs and archive are plain files on your Mac." = "Craはサインインせずに使えます。スペース、タブ、アーカイブは、普通のファイルとしてこのMacに保存されます。";
-"%@ about what Cra shares and what it never does." = "Craが共有する情報と、決して共有しない情報についての%@";
+"Cra works fully signed out. Your spaces, tabs and archive are plain files on your Mac." = "司南はサインインせずに使えます。スペース、タブ、アーカイブは、普通のファイルとしてこのMacに保存されます。";
+"%@ about what Cra shares and what it never does." = "司南が共有する情報と、決して共有しない情報についての%@";
 "Standard ad blocking" = "標準の広告ブロック";
 "Well-known ads and trackers. Rarely breaks a page." = "よく知られた広告とトラッカーをブロックします。ページに影響が出ることはほとんどありません。";
 "Strict ad blocking" = "強力な広告ブロック";
 "Catches more. A page may break now and then." = "より多くブロックできますが、ページが正しく動かないことがあります。";
-"Help improve Cra by sharing usage stats" = "使用状況を共有してCraの改善に協力";
+"Help improve Cra by sharing usage stats" = "使用状況を共有して司南の改善に協力";
 "And crash reports. Never the sites you visit." = "クラッシュレポートも共有します。アクセスしたサイトの情報は送信しません。";
 "Keep your favorites handy" = "お気に入りをいつも手元に";
-"Pin the apps you use most so they're always a click away in Cra." = "よく使うアプリを固定すると、Craでいつでも1クリックで開けます。";
+"Pin the apps you use most so they're always a click away in Cra." = "よく使うアプリを固定すると、司南でいつでも1クリックで開けます。";
 "Pin %@" = "%@個を固定";
 "Make it yours" = "自分好みに";
 "Pick the theme color and layout that feel right for you." = "好みのテーマカラーとレイアウトを選んでください。";
 "Choose where the address bar goes:" = "アドレスバーの場所を選択:";
 "%@: the address bar %@" = "%@: アドレスバーは%@";
 "Welcome to your new\nhome on the internet" = "インターネットの\n新しいホームへようこそ";
-"Start browsing" = "Craを使い始める";
+"Start browsing" = "司南を使い始める";
 
 /* Importing: the default browser and the browser to import from */
 "Fast, secure, and packed with all your browser essentials" = "高速で安全、必要な機能がすべてそろったブラウザー";
-"Set Cra as default browser" = "Craをデフォルトのブラウザーに設定";
-"Cra already opens your links" = "リンクはすでにCraで開くようになっています";
-"Open links and web pages in Cra by default" = "リンクとウェブページをCraで開きます";
-"Automatically open Cra when you sign in" = "Macにログインすると、Craが自動的に開きます";
+"Set Cra as default browser" = "司南をデフォルトのブラウザーに設定";
+"Cra already opens your links" = "リンクはすでに司南で開くようになっています";
+"Open links and web pages in Cra by default" = "リンクとウェブページを司南で開きます";
+"Automatically open Cra when you sign in" = "Macにログインすると、司南が自動的に開きます";
 "Skip" = "スキップ";
 "Confirm in the macOS dialog" = "macOSのダイアログで確認";
 "Continue" = "続ける";
 "Import now to get connected" = "データを読み込みましょう";
 "Import once and stay in your flow. Your spaces, tabs, folders and extensions come with you." = "一度読み込めば、今までどおりに使えます。スペース、タブ、フォルダー、拡張機能を引き継ぎます。";
-"macOS keeps %@'s data from other apps. Turn on Cra in Full Disk Access, then come back here. If Cra is already on, quit and reopen Cra." = "macOSが%@のデータを保護しています。“フルディスクアクセス”でCraをオンにして、ここに戻ってください。すでにオンの場合は、Craを終了して開き直してください。";
+"macOS keeps %@'s data from other apps. Turn on Cra in Full Disk Access, then come back here. If Cra is already on, quit and reopen Cra." = "macOSが%@のデータを保護しています。“フルディスクアクセス”で司南をオンにして、ここに戻ってください。すでにオンの場合は、司南を終了して開き直してください。";
 "Open Full Disk Access" = "“フルディスクアクセス”を開く";
 "An HTML file" = "HTMLファイル";
 "Nothing to import" = "読み込む項目なし";
@@ -3260,15 +3260,15 @@
 /* Importing: the spaces, extensions and passwords to bring */
 "Select spaces to import" = "読み込むスペースを選択";
 "Your bookmarks come over as one space, with their folders." = "ブックマークをフォルダーごと、1つのスペースに読み込みます。";
-"We'll import your %@ spaces, tabs, and folders to Cra." = "%@のスペース、タブ、フォルダーをCraに読み込みます。";
+"We'll import your %@ spaces, tabs, and folders to Cra." = "%@のスペース、タブ、フォルダーを司南に読み込みます。";
 "Also bring over" = "一緒に読み込む項目";
 "%@ in your current space" = "現在のスペースに%@個";
 "%@ tabs" = "%@個のタブ";
 "Auto-archive, sidebar width and toolbar" = "自動アーカイブ、サイドバーの幅、ツールバー";
 "Auto-archive, toolbar and Air Traffic Control" = "自動アーカイブ、ツールバー、Air Traffic Control";
 "Import your extensions" = "拡張機能を読み込む";
-"Pick your essentials. You can always add more extensions later as you settle in with Cra." = "必要なものを選んでください。拡張機能は、Craを使いながらいつでも追加できます。";
-"Already in Cra · %@" = "Craにインストール済み · %@";
+"Pick your essentials. You can always add more extensions later as you settle in with Cra." = "必要なものを選んでください。拡張機能は、司南を使いながらいつでも追加できます。";
+"Already in Cra · %@" = "司南にインストール済み · %@";
 "Turned off in %@" = "%@ではオフ";
 "Unlock your data for import" = "データのロックを解除";
 "Dia encrypts your spaces, tabs and passwords, so macOS will ask for your computer password." = "Diaはスペース、タブ、パスワードを暗号化しているため、macOSからMacのログインパスワードを求められます。";
@@ -3306,9 +3306,9 @@
 "Everything is in place." = "問題なく完了しました。";
 "Some import steps failed:" = "一部を読み込めませんでした:";
 "Hold on while we fetch your data" = "データを取得しています。しばらくお待ちください。";
-"Cra restarts once to load your extensions. Their settings and sign-ins stay in %@." = "拡張機能を使えるようにするため、Craが一度再起動します。拡張機能の設定とログイン状態は%@に残り、引き継がれません。";
-"Cra restarts once to bring in your passwords and sign-ins." = "パスワードとログイン状態を反映するため、Craが一度再起動します。";
-"Restart Cra" = "Craを再起動";
+"Cra restarts once to load your extensions. Their settings and sign-ins stay in %@." = "拡張機能を使えるようにするため、司南が一度再起動します。拡張機能の設定とログイン状態は%@に残り、引き継がれません。";
+"Cra restarts once to bring in your passwords and sign-ins." = "パスワードとログイン状態を反映するため、司南が一度再起動します。";
+"Restart Cra" = "司南を再起動";
 "Tabs & Folders" = "タブ";
 "Sign-ins" = "ログイン状態";
 "Auto-archive" = "自動アーカイブ";
@@ -3322,11 +3322,11 @@
 "Older than the newest %@ archived tabs" = "最新の%@個より古いアーカイブ済みタブです";
 "Not one of the live folder's items" = "ライブフォルダーの項目ではありません";
 "Could not be read" = "読み取れませんでした";
-"Cra's own address" = "Cra内部のアドレスです";
+"Cra's own address" = "司南内部のアドレスです";
 "Only works in the browser it came from" = "元のブラウザーでしか開けません";
 "You're all set" = "準備ができました";
 "Something went wrong" = "問題が発生しました";
-"Your passwords and cookies are now available in Cra. Start browsing and you'll be signed in to your sites." = "パスワードとCookieをCraで使えるようになりました。サイトを開くと、ログインした状態で利用できます。";
+"Your passwords and cookies are now available in Cra. Start browsing and you'll be signed in to your sites." = "パスワードとCookieを司南で使えるようになりました。サイトを開くと、ログインした状態で利用できます。";
 "Cra was unable to import your passwords and cookies. You can try again now or skip this step." = "パスワードとCookieを読み込めませんでした。もう一度試すか、この手順をスキップしてください。";
 
 /* Importing: why a browser's data couldn't be read */
@@ -3350,7 +3350,7 @@
 "Global Site Settings" = "全サイト共通の設定";
 "Default Site Settings" = "全サイト共通の設定";
 "Settings will apply to all websites unless overridden." = "個別に設定したサイト以外に適用されます。";
-"Set Cra as Default Browser" = "Craをデフォルトのブラウザーに設定";
+"Set Cra as Default Browser" = "司南をデフォルトのブラウザーに設定";
 "Change App Icon" = "アプリアイコンを変更";
 "Add to Home Screen" = "ホーム画面に追加";
 "Kagi Session Link" = "Kagiのセッションリンク";
@@ -3396,7 +3396,7 @@
 "Swipe to Navigate" = "スワイプで移動";
 "From Anywhere" = "どこからでも";
 "From Edges" = "画面の端から";
-"Cra is open source under the MIT License, © 2026 Victor Kildahl. Its code is at github.com/crabrowser/cra." = "CraはMITライセンスのオープンソースソフトウェアです。© 2026 Victor Kildahl。コードはgithub.com/crabrowser/craで公開しています。";
+"Cra is open source under the MIT License, © 2026 Victor Kildahl. Its code is at github.com/crabrowser/cra." = "司南はMITライセンスのオープンソースソフトウェアです。© 2026 Victor Kildahl。コードはgithub.com/crabrowser/craで公開しています。";
 
 /* iPhone: Settings ▸ Search Engine */
 "Custom Search Engine" = "カスタム検索エンジン";
@@ -3406,7 +3406,7 @@
 /* iPhone: Settings ▸ Block Lists */
 "Block Lists" = "ブロックリスト";
 "Add List" = "リストを追加";
-"Add a list to block more, like ads in your country. Cra uses hosts files, domain lists and Adblock Plus lists such as EasyList, scriptlets included, where Block Ads is on, and fetches each list again every day. Rules Cra can’t use are left out and counted." = "リストを追加すると、お住まいの国の広告など、さらに多くのものをブロックできます。hostsファイル、ドメインの一覧、EasyListなどのAdblock Plus形式のリスト（スクリプトレットを含む）を使えます。リストは“広告をブロック”がオンのサイトに適用され、毎日更新されます。Craで使えないルールは除外し、その件数を表示します。";
+"Add a list to block more, like ads in your country. Cra uses hosts files, domain lists and Adblock Plus lists such as EasyList, scriptlets included, where Block Ads is on, and fetches each list again every day. Rules Cra can’t use are left out and counted." = "リストを追加すると、お住まいの国の広告など、さらに多くのものをブロックできます。hostsファイル、ドメインの一覧、EasyListなどのAdblock Plus形式のリスト（スクリプトレットを含む）を使えます。リストは“広告をブロック”がオンのサイトに適用され、毎日更新されます。司南で使えないルールは除外し、その件数を表示します。";
 "Add Block List" = "ブロックリストを追加";
 "The address of a hosts file, a list of domains or an Adblock Plus list." = "hostsファイル、ドメインの一覧、またはAdblock Plus形式のリストのアドレスを入力してください。";
 "That isn’t a list address" = "リストのアドレスではありません";
@@ -3415,7 +3415,7 @@
 "%@ · Updated %@" = "%@ · 更新: %@";
 "Fetching…" = "取得中…";
 "Cra couldn’t read the list." = "リストを読み取れませんでした。";
-"Cra found no rules it can use in this list." = "このリストには、Craで使えるルールがありませんでした。";
+"Cra found no rules it can use in this list." = "このリストには、司南で使えるルールがありませんでした。";
 
 /* iPhone: clearing data, and the Archive */
 "Clear History" = "履歴を削除";
@@ -3500,7 +3500,7 @@
 "Summarizing for you..." = "要約しています…";
 "This page has too little text to summarize." = "文章が少ないため、要約できません。";
 "Apple Intelligence couldn't summarize this page." = "Apple Intelligenceで要約できませんでした。";
-"Summarized for you by Cra" = "Craによる要約";
+"Summarized for you by Cra" = "司南による要約";
 
 /* iPhone: the hint over the search field, on two lines. %@ is Browse for Me. */
 "Tap %@" = "“%@”をタップすると";
@@ -3546,13 +3546,13 @@
 "Get what you need, without the noise" = "必要な情報だけを表示";
 "Block Ads and Trackers" = "広告とトラッカーをブロック";
 "Never see another ad." = "さよなら広告";
-"Make sure links from messages and other apps also open in Cra, with adblock, every time." = "メッセージやほかのアプリのリンクも、\n広告ブロック付きのCraで開けます。";
-"How to change your default browser" = "Craをデフォルトに設定";
-"Set Cra as your default to automatically open links from other apps." = "ほかのアプリのリンクもCraで開きます。";
-"1. Open Cra in Settings" = "1. “設定”でCraを開く";
+"Make sure links from messages and other apps also open in Cra, with adblock, every time." = "メッセージやほかのアプリのリンクも、\n広告ブロック付きの司南で開けます。";
+"How to change your default browser" = "司南をデフォルトに設定";
+"Set Cra as your default to automatically open links from other apps." = "ほかのアプリのリンクも司南で開きます。";
+"1. Open Cra in Settings" = "1. “設定”で司南を開く";
 "2. Tap on “Default Browser App”" = "2. “デフォルトのブラウザアプリ”をタップ";
-"3. Select Cra" = "3. Craを選択";
-"Open Cra in Settings" = "“設定”でCraを開く";
+"3. Select Cra" = "3. 司南を選択";
+"Open Cra in Settings" = "“設定”で司南を開く";
 "Maybe later" = "あとで";
 "Let’s go" = "始める";
 
@@ -3563,29 +3563,29 @@
 "will tiktok be banned" = "TikTokは禁止される?";
 
 /* iPhone: syncing with Cra for Mac, and saving from other apps */
-"Sync with Cra for Mac" = "Mac版Craと同期";
-"Search and browse your Cra Spaces on the go." = "外出先でも、Craのスペースを検索・閲覧できます。";
-"I have Cra on my Mac" = "MacでCraを使っている";
-"I don’t have Cra yet" = "まだCraを使っていない";
+"Sync with Cra for Mac" = "Mac版司南と同期";
+"Search and browse your Cra Spaces on the go." = "外出先でも、司南のスペースを検索・閲覧できます。";
+"I have Cra on my Mac" = "Macで司南を使っている";
+"I don’t have Cra yet" = "まだ司南を使っていない";
 "Go back" = "戻る";
 "Turn on Sync on your Mac" = "Macで同期をオンに";
-"In Cra on your Mac, open Settings and, on its first tab (the one with your name), turn on %@. Your Spaces come over through iCloud." = "MacのCraで設定を開き、最初のタブ（自分の名前のタブ）で“%@”をオンにしてください。スペースがiCloud経由で届きます。";
-"In Cra on your Mac, open Settings and, on its first tab (the one with your name), turn on %@. Your Spaces come over through iCloud. Sign in to iCloud on this iPhone too." = "MacのCraで設定を開き、最初のタブ（自分の名前のタブ）で“%@”をオンにしてください。スペースがiCloud経由で届きます。このiPhoneでもiCloudにサインインしてください。";
-"Get Cra on your computer first" = "まずはMacにCraを";
+"In Cra on your Mac, open Settings and, on its first tab (the one with your name), turn on %@. Your Spaces come over through iCloud." = "Macの司南で設定を開き、最初のタブ（自分の名前のタブ）で“%@”をオンにしてください。スペースがiCloud経由で届きます。";
+"In Cra on your Mac, open Settings and, on its first tab (the one with your name), turn on %@. Your Spaces come over through iCloud. Sign in to iCloud on this iPhone too." = "Macの司南で設定を開き、最初のタブ（自分の名前のタブ）で“%@”をオンにしてください。スペースがiCloud経由で届きます。このiPhoneでもiCloudにサインインしてください。";
+"Get Cra on your computer first" = "まずはMacに司南を";
 "Visit crabrowser.app to download Cra for Mac." = "crabrowser.appでダウンロードできます。";
 "Every tab, anywhere." = "すべてのタブを、どこでも。";
 "Connecting" = "接続中";
-"Save links to Cra from other apps!" = "リンクをCraに保存!";
-"Set up Cra’s share extension to add links from other apps to your tabs." = "共有メニューにCraを追加すると、\nほかのアプリのリンクを保存できます。";
+"Save links to Cra from other apps!" = "リンクを司南に保存!";
+"Set up Cra’s share extension to add links from other apps to your tabs." = "共有メニューに司南を追加すると、\nほかのアプリのリンクを保存できます。";
 "Set up" = "設定する";
 "No, thanks" = "設定しない";
-"Save to Cra from any app" = "どのアプリからでもCraに保存";
+"Save to Cra from any app" = "どのアプリからでも司南に保存";
 "Open a {icon} share menu" = "共有メニュー{icon}を開く";
 "Step 1:" = "手順1:";
 "Scroll past the apps and\ntap “More”" = "右端の“その他”をタップ";
 "Step 2:" = "手順2:";
 "Step 3:" = "手順3:";
-"Tap Edit, find “Cra”, tap {icon}" = "“編集” ▸ “Cra”の{icon}をタップ";
+"Tap Edit, find “Cra”, tap {icon}" = "“編集” ▸ “司南”の{icon}をタップ";
 "Share sheet’s Apps list" = "アプリ";
 "Show share menu" = "共有メニューを表示";
 "Saved" = "保存しました";
@@ -3603,11 +3603,11 @@
 "Add Widget" = "ウィジェットを追加";
 "Done!" = "完了!";
 "Maybe Later" = "あとで";
-"Bring Cra to your home screen" = "ホーム画面にCraを追加";
+"Bring Cra to your home screen" = "ホーム画面に司南を追加";
 "Start by holding %@ on your home screen" = "まず、ホーム画面の\n%@を\n長押しします";
 "anywhere" = "空いている場所";
 "Tap %@ Edit and select %@" = "%@“編集”をタップし、\n“%@”を\n選択します";
-"Cra widget" = "Craのウィジェット";
+"Cra widget" = "司南のウィジェット";
 
 /* iPhone: the pages in the first launch's pictures */
 "Top Attractions in Paris" = "パリの人気観光スポット";
@@ -3753,7 +3753,7 @@
 "trigger.setDefaultBrowser" = "既定のブラウザー 標準ブラウザー 規定";
 "trigger.settings" = "環境設定 オプション";
 "trigger.share" = "送る シェア AirDrop";
-"trigger.shareCra" = "Craをすすめる 友達に紹介 シェア";
+"trigger.shareCra" = "司南をすすめる 友達に紹介 シェア";
 "trigger.showArchive" = "閉じたタブ 過去のタブ";
 "trigger.stayOnTop" = "最前面 前面に固定 ウインドウを固定 ウィンドウを固定";
 "trigger.taskManager" = "メモリ CPU 動作が重い";

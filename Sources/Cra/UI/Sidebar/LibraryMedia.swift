@@ -459,7 +459,7 @@ enum MediaMenu {
         m.autoenablesItems = false
         for action in MediaLibrary.Action.allCases {
             if action.startsGroup { m.addItem(.separator()) }
-            MenuItems.add(m, L10n.tr(action.title(isVideo: video))) {
+            MenuItems.add(m, L10n.lookup(action.title(isVideo: video))) {
                 switch action {
                 case .copy:
                     FileCopy.put(url, on: AppDelegate.pasteboard)

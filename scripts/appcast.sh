@@ -25,7 +25,7 @@ plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$APP/Contents/Info.plist"; }
 VERSION="$(plist CFBundleShortVersionString)"
 BUILD="$(plist CFBundleVersion)"
 MIN_OS="$(plist LSMinimumSystemVersion)"
-URL="${CRA_UPDATE_URL:-https://github.com/crabrowser/cra/releases/download/v$VERSION/$(basename "$ZIP")}"
+URL="${CRA_UPDATE_URL:-https://github.com/jerry699/sinan-browser/releases/download/v$VERSION/$(basename "$ZIP")}"
 
 SIGN=vendor/sparkle/bin/sign_update
 # 司南（fork）：签名账号是 fork 自己的钥匙串条目（cra-fork），不是上游的 cra。

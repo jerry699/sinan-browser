@@ -216,7 +216,8 @@ with tempfile.TemporaryDirectory(prefix="cra-mcp-repl-demand-", dir="/tmp") as f
     assert "experimental" not in off_replies[1]["result"]["capabilities"], off_replies[1]
     assert "browser_repl" not in off_replies[1]["result"]["instructions"], off_replies[1]
     off_names = [t["name"] for t in off_replies[2]["result"]["tools"]]
-    assert len(off_names) == 37 and "browser_repl" not in off_names, off_names
+    # 司南（fork）：page_upload 默认也关着（allowsUploads），所以是上游的 37 少一个。
+    assert len(off_names) == 36 and "browser_repl" not in off_names and "page_upload" not in off_names, off_names
     assert off_received[0]["method"] == "initialize"
     assert "experimental" not in off_received[0]["params"]["capabilities"], off_received[0]
 
@@ -333,7 +334,7 @@ with tempfile.TemporaryDirectory(prefix="cra-mcp-restart-", dir="/tmp") as folde
     # No Cra: the handshake's requests are answered here, and a call fails with the session going on.
     say(request(1, "ping"), request(2, "tools/list"), tool("gap"))
     answers = hear(3)
-    assert answers[1]["result"] == {} and len(answers[2]["result"]["tools"]) == 37, answers
+    assert answers[1]["result"] == {} and len(answers[2]["result"]["tools"]) == 36, answers  # 司南（fork）：37 少了默认关着的 page_upload
     assert answers["gap"]["result"]["isError"] and "didn't open" in answers["gap"]["result"]["content"][0]["text"], answers
 
     # Cra is back, twice: each time the call reaches it after the session's handshake (no old cancellation), whose

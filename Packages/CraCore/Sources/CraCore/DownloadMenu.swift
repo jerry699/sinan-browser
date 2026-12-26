@@ -19,9 +19,9 @@ public enum DownloadMenu {
         public var name: String {
             switch self {
             // zh: 图像
-            case .image: "Image"
+            case .image: L10n.tr("Image")
             // zh: 磁盘映像
-            case .diskImage: "Disk Image"
+            case .diskImage: L10n.tr("Disk Image")
             case .pdf: "PDF"
             case .movie: L10n.tr("Movie")
             case .audio: L10n.tr("Audio")
@@ -51,24 +51,24 @@ public enum DownloadMenu {
 
     public static func title(_ action: Action, kind: Kind?, fileName: String) -> String {
         // zh: "File" → 文件
-        let noun = kind?.name ?? { let ext = (fileName as NSString).pathExtension; return ext.isEmpty ? "File" : ext }()
+        let noun = kind?.name ?? { let ext = (fileName as NSString).pathExtension; return ext.isEmpty ? L10n.tr("File") : ext }()
         switch action {
         // zh: "Open \(noun)" → "打开\(noun)"（如 "打开 PDF"、"打开 txt"）
-        case .open: return "Open \(noun)"
+        case .open: return L10n.tr("Open \(noun)")
         // zh: "Copy \(noun)" → "拷贝\(noun)"
-        case .copy: return "Copy \(noun)"
+        case .copy: return L10n.tr("Copy \(noun)")
         // zh: 在访达中显示
-        case .showInFinder: return "Show in Finder"
+        case .showInFinder: return L10n.tr("Show in Finder")
         // zh: 暂停下载
-        case .pause: return "Pause Download"
+        case .pause: return L10n.tr("Pause Download")
         // zh: 继续下载
-        case .resume: return "Resume Download"
+        case .resume: return L10n.tr("Resume Download")
         // zh: 取消下载
-        case .cancel: return "Cancel Download"
+        case .cancel: return L10n.tr("Cancel Download")
         // zh: 从 Cra 中隐藏
-        case .hide: return "Hide from Cra"
+        case .hide: return L10n.tr("Hide from Cra")
         // zh: 移到废纸篓
-        case .moveToTrash: return "Move to Trash"
+        case .moveToTrash: return L10n.tr("Move to Trash")
         }
     }
 }

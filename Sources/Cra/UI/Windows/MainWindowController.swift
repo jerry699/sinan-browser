@@ -2336,7 +2336,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             let all = svc.detectDuplicates(store: self.store, spaceID: spaceID)
             let rest = Array((all.first { $0.first == keep } ?? []).dropFirst())
             svc.removeDuplicates(store: self.store, spaceID: spaceID, groups: [[keep] + rest])
-            self.showToast(String(format: L10n.tr("Removed %d duplicate bookmarks — undo"), rest.count),
+            self.showToast(L10n.tr("Removed \(rest.count) duplicate bookmarks — undo"),
                            action: ShinyToast.Action(title: L10n.tr("Undo"), run: { [weak self] in
                 guard let self else { return }
                 (self.w5Service ?? svc).undoDuplicateRemoval(store: self.store, spaceID: spaceID)
@@ -2386,7 +2386,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             guard let folder = choice, !folder.isEmpty else { return .reject }
             return .correct(folder)
         })
-        showToast(String(format: L10n.tr("Organized %d bookmarks — undo"), applied),
+        showToast(L10n.tr("Organized \(applied) bookmarks — undo"),
                   action: ShinyToast.Action(title: L10n.tr("Undo"), run: { [weak self] in
             guard let self else { return }
             (self.w5Service ?? service).undo(store: self.store)

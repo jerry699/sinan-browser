@@ -30,7 +30,7 @@ enum SidebarMenus {
     private static func submenu(_ menu: NSMenu, _ title: String, image: NSImage? = nil) -> NSMenu {
         let sub = Self.menu()
         // 司南（fork）：子菜单标题和菜单项一样按英文原文查译文；已翻译过的标题再查一次只会原样返回。
-        let item = NSMenuItem(title: L10n.tr(title), action: nil, keyEquivalent: "")
+        let item = NSMenuItem(title: L10n.lookup(title), action: nil, keyEquivalent: "")
         if let image {
             let icon = image.copy() as! NSImage
             icon.size = NSSize(width: 16, height: 16)
@@ -365,7 +365,7 @@ enum SidebarMenus {
                 }
                 sub.addItem(.separator())
             }
-            add(sub, ids.count > 1 ? L10n.tr("New Folder with %d Tabs", ids.count) : L10n.tr("New Folder with Tab")) {
+            add(sub, ids.count > 1 ? L10n.tr("New Folder with \(ids.count) Tabs") : L10n.tr("New Folder with Tab")) {
                 ui.renamingID = store.createFolder(with: ids).id
             }
             sub.addItem(.separator())
@@ -545,7 +545,7 @@ enum SidebarMenus {
         let link = FolderShareLink.url(for: FolderShareLink.folder(item) { store.children(of: $0) })
         let toast = list.actions.showToast
         // 司南（fork）：容器名先过译文，确认框和提示里才是中文的「文件夹 / 分组」。
-        let kind = L10n.tr(TabGroupEdits.containerName(cards: cards))
+        let kind = L10n.lookup(TabGroupEdits.containerName(cards: cards))
         add(menu, TabGroupEdits.shareRow(cards: cards), enabled: link != nil) {
             guard let link else { return }
             confirmShare(over: list.sheetWindow, kind: kind) {
@@ -916,10 +916,10 @@ enum SidebarMenus {
         guard parts.count == 2 else { return LiveFolderRefreshInterval.title(for: seconds) }
         let count = String(parts[0])
         switch parts[1] {
-        case "minute": return L10n.tr("%@ minute", count)
-        case "minutes": return L10n.tr("%@ minutes", count)
-        case "hour": return L10n.tr("%@ hour", count)
-        case "hours": return L10n.tr("%@ hours", count)
+        case "minute": return L10n.tr("\(count) minute")
+        case "minutes": return L10n.tr("\(count) minutes")
+        case "hour": return L10n.tr("\(count) hour")
+        case "hours": return L10n.tr("\(count) hours")
         default: return LiveFolderRefreshInterval.title(for: seconds)
         }
     }

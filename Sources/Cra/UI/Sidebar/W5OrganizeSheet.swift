@@ -119,7 +119,7 @@ struct W5OrganizeView: View {
                 ForEach(duplicates) { group in
                     HStack {
                         Image(systemName: "square.on.square").font(.system(size: 10)).foregroundStyle(.secondary)
-                        Text(String(format: L10n.tr("%@ ×%d — remove extras, keep the first"), group.title, group.count))
+                        Text(L10n.tr("\(group.title) ×\(group.count) — remove extras, keep the first"))
                             .font(.system(size: 11)).lineLimit(1).truncationMode(.middle)
                         Spacer()
                         if let onRemove = onRemoveDuplicates {

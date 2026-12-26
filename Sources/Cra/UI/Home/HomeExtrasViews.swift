@@ -110,14 +110,14 @@ final class HomeDefaultBar: NSView {
             break
         // 司南（fork）：这几句是 CraCore 的常量（HomeDefaultBrowser），在显示的地方翻译。
         case .ask:
-            show(icon: HomeRowMark.image, text: L10n.tr(HomeDefaultBrowser.askText), secondary: L10n.tr(HomeDefaultBrowser.tryLabel),
-                 primary: L10n.tr(HomeDefaultBrowser.setLabel))
+            show(icon: HomeRowMark.image, text: L10n.lookup(HomeDefaultBrowser.askText), secondary: L10n.lookup(HomeDefaultBrowser.tryLabel),
+                 primary: L10n.lookup(HomeDefaultBrowser.setLabel))
         case .trialEnded(let previous):
             // "Switch Back" 或 "Switch Back to Safari"：后者带着浏览器名，按格式串翻译。
             let back = HomeDefaultBrowser.switchBackLabel(previous: previous)
-            let backTitle = back.hasPrefix("Switch Back to ") ? L10n.tr("Switch Back to %@", String(back.dropFirst("Switch Back to ".count))) : L10n.tr(back)
-            show(icon: HomeRowMark.image, text: L10n.tr(HomeDefaultBrowser.endedText(previous: previous)), secondary: backTitle,
-                 primary: L10n.tr(HomeDefaultBrowser.keepLabel))
+            let backTitle = back.hasPrefix("Switch Back to ") ? L10n.tr("Switch Back to \(String(back.dropFirst("Switch Back to ".count)))") : L10n.lookup(back)
+            show(icon: HomeRowMark.image, text: L10n.lookup(HomeDefaultBrowser.endedText(previous: previous)), secondary: backTitle,
+                 primary: L10n.lookup(HomeDefaultBrowser.keepLabel))
         }
     }
 

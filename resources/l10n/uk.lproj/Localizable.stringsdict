@@ -373,13 +373,13 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Cra зависав %lld раз на секунду або довше</string>
+			<string>司南 зависав %lld раз на секунду або довше</string>
 			<key>few</key>
-			<string>Cra зависав %lld рази на секунду або довше</string>
+			<string>司南 зависав %lld рази на секунду або довше</string>
 			<key>many</key>
-			<string>Cra зависав %lld разів на секунду або довше</string>
+			<string>司南 зависав %lld разів на секунду або довше</string>
 			<key>other</key>
-			<string>Cra зависав %lld рази на секунду або довше</string>
+			<string>司南 зависав %lld рази на секунду або довше</string>
 		</dict>
 	</dict>
 	<key>Cra just blocked %lld trackers</key>
@@ -393,13 +393,13 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Cra щойно заблокував %lld трекер</string>
+			<string>司南 щойно заблокував %lld трекер</string>
 			<key>few</key>
-			<string>Cra щойно заблокував %lld трекери</string>
+			<string>司南 щойно заблокував %lld трекери</string>
 			<key>many</key>
-			<string>Cra щойно заблокував %lld трекерів</string>
+			<string>司南 щойно заблокував %lld трекерів</string>
 			<key>other</key>
-			<string>Cra щойно заблокував %lld трекери</string>
+			<string>司南 щойно заблокував %lld трекери</string>
 		</dict>
 	</dict>
 	<key>Cra put %lld tabs to sleep that used too much memory</key>
@@ -413,13 +413,13 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Cra приспав %lld вкладку, яка використовувала забагато пам’яті</string>
+			<string>司南 приспав %lld вкладку, яка використовувала забагато пам’яті</string>
 			<key>few</key>
-			<string>Cra приспав %lld вкладки, які використовували забагато пам’яті</string>
+			<string>司南 приспав %lld вкладки, які використовували забагато пам’яті</string>
 			<key>many</key>
-			<string>Cra приспав %lld вкладок, які використовували забагато пам’яті</string>
+			<string>司南 приспав %lld вкладок, які використовували забагато пам’яті</string>
 			<key>other</key>
-			<string>Cra приспав %lld вкладки, які використовували забагато пам’яті</string>
+			<string>司南 приспав %lld вкладки, які використовували забагато пам’яті</string>
 		</dict>
 	</dict>
 	<key>Cra scrubbed %lld trackers</key>
@@ -433,13 +433,13 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Cra прибрав %lld трекер</string>
+			<string>司南 прибрав %lld трекер</string>
 			<key>few</key>
-			<string>Cra прибрав %lld трекери</string>
+			<string>司南 прибрав %lld трекери</string>
 			<key>many</key>
-			<string>Cra прибрав %lld трекерів</string>
+			<string>司南 прибрав %lld трекерів</string>
 			<key>other</key>
-			<string>Cra прибрав %lld трекери</string>
+			<string>司南 прибрав %lld трекери</string>
 		</dict>
 	</dict>
 	<key>Import %lld Extensions</key>
@@ -533,13 +533,13 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Надіслати %lld звіт про збій, щоб допомогти усунути проблему? У ньому видно, що робив Cra в момент збою. Він ніколи не містить сайтів, які ви відвідуєте, і нічого, що ідентифікує вас або цей Mac.</string>
+			<string>Надіслати %lld звіт про збій, щоб допомогти усунути проблему? У ньому видно, що робив 司南 в момент збою. Він ніколи не містить сайтів, які ви відвідуєте, і нічого, що ідентифікує вас або цей Mac.</string>
 			<key>few</key>
-			<string>Надіслати %lld звіти про збої, щоб допомогти усунути проблему? У них видно, що робив Cra в момент збою. Вони ніколи не містять сайтів, які ви відвідуєте, і нічого, що ідентифікує вас або цей Mac.</string>
+			<string>Надіслати %lld звіти про збої, щоб допомогти усунути проблему? У них видно, що робив 司南 в момент збою. Вони ніколи не містять сайтів, які ви відвідуєте, і нічого, що ідентифікує вас або цей Mac.</string>
 			<key>many</key>
-			<string>Надіслати %lld звітів про збої, щоб допомогти усунути проблему? У них видно, що робив Cra в момент збою. Вони ніколи не містять сайтів, які ви відвідуєте, і нічого, що ідентифікує вас або цей Mac.</string>
+			<string>Надіслати %lld звітів про збої, щоб допомогти усунути проблему? У них видно, що робив 司南 в момент збою. Вони ніколи не містять сайтів, які ви відвідуєте, і нічого, що ідентифікує вас або цей Mac.</string>
 			<key>other</key>
-			<string>Надіслати %lld звіти про збої, щоб допомогти усунути проблему? У них видно, що робив Cra в момент збою. Вони ніколи не містять сайтів, які ви відвідуєте, і нічого, що ідентифікує вас або цей Mac.</string>
+			<string>Надіслати %lld звіти про збої, щоб допомогти усунути проблему? У них видно, що робив 司南 в момент збою. Вони ніколи не містять сайтів, які ви відвідуєте, і нічого, що ідентифікує вас або цей Mac.</string>
 		</dict>
 	</dict>
 	<key>Tab sleeping has %lld tabs asleep.</key>

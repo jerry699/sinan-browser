@@ -122,18 +122,29 @@ final class SuggestionEngine {
         let shortcut = ChromiumSearchEngine.shortcut(for: query, among: currentEngines.keywords)
         let typed = shortcut.map(shortcutRow) ?? typedRow(query: query, engine: currentEngines.default)
 
+        // 地址快车道（流畅度铁律 §9，2026-12-01；司南改 12-15 机制级）：地址形态的输入要的是 URL 补全——
+        // typed 行永远第一（回车归属见 CommandBarController.target），补全不出幽灵字；历史/归档的
+        // 长前缀记忆行只作为下面的可选项。全量历史模糊评分对它纯属浪费（每键 75-90ms 的元凶）。
+        let addressLike = q.contains(".") && !q.contains(" ")
+        let address = Self.looksLikeURL(q)
+        let index = searchIndex
+        let scoreQuery = CommandBarScore.Query(q)
+        let learned = store.ranking.queriesToSelected[q]
+        let maxListedRows = CommandBarRowWindow.rows(settings)
+        let sourceCap = max(maxListedRows * 3, 64)
+
         if addressLike {
             var items: [Suggestion] = []
             items.append(contentsOf: tabSuggestions(q, query: scoreQuery, index: index, excluding: currentTabID, learned: learned))
             if !incognito { items.append(contentsOf: topDomainSuggestions(q, learned: learned)) }
-            items.append(contentsOf: commandSuggestions(q, currentTabID: currentTabID, spaceShown: spaceShown))
-            items = dedupe(items, index: index)
+            items.append(contentsOf: commandSuggestions(q, currentTabID: currentTabID, spaceShown: spaceShown, folderCards: settings.folderCards))
+            items = dedupe(items)
             // typedCompletion 只留下它的行（记忆里更长的地址作为可选项列在下面）。快车道不出幽灵字（12-20 定稿）：
             // typed 行永远在（12-15 注释「输入什么，回车就去什么」），形状按 TypedURL 来——#545 末段全数字是搜索
             // （"3.14"、"127.0"），完整 IP 是地址（用户 12-14 报的 192.168.31.1 案）；记忆地址只做下面一行，不接
             // 幽灵字。回车：地址行去输入的地址，搜索行去搜索；补全过的行交给方向键。
             if !incognito {
-                _ = typedCompletion(q, items: &items)
+                _ = typedCompletion(q, index: index, items: &items)
             }
             items.insert(typed, at: 0)
             var fast = SuggestionResult(items: items, inlineCompletion: nil, query: query)
@@ -149,23 +160,6 @@ final class SuggestionEngine {
             }
             return fast
         }
-        var items: [Suggestion] = []
-        // A site search with no %s typed out in full ("ghcra" for github.com/VictorKildahl/cra) goes to its address
-        // on Return, above the search of the text, as in Chromium's omnibox (#1785).
-        let shortcut = ChromiumSearchEngine.shortcut(for: query, among: engines.keywords)
-        let typed = shortcut.map(shortcutRow) ?? typedRow(query: query)
-        // One clock reading for the keystroke, not two per matching row (#617).
-        now = Date()
-        // 地址快车道（流畅度铁律 §9，2026-12-01；司南改 12-15 机制级）：地址形态的输入要的是 URL 补全——
-        // typed 行永远第一（回车归属见 CommandBarController.target），补全不出幽灵字；历史/归档的
-        // 长前缀记忆行只作为下面的可选项。全量历史模糊评分对它纯属浪费（每键 75-90ms 的元凶）。
-        let addressLike = q.contains(".") && !q.contains(" ")
-        let address = Self.looksLikeURL(q)
-        let index = searchIndex
-        let scoreQuery = CommandBarScore.Query(q)
-        let learned = store.ranking.queriesToSelected[q]
-        let maxListedRows = CommandBarRowWindow.rows(settings)
-        let sourceCap = max(maxListedRows * 3, 64)
         let isIncognito = incognito
         let localKey = LocalResultKey(
             query: q,
@@ -321,18 +315,18 @@ final class SuggestionEngine {
     /// search ("github.com", "yt"). The address fast lane returns before the main path's tail, so both call this.
     private func offerScope(to result: inout SuggestionResult, rawQuery: String, query: String, q: String, completion: String?) {
         result.scope = TabSearchScope.isOffered(by: query) ? .tabs
-            : SiteSearch.match(q, completion: completion?.text, keywords: currentEngines.keywords,
-                               sites: ChatGPTCommandBar.sites(enabled: settings.chatGPTInCommandBar, among: currentEngines.sites)).map(CommandBarScope.site)
+            : SiteSearch.match(q, completion: completion, keywords: engines.keywords,
+                               sites: ChatGPTCommandBar.sites(enabled: store.settings.chatGPTInCommandBar, among: engines.sites)).map(CommandBarScope.site)
         if case .site(let site) = result.scope {
             // A dynamic alias keeps Space for its arguments; Tab can still explicitly choose the site's search.
             result.scopeAcceptsSpace = store.quickActions.invocation(for: rawQuery, currentURL: nil) == nil
-                && SiteSearch.acceptsSpace(for: rawQuery, site: site, keywords: currentEngines.keywords, sites: currentEngines.sites, spaceTriggers: spaceTriggersEnabled)
+                && SiteSearch.acceptsSpace(for: rawQuery, site: site, keywords: engines.keywords, sites: engines.sites, spaceTriggers: spaceTriggersEnabled)
         }
     }
 
     private func quickActionRow(query: String, url: String) -> Suggestion {
         Suggestion(id: "quickAction", kind: .navigate, title: query, subtitle: url, url: url,
-                   faviconKey: FaviconKey.sectionKey(for: url), symbol: "globe", trailing: "Quick Action", score: 0)
+                   faviconKey: FaviconKey.sectionKey(for: url), symbol: "globe", trailing: L10n.tr("Quick Action"), score: 0)
     }
 
     /// The bar scoped to a site (after Tab): the typed text searched there, and with "Past searches in site search" on
@@ -467,9 +461,6 @@ final class SuggestionEngine {
         var historyHaystack: [String] { history.historyHaystack }
         var snippetLower: [String: String] { history.snippetLower }
 
-        func dedupeKeys(for id: String) -> [String]? {
-            tabs.dedupeKeys[id] ?? archive.dedupeKeys[id] ?? history.dedupeKeys[id]
-        }
     }
 
     private struct QueryNarrowCache {
@@ -1065,12 +1056,6 @@ final class SuggestionEngine {
             let customPrefix = tab.title?.lowercased().hasPrefix(q) ?? false
             let loose = score < Self.looseBelow && !customPrefix
             if customPrefix { score += 40 }
-        let slice = index.tabs
-        for (n, (tab, key)) in slice.rows.enumerated() where tab.id != current {
-            guard let t = tab.tab else { continue }
-            var score = Self.score(query, key)
-            let loose = score < Self.looseBelow && !(tab.title?.lowercased().hasPrefix(q) ?? false)
-            if let custom = tab.title?.lowercased(), custom.hasPrefix(q) { score += 40 }
             // 司南补（12-14）：地址形态的输入按地址匹配——主机或标题的前缀、包含才算，散字母的模糊擦边
             // 不算（“mi.com” 曾以子序列擦上没加载出来的 “gmail.com” 标签页，抢了第一行）。前缀与包含
             // 的分数 ≥ 65（hasPrefix 95+、contains 65-70），fuzzy 只有 25-50。
@@ -1286,7 +1271,7 @@ final class SuggestionEngine {
         candidates.sort { $0.score > $1.score }
         var keyword: [Suggestion] = []
         for c in candidates.prefix(24) {
-            keyword.append(Suggestion(id: index.history.ids[c.n], kind: .history,
+            keyword.append(Suggestion(id: "hist:\(c.h.url)", kind: .history,
                                       title: c.h.title.isEmpty ? Self.humanURL(c.h.url) : c.h.title,
                                       subtitle: Self.humanURL(c.h.url), url: c.h.url,
                                       faviconKey: FaviconKey.key(for: c.h.url),

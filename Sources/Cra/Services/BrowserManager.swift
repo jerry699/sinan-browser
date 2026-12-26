@@ -554,7 +554,11 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
             guard !answered else { return }
             answered = true
             let shown = self?.visibleTabIDs ?? []
-            done(canAsk.filter { !shown.contains($0) } + canAsk.filter(shown.contains))
+            // The ones seen first (司南 fork: spelled as loops; the two filters' result type was ambiguous to Swift 6.1).
+            var ordered: [UUID] = []
+            for id in canAsk where !shown.contains(id) { ordered.append(id) }
+            for id in canAsk where shown.contains(id) { ordered.append(id) }
+            done(ordered)
         }
         for id in waiting {
             runtimes[id]?.browser.sendDevToolsMethod("Runtime.evaluate", params: Self.userActedProbe, completion: Self.replyOnMain { result, _ in
