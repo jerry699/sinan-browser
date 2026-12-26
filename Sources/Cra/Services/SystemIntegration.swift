@@ -95,7 +95,11 @@ final class SystemIntegration {
     /// 司南（fork，12-26）：只核对默认浏览器，在后台——应用菜单每次开始跟踪时用。菜单里"设为默认浏览器"一行的校验
     /// 只读缓存（见 AppDelegate 的 validateMenuItem）：`urlForApplication(toOpen:)` 是 LaunchServices 的同步调用，在主线程上
     /// 几十到上百毫秒，正是"点了菜单过一会儿才出来"的那一段。核对完若结果变了，开着的应用菜单随即重校验。
+    /// 司南（fork）：一轮菜单跟踪只自纠一次——10 秒内的再次跟踪直接跳过（连点菜单不叠加后台查询）。
+    @ObservationIgnored private var lastDefaultBrowserRefresh = Date.distantPast
     func refreshDefaultBrowserSoon() {
+        guard Date().timeIntervalSince(lastDefaultBrowserRefresh) > 10 else { return }
+        lastDefaultBrowserRefresh = Date()
         let started = newest
         let id = Bundle.main.bundleIdentifier ?? ""
         Task.detached(priority: .utility) { [weak self] in
@@ -110,6 +114,8 @@ final class SystemIntegration {
         let was = isDefaultBrowser
         setDefaultBrowser(handler, isCra: isCra)
         if was != isDefaultBrowser { NSApp.mainMenu?.items.first?.submenu?.update() }
+        // 场景等这一行再读数（后台自纠完成，计数稳定）。
+        CraLog.note("default browser: background check done, \(isCra ? "Cra is default" : "another app is default")")
     }
 
     /// 司南（fork）：自上一次询问以来各查了几次，再把这里记为新起点（cra://debug?systemLooksSince=…，场景用）。

@@ -11,11 +11,12 @@ cra://open?url=${PAGE}?n=app-menu
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1
 until-log cra://debug?systemLooks=before system looks before: browser=[0-9]+ dock=1 loginItem=1$
-cra://debug?systemLooksSince=before
-expect-log system looks since before: browser=0 dock=0 loginItem=0$
+# 司南（fork）：打标后连开三次菜单。校验只读缓存（主线程零查询）；后台自纠一轮只跑一次（10 秒节流）。
+cra://debug?systemLooksSince=mark0
 cra://debug?menuRows=Cra
 expect-log menu rows Cra: About Cra\|
 cra://debug?menuRows=Cra
 cra://debug?menuRows=Cra
+until-log cra://debug?systemLooks=wait default browser: background check done$
 cra://debug?systemLooksSince=after
-expect-log system looks since after: browser=0 dock=0 loginItem=0$
+expect-log system looks since after: browser=1 dock=1 loginItem=1$
