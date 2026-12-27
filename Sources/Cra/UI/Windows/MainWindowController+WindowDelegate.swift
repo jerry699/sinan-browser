@@ -774,6 +774,12 @@ extension MainWindowController {
         override var canBecomeKey: Bool { true }
     }
 
+    /// 司南（fork）：进屏遮罩——永不抢键，演出在它下面跑完。
+    private final class FullScreenEntryCoverWindow: NSWindow {
+        override var canBecomeKey: Bool { false }
+        override var canBecomeMain: Bool { false }
+    }
+
     /// Asked once, then kept by the system's lock and unlock notifications: the session query is a
     /// WindowServer round trip, and every occlusion change of a fullscreen window asked it (#136).
     private static let screenLock = ScreenLockState()
@@ -964,9 +970,26 @@ extension MainWindowController {
         // 揭示三处兜底见 revealAfterFullScreenEntry。
         if window.alphaValue > 0 { entryHiddenAlpha = window.alphaValue }
         window.alphaValue = 0
+        showFullScreenEntryCover(for: window)
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.revealAfterFullScreenEntry() }
         window.toggleFullScreen(nil)
         return true
+    }
+
+    /// 司南（fork，Plan B）：一张不透明的整屏遮罩盖住目标屏，把进屏的两步演出整个挡住。
+    /// 只在窗口尚未上屏的进屏里用；不抢键（canBecomeKey false）、放行点击。撤点只有
+    /// revealAfterFullScreenEntry 一处（进入完成/失败/5 秒兜底都经过它）。
+    func showFullScreenEntryCover(for window: NSWindow) {
+        guard fullScreenEntryCover == nil, let screen = window.screen ?? NSScreen.main else { return }
+        let cover = FullScreenEntryCoverWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        cover.isReleasedWhenClosed = false
+        cover.isOpaque = true
+        cover.ignoresMouseEvents = true
+        cover.backgroundColor = window.backgroundColor
+        cover.setFrame(screen.frame, display: true)
+        cover.orderFrontRegardless()
+        fullScreenEntryCover = cover
+        CraLog.note("full screen: cover up over \(Int(screen.frame.width))x\(Int(screen.frame.height))")
     }
 
     /// A window that was in full screen when Cra quit (or went to the menu bar) goes back into it
@@ -1044,6 +1067,7 @@ extension MainWindowController {
         // 再现身，三处兜底见 revealAfterFullScreenEntry。
         if window.alphaValue > 0 { entryHiddenAlpha = window.alphaValue }
         window.alphaValue = 0
+        showFullScreenEntryCover(for: window)
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.revealAfterFullScreenEntry() }
         window.toggleFullScreen(nil)
         // With a custom transition AppKit leaves the window's style and frame to us. Set them after the toggle
@@ -1072,6 +1096,11 @@ extension MainWindowController {
 
     /// 全屏进入完成后（或失败、或 5 秒兜底）让被藏起的窗口重新现身。幂等：重复调用无副作用。
     func revealAfterFullScreenEntry() {
+        if let cover = fullScreenEntryCover {
+            cover.orderOut(nil)
+            fullScreenEntryCover = nil
+            CraLog.note("full screen: cover down")
+        }
         guard let alpha = entryHiddenAlpha else { return }
         entryHiddenAlpha = nil
         window?.alphaValue = alpha
@@ -1125,6 +1154,8 @@ extension MainWindowController {
     /// the sidebar) and it lets go of everything that would keep it alive.
     func tearDown() {
         isTornDown = true
+        // 司南（fork）：进屏遮罩不随窗口走，窗口关了它得自己走。
+        if let cover = fullScreenEntryCover { cover.orderOut(nil); fullScreenEntryCover = nil }
         shell.autoHideToolbar = false
         // The glow's looks and resize observer end with the window.
         agentGlow?.hide(why: "the window closes", tookOver: true)

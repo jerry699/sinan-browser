@@ -115,6 +115,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// macOS 上仍是两步演出（先按窗口化尺寸上屏、半秒后才进 Space，12-24 60ms 几何探针实录）——
     /// 藏到进入完成，启动直接以全屏现身。三处揭示保证：进入完成 / 进入失败 / 5 秒兜底。
     var entryHiddenAlpha: CGFloat?
+    /// 司南（fork，Plan B）："显示前进全屏"期间盖住目标屏的整屏遮罩。实测窗口 alpha=0 挡不住
+    /// macOS 15.6 的全屏缩放演出（13:17 用户实录：alpha 藏窗已生效仍见小框向右扩展——动画是
+    /// WindowServer 合成的空间级演出，与窗口 alpha 无关）。遮罩不抢键、放行点击，进屏完成/
+    /// 失败/5 秒兜底都经 revealAfterFullScreenEntry 撤掉（三处兜底同 alpha）。已可见窗口的
+    /// 进屏不用它——那会往正在用的屏幕上闪一整屏色块。
+    var fullScreenEntryCover: NSWindow?
     /// A page's notice that came while the window was still going full screen: shown once it is there.
     var pendingNoticeToast: ExclusiveAccessNotice.Toast?
     var lastSidebarVisible = true

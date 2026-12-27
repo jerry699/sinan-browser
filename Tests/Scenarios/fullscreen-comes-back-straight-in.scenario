@@ -15,6 +15,9 @@ cra://debug?fullscreen=1
 wait 4
 relaunch
 wait 6
+# 司南（fork，Plan B）：进屏期间整屏遮罩盖住两步演出，进入完成撤下。
+expect-log full screen: cover up over
+expect-log full screen: cover down
 expect-log full screen ask: entering before the window shows
 cra://debug?windowState=relaunched
 expect-log window state relaunched: main0 fullscreen=1 visible=1
