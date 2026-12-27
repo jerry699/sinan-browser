@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds Cra.app into build/Cra.app.
-#   scripts/build.sh            release build, ad-hoc signed
+#   scripts/build.sh            release build; 司南（fork）：默认固定自签证书（防火墙按证书认应用，
+#                               用户首装允许后跨更新不再弹）；无证书的机器退回 ad-hoc
 #   scripts/build.sh debug      debug build
 #   CRA_SIGN_IDENTITY="Developer ID Application: …" scripts/build.sh
 #                               distributable build (see docs/release.md)
@@ -149,7 +150,19 @@ python3 -I scripts/l10n.py infoplist resources/Info.plist "$APP/Contents/Resourc
 [ -d resources/fonts ] && cp -R resources/fonts "$APP/Contents/Resources/fonts"
 cp -R resources/live-folder-plugins "$APP/Contents/Resources/live-folder-plugins"
 
-IDENTITY="${CRA_SIGN_IDENTITY:--}"
+# 司南（fork，12-27）：发版默认用固定自签证书（Sinan Local Signing，登录钥匙串），不再 ad-hoc——
+# ad-hoc 的 cdhash 每次构建都变，防火墙把每次更新当新应用，用户每升级一轮就被审问一遍；
+# 证书锚定的指定要求稳定，用户首装允许后终身不再弹。证书不在钥匙串（别的机器、CI）时
+# 退回 ad-hoc 并大声说清后果。显式设 CRA_SIGN_IDENTITY 仍最高优先（真 Developer ID 走它）。
+IDENTITY="${CRA_SIGN_IDENTITY:-}"
+if [ -z "$IDENTITY" ]; then
+  if [ "${CRA_RELEASE:-}" = 1 ] && security find-certificate -c "Sinan Local Signing" >/dev/null 2>&1; then
+    IDENTITY="Sinan Local Signing"
+  else
+    IDENTITY="-"
+    [ "${CRA_RELEASE:-}" = 1 ] && echo "WARNING: release without the Sinan Local Signing certificate — ad-hoc signed, every update re-prompts the firewall" >&2
+  fi
+fi
 REUSE_FW=0
 REUSE_SPARKLE=0
 FW_NAME="Cra Framework"
@@ -284,7 +297,8 @@ done
 # them up on extraction) make codesign reject a framework; they mean nothing here.
 xattr -cr "$APP"
 
-# Code signing, innermost first. Ad-hoc by default; set CRA_SIGN_IDENTITY to a
+# Code signing, innermost first. Default: release builds take the stable self-signed
+# certificate (see the block at IDENTITY above), anything else ad-hoc; set CRA_SIGN_IDENTITY to a
 # "Developer ID Application: …" identity for a distributable build with the
 # hardened runtime, timestamps and Chrome's per-helper entitlements (scripts/helper-entitlements.sh). scripts/release.sh
 # then notarizes the result.

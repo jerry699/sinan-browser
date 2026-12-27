@@ -36,6 +36,8 @@
 
 ## 4. 签名与更新源
 
+- [ ] **发版用固定自签证书（12-27 起，用户已批准）**：`build.sh` 在 `CRA_RELEASE=1` 且钥匙串有 "Sinan Local Signing" 时默认用它——防火墙按证书锚定身份认应用，用户首装允许一次后跨更新不再弹。ad-hoc 的指纹每次构建都变，用户每次升级都被防火墙重新审问一遍（12-26 用户反馈"不要再弹了"）。换新证书（2036 到期或提前滚动）会让用户再弹最后一轮，属预期。**构建输出若出现 "WARNING: release without the Sinan Local Signing certificate" 必须停下查明**——那意味着用户拿到的包每次更新都弹。
+- [ ] **升级到证书签名版的老用户（0.3.12 ad-hoc → 0.3.13）会最后弹一轮**（身份切换），发行说明里写一句"首次更新会问一次网络权限，允许后不再问"。Engine 升级若改变 helper 的 bundle 标识符也会各弹一次。
 - [ ] **签名账户是 `cra-fork`**（不是默认 cra）：`SPARKLE_ACCOUNT=cra-fork scripts/appcast.sh …`。参数缺失会静默写出旧 appcast——生成后 grep 核对内容版本号（11-19 踩坑）
 - [ ] appcast.sh 的 URL 默认已指向 sinan-browser；**任何 CRA_UPDATE_URL 覆盖都不得指向上游**（v0.3.00 前把 Intel SUFeedURL 指到上游 appcast——用户会升级成上游 Cra）
 - [ ] 双架构 appcast 分开生成：Intel 走 `appcast-intel.xml`（build.sh 给 x86_64 设置的通道），ARM 走 `appcast.xml`

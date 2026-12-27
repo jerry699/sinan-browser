@@ -104,7 +104,7 @@ pure-check 115 项 + 源码护栏全绿；tidy-eval 同题复跑对基线；生�
 1. `python3 scripts/lint.py` + 全量 `scripts/test.sh`（caffeinate -u -t 1800 包住；抢键盘焦点的场景需要用户交机——先问）。
 2. 场景矩阵分诊（我们的+上游新增的，CRA_BUDGETS=report / CRA_SCENARIO_LANG 注意）；覆盖率闸门 ≥70%（`coverage.py --base fork/main`）。
 3. recall-eval + tidy-eval；隐私审计（新增行扫密钥/令牌，全树扫个人路径/邮箱/序列号）。
-4. 推 fork/main → RELEASE-RUNBOOK §8 双架构发版 v0.3.13（**发版保持 ad-hoc 签名**；稳定自签仅本地测试构建）→
+4. 推 fork/main → RELEASE-RUNBOOK §8 双架构发版 v0.3.13（**发版签名 12-27 起改为固定自签证书**——防火墙按证书认应用，用户首装允许后跨更新不再弹；ad-hoc 指纹每构建都变，用户每次升级都被重新审问。老用户升到 0.3.13 最后弹一轮，发行说明写明）→
    gh api 摘要核对 + 302 → 装机给用户验收。
 
 ## 验证总表
