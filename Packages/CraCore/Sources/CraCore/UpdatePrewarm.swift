@@ -94,9 +94,11 @@ public enum UpdatePrewarm {
     /// `helpersFolder`: every "<name> Helper….app", as Contents/MacOS/<its name>. They were looked for in
     /// Contents/Frameworks, where CEF had them, so on Chrome's framework none ran and a refusal only the helpers
     /// met was installed with the update (crash-update-relaunch-library-denied, 1.0.1).
+    /// 司南（fork，0.3.14）：helper 改名「司南 App (…).app」（scripts/rename-helpers.py）；旧 "<name> Helper" 保留兼容
+    /// （正在跑的旧版会扫新包的 helpers，也要认得新名；新版扫旧包同理）。
     public static func helperExecutables(helpersEntries: [String]) -> [String] {
         helpersEntries
-            .filter { $0.hasSuffix(".app") && $0.contains("Helper") }
+            .filter { $0.hasSuffix(".app") && ($0.contains("Helper") || $0.hasPrefix("司南 App")) }
             .sorted()
             .map { "\(helpersFolder)/\($0)/Contents/MacOS/\(String($0.dropLast(4)))" }
     }

@@ -64,16 +64,22 @@ public extension PerfCounter {
 public enum PerfProcessKind: String, Codable, CaseIterable, Sendable {
     case browser, renderer, gpu, utility, other
 
+    /// 司南（fork，0.3.14）：引擎 helper 改名「司南 App (…)」（scripts/rename-helpers.py）；旧名「… Helper」保留兼容。
+    private static func isHelper(_ name: String) -> Bool {
+        name.contains("Helper") || name.hasPrefix("司南 App")
+    }
+
     /// Named renderer/GPU helpers already identify their role. Only generic helpers need
     /// a process-argument lookup; avoid reading every renderer's full argument/environment buffer.
     public static func needsType(name: String) -> Bool {
-        name.contains("Helper") && !name.hasSuffix("(Renderer)") && !name.hasSuffix("(GPU)")
+        isHelper(name) && !(name.hasSuffix("(Renderer)") || name.hasSuffix("(Web Page Renderer)")
+            || name.hasSuffix("(GPU)") || name.hasSuffix("(Graphics GPU)"))
     }
 
     /// Chromium's `--type=` argument says what a helper is, where the app's name alone may not (CEF ran its
     /// GPU process from the plain `Cra Helper` app, which the name calls a utility). Without one (it couldn't
-    /// be read), the name decides: `Cra Helper (Renderer)`, `(GPU)`, other helpers are utilities, and
-    /// anything that isn't a helper (`sample` at a hang) is other.
+    /// be read), the name decides: `司南 App (Renderer)` / `(Web Page Renderer)`, `(GPU)` / `(Graphics GPU)`,
+    /// other helpers are utilities, and anything that isn't a helper (`sample` at a hang) is other.
     public static func of(name: String, isSelf: Bool, type: String? = nil) -> PerfProcessKind {
         if isSelf { return .browser }
         switch type {
@@ -82,9 +88,9 @@ public enum PerfProcessKind: String, Codable, CaseIterable, Sendable {
         case .some: return .utility
         case nil: break
         }
-        guard name.contains("Helper") else { return .other }
-        if name.hasSuffix("(Renderer)") { return .renderer }
-        if name.hasSuffix("(GPU)") { return .gpu }
+        guard isHelper(name) else { return .other }
+        if name.hasSuffix("(Renderer)") || name.hasSuffix("(Web Page Renderer)") { return .renderer }
+        if name.hasSuffix("(GPU)") || name.hasSuffix("(Graphics GPU)") { return .gpu }
         return .utility
     }
 }

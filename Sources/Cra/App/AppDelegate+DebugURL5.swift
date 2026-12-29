@@ -1800,7 +1800,7 @@ extension AppDelegate {
 
     /// The copy's renderer helper becomes a script that exits 1: a helper that doesn't end warm, without a crash report.
     private static func debugBreakHelper(inCopy copy: String) -> Bool {
-        let name = "Cra Helper (Aperitif Renderer)"
+        let name = "司南 App (Web Page Renderer)"   // 司南（fork，0.3.14）：helper 改名（scripts/rename-helpers.py）
         let exe = copy + "/Contents/Frameworks/Cra Framework.framework/Versions/Current/Helpers/\(name).app/Contents/MacOS/\(name)"
         let fm = FileManager.default
         guard fm.fileExists(atPath: exe), (try? fm.removeItem(atPath: exe)) != nil else { return false }
