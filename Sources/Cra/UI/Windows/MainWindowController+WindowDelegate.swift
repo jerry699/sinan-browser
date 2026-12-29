@@ -979,6 +979,11 @@ extension MainWindowController {
     /// 司南（fork，Plan B）：一张不透明的整屏遮罩盖住目标屏，把进屏的两步演出整个挡住。
     /// 只在窗口尚未上屏的进屏里用；不抢键（canBecomeKey false）、放行点击。撤点只有
     /// revealAfterFullScreenEntry 一处（进入完成/失败/5 秒兜底都经过它）。
+    /// 司南（fork，0.3.14 加固，用户实测 12-29：发版包仍偶见"小框扩展"）：进屏演出是
+    /// WindowServer 在 Space 之间搬台的演出——遮罩若待在旧 Space（默认），转场会把它连同旧
+    /// Space 一起搬走；转场快照窗的 z 序也不保证在遮罩之下。故 canJoinAllSpaces 让遮罩钉在
+    /// 屏上不随 Space 搬台，fullScreenAuxiliary 允许它与全屏窗口同屏，层级提到 screenSaver
+    /// 压过一切普通层的快照窗。全屏应用自己的窗口进入后仍在其上（遮罩撤除后才揭示）。
     func showFullScreenEntryCover(for window: NSWindow) {
         guard fullScreenEntryCover == nil, let screen = window.screen ?? NSScreen.main else { return }
         let cover = FullScreenEntryCoverWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
@@ -986,10 +991,12 @@ extension MainWindowController {
         cover.isOpaque = true
         cover.ignoresMouseEvents = true
         cover.backgroundColor = window.backgroundColor
+        cover.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        cover.level = .screenSaver
         cover.setFrame(screen.frame, display: true)
         cover.orderFrontRegardless()
         fullScreenEntryCover = cover
-        CraLog.note("full screen: cover up over \(Int(screen.frame.width))x\(Int(screen.frame.height))")
+        CraLog.note("full screen: cover up over \(Int(screen.frame.width))x\(Int(screen.frame.height)) level \(cover.level.rawValue)")
     }
 
     /// A window that was in full screen when Cra quit (or went to the menu bar) goes back into it
