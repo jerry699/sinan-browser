@@ -71,6 +71,11 @@ struct PerfProcessTableTests {
 
     @Test(arguments: [("Cra", true, PerfProcessKind.browser), ("Cra Helper (Renderer)", false, .renderer),
                       ("CraX Helper (GPU)", false, .gpu), ("Cra Helper (Plugin)", false, .utility), ("Cra Helper", false, .utility),
+                      // 司南（fork，0.3.14）：helper 改名「司南 App (…)」
+                      ("司南 App (Renderer)", false, .renderer), ("司南 App (Web Page Renderer)", false, .renderer),
+                      ("司南 App (GPU)", false, .gpu), ("司南 App (Graphics GPU)", false, .gpu),
+                      ("司南 App (Services)", false, .utility), ("司南 App (Alerts Notifier)", false, .utility),
+                      ("司南 App", false, .utility),
                       ("sample", false, .other)])
     func processKindsComeFromTheirNames(name: String, isSelf: Bool, kind: PerfProcessKind) {
         #expect(PerfProcessKind.of(name: name, isSelf: isSelf) == kind)
@@ -80,6 +85,7 @@ struct PerfProcessTableTests {
     func chromiumsTypeArgumentWinsOverTheName(type: String, kind: PerfProcessKind) {
         // A GPU process run from the plain helper app, as CEF's was.
         #expect(PerfProcessKind.of(name: "Cra Helper", isSelf: false, type: type) == kind)
+        #expect(PerfProcessKind.of(name: "司南 App", isSelf: false, type: type) == kind)
         #expect(PerfProcessKind.of(name: "Cra", isSelf: true, type: type) == .browser)
     }
 
@@ -88,6 +94,8 @@ struct PerfProcessTableTests {
                       ("Cra Helper (GPU)", false, "gpu-process", .gpu),
                       ("Cra Helper", false, "gpu-process", .gpu),
                       ("Cra Helper (Plugin)", false, "utility", .utility),
+                      ("司南 App (Services)", false, "utility", .utility),
+                      ("司南 App (Web Page Renderer)", false, "renderer", .renderer),
                       ("sample", false, "", .other)])
     func cheapClassificationPreservesProcessRoles(name: String, isSelf: Bool, type: String, kind: PerfProcessKind) {
         let argument = !isSelf && PerfProcessKind.needsType(name: name) ? type : nil

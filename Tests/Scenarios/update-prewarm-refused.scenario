@@ -16,5 +16,5 @@ cra://debug?prewarmCopy=refused
 expect-log update prewarm: .* refused \(status 3\): Cra Framework did not load
 expect-log prewarm refused copy: outcome=refused renewed=true fresh files=true
 cra://debug?prewarmCopy=helper-failed
-expect-log update prewarm: Cra Helper \(Aperitif Renderer\) failed \(status 1\).*swapped for fresh ones
+expect-log update prewarm: 司南 App \(Web Page Renderer\) failed \(status 1\).*swapped for fresh ones
 expect-log prewarm helper-failed copy: outcome=failed renewed=true fresh files=true

@@ -191,11 +191,12 @@ enum PolicyTests {
                "the app claims no hardened-runtime exception: no DYLD variables, unsigned memory, JIT or foreign libraries")
         let jit: Set = ["com.apple.security.cs.allow-jit"]
         let widevine: Set = ["com.apple.security.cs.disable-library-validation"]
+        // 司南（fork，0.3.14）：helper 改名「司南 App (…)」（scripts/rename-helpers.py）；(Plugin) 是 CEF 遗留名，不变。
         let helpers: [(String, Set<String>)] = [
-            ("Cra Helper", widevine), ("Cra Helper (Aperitif)", widevine), ("Cra Helper (Plugin)", widevine),
-            ("Cra Helper (Renderer)", jit), ("Cra Helper (GPU)", jit),
-            ("Cra Helper (Aperitif Renderer)", jit), ("Cra Helper (Aperitif GPU)", jit),
-            ("Cra Helper (Alerts)", []), ("Cra Helper (Aperitif Alerts)", []),
+            ("司南 App", widevine), ("司南 App (Services)", widevine), ("Cra Helper (Plugin)", widevine),
+            ("司南 App (Renderer)", jit), ("司南 App (GPU)", jit),
+            ("司南 App (Web Page Renderer)", jit), ("司南 App (Graphics GPU)", jit),
+            ("司南 App (Alerts)", []), ("司南 App (Alerts Notifier)", []),
         ]
         for (helper, want) in helpers {
             let got = try exceptions(helperEntitlements(helper))

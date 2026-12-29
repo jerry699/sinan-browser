@@ -33,7 +33,8 @@ struct UpdatePrewarmTests {
     func helpersRunToo() {
         // Each helper app is its own program, checked on its first start; frameworks are not run.
         // They are in the framework's Helpers folder, beside Chrome's tools, which aren't run.
-        let entries = ["Cra Helper (Aperitif Renderer).app", "Cra Helper (GPU).app", "Cra Helper.app",
+        let entries = ["司南 App (Web Page Renderer).app", "司南 App (Services).app", "司南 App.app",
+                       "Cra Helper (Aperitif Renderer).app", "Cra Helper (GPU).app", "Cra Helper.app",
                        "app_mode_loader", "chrome_crashpad_handler", "web_app_shortcut_copier"]
         let helpers = "Contents/Frameworks/Cra Framework.framework/Versions/Current/Helpers"
         #expect(UpdatePrewarm.helpersFolder == helpers)
@@ -41,6 +42,9 @@ struct UpdatePrewarmTests {
             "\(helpers)/Cra Helper (Aperitif Renderer).app/Contents/MacOS/Cra Helper (Aperitif Renderer)",
             "\(helpers)/Cra Helper (GPU).app/Contents/MacOS/Cra Helper (GPU)",
             "\(helpers)/Cra Helper.app/Contents/MacOS/Cra Helper",
+            "\(helpers)/司南 App (Services).app/Contents/MacOS/司南 App (Services)",
+            "\(helpers)/司南 App (Web Page Renderer).app/Contents/MacOS/司南 App (Web Page Renderer)",
+            "\(helpers)/司南 App.app/Contents/MacOS/司南 App",
         ])
         // Started without it, a helper would start a browser.
         #expect(UpdatePrewarm.helperArguments == ["--version"])

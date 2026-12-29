@@ -36,6 +36,9 @@ struct DiagnosticsRedactionTests {
     @Test(arguments: [
         ("Cra-2026-11-01-120000.ips", true),
         ("Cra Helper (Renderer)-2026-11-01-120000.ips", true),
+        // 司南（fork，0.3.14）：主程序是 司南，helper 改名 司南 App (…)
+        ("司南-2026-11-01-120000.ips", true),
+        ("司南 App (Web Page Renderer)-2026-11-01-120000.ips", true),
         ("Craft-2026-11-01-120000.ips", false),
         ("CraClip-2026-11-01-120000.ips", false),
         ("Safari-2026-11-01-120000.ips", false),
