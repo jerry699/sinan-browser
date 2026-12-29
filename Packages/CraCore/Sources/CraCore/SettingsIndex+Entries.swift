@@ -91,7 +91,6 @@ extension SettingsIndex {
         SettingsEntry(tab: .design, page: .pages, section: "", title: "Allow websites to get your theme data", detail: "", marked: true),
         SettingsEntry(tab: .design, page: .pages, section: "", title: "Enable Boosts on websites you visit", detail: "", marked: true),
         SettingsEntry(tab: .design, page: .appIcon, section: "", title: "Icon", detail: "", marked: true),
-        SettingsEntry(tab: .design, page: .appIcon, section: "", title: "Ready-made", detail: "", marked: true),
         SettingsEntry(tab: .design, page: .appIcon, section: "", title: "Your own", detail: "", marked: true),
         SettingsEntry(tab: .design, page: .appIcon, section: "Your own", title: "Choose Image…", detail: "", marked: false),
         SettingsEntry(tab: .design, page: .commandBar, section: "", title: "Fill the command bar with the site’s color", detail: "Site searches, like YouTube’s, take the site’s color.", marked: true),
