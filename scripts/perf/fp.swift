@@ -20,7 +20,14 @@ for p in all {
     fp += ri.ri_phys_footprint; cpu += ri.ri_user_time + ri.ri_system_time; wk += ri.ri_pkg_idle_wkups + ri.ri_interrupt_wkups; wrote += ri.ri_diskio_byteswritten
     var path = [CChar](repeating: 0, count: 4096); proc_pidpath(p, &path, 4096)
     let n = String(cString: path)
-    let k = n.contains("(Renderer)") ? "renderer" : n.contains("(GPU)") ? "gpu" : n.contains("(Plugin)") ? "plugin" : n.hasSuffix("MacOS/Cra") ? "browser" : n.contains("Cra Helper.app") ? "utility" : "other:" + (n.split(separator: "/").last.map(String.init) ?? "?")
+    // 司南（fork，0.3.14）：helper 改名「司南 App (…)」；旧名保留兼容。
+    let k: String
+    if n.contains("(Renderer)") || n.contains("(Web Page Renderer)") { k = "renderer" }
+    else if n.contains("(GPU)") { k = "gpu" }
+    else if n.contains("(Plugin)") { k = "plugin" }
+    else if n.hasSuffix("MacOS/司南") || n.hasSuffix("MacOS/Cra") { k = "browser" }
+    else if n.contains("司南 App.app") || n.contains("Cra Helper.app") { k = "utility" }
+    else { k = "other:" + (n.split(separator: "/").last.map(String.init) ?? "?") }
     kinds[k, default: 0] += ri.ri_phys_footprint
     kcpu[k, default: 0] += ri.ri_user_time + ri.ri_system_time
     kwk[k, default: 0] += ri.ri_pkg_idle_wkups + ri.ri_interrupt_wkups

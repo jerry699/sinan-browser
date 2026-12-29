@@ -14,7 +14,7 @@ trap 'rm -rf "$T"' EXIT
 PB=/usr/libexec/PlistBuddy
 
 mkdir -p "$T/scripts" "$T/resources" "$T/bin"
-cp scripts/dev.sh scripts/helper-entitlements.sh scripts/pinch-helper.sh "$T/scripts/"
+cp scripts/dev.sh scripts/helper-entitlements.sh scripts/pinch-helper.sh scripts/rename-helpers.py "$T/scripts/"
 for f in Info.plist DockTile-Info.plist PinchHelper-Info.plist Cra.entitlements CraHelperJIT.entitlements CraHelperPlugin.entitlements; do
   cp "resources/$f" "$T/resources/$f"
 done
@@ -79,7 +79,7 @@ carries "$APP/Contents/MacOS/CraDev" built-cra-main || fail "MacOS/CraDev isn't 
 [ -f "$APP/Contents/PlugIns/CraDockTile.docktileplugin/Contents/MacOS/CraDockTile" ] || fail "no Dock tile plug-in"
 [ -f "$APP/Contents/Frameworks/Cra Framework.framework/Cra Framework" ] || fail "no engine framework"
 ls "$APP/Contents/Frameworks" | grep -q 'Helper' && fail "the engine build made helper apps of its own: $(ls "$APP/Contents/Frameworks")"
-AH="$APP/Contents/Frameworks/Cra Framework.framework/Versions/Current/Helpers/Cra Helper (Renderer).app"
+AH="$APP/Contents/Frameworks/Cra Framework.framework/Versions/Current/Helpers/司南 App (Renderer).app"
 [ -e "$AH/Contents/Resources/Assets.car" ] && fail "the engine's helper keeps Chromium's catalog icon"
 $PB -c 'Print :CFBundleIconName' "$AH/Contents/Info.plist" >/dev/null 2>&1 && fail "the engine's helper still names a catalog icon"
 codesign --verify --deep --strict "$APP" 2>&1 || fail "the bundle's signature doesn't verify"

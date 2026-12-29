@@ -146,9 +146,9 @@
 #                               second, each that many points right of and below the pad's centre (#1196)
 #   click bar-delete <text>     a real click the same way on the ✕ of the open command bar's row whose address holds
 #                               <text>, after selecting that row (#779)
-#   bare-helper <suffix>        runs the engine's "Cra Helper (<suffix>)" with no arguments, as macOS launches the
+#   bare-helper <suffix>        runs the engine's helper app for <suffix> (司南 App (…); label maps to the renamed bundle) with no arguments, as macOS launches the
 #                               Alerts helper for a notification click after it quit; fails unless it exits 0 in 10 s
-#   helper-framework-gone <suffix>  runs the engine's "Cra Helper (<suffix>)" as a renderer (--type=renderer) while its
+#   helper-framework-gone <suffix>  runs the engine's helper app for <suffix> as a renderer (--type=renderer) while its
 #                               framework's versioned folder has lost its ICU data, as when Cra.app is replaced under
 #                               a helper that is starting (crash-helper-app-replaced); fails unless it exits in 10 s
 #                               without a signal. The scenario runs its own copy of the app, as replace-app does
@@ -791,6 +791,21 @@ EXPECTED_EXIT=""
 RSS_BUDGET=1500 MAXSTALL=1500 STALLS50=10 STALLS16='' LAUNCHSTALL=1000 PERFCPU=0.1
 BASELINE=""
 
+# 司南（fork，0.3.14）：引擎 helper 已改名（scripts/rename-helpers.py）成「司南 App (…)」；场景
+# 文件里的后缀标签（Aperitif、Aperitif Renderer…）保持旧写法，在这里译成实际目录名。
+helper_label_name() {
+  case "$1" in
+    Aperitif) printf '%s\n' "司南 App (Services)" ;;
+    "Aperitif Renderer") printf '%s\n' "司南 App (Web Page Renderer)" ;;
+    "Aperitif GPU") printf '%s\n' "司南 App (Graphics GPU)" ;;
+    "Aperitif Alerts") printf '%s\n' "司南 App (Alerts Notifier)" ;;
+    Renderer) printf '%s\n' "司南 App (Renderer)" ;;
+    GPU) printf '%s\n' "司南 App (GPU)" ;;
+    Alerts) printf '%s\n' "司南 App (Alerts)" ;;
+    *) printf '司南 App (%s)\n' "$1" ;;
+  esac
+}
+
 # shellcheck source=scenario-line.sh
 source "$ROOT/scripts/scenario-line.sh"
 # shellcheck source=until-log.sh
@@ -1131,7 +1146,7 @@ while IFS= read -r raw || [ -n "$raw" ]; do
         *) problem "drag row: nowhere to drag (${ends[0]:-no answer} to ${ends[1]:-no answer})" ;;
       esac ;;
     bare-helper)
-      helper="Cra Helper (${line#bare-helper })"
+      helper="$(helper_label_name "${line#bare-helper }")"
       exe="$APP/Contents/Frameworks/Cra Framework.framework/Versions/Current/Helpers/$helper.app/Contents/MacOS/$helper"
       if [ ! -x "$exe" ]; then problem "no $helper in the engine"
       else
@@ -1156,7 +1171,7 @@ while IFS= read -r raw || [ -n "$raw" ]; do
         [ "$hs" -eq 0 ] || problem "the second launch exited $hs"
       fi ;;
     helper-framework-gone)
-      helper="Cra Helper (${line#helper-framework-gone })"
+      helper="$(helper_label_name "${line#helper-framework-gone }")"
       version="$APP/Contents/Frameworks/Cra Framework.framework/Versions/Current"
       exe="$version/Helpers/$helper.app/Contents/MacOS/$helper"
       icu="$version/Resources/icudtl.dat"

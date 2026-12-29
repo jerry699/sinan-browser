@@ -95,7 +95,11 @@ in_use() { grep -qF -- "$1" "$WORK/in-use"; }
 protected() {   # protected <id>: a kept id, a helper of one, or one of the installed Cra's parts
   local base="${1%%.helper*}"
   grep -qxF -- "$1" "$WORK/keep-ids" || grep -qxF -- "$base" "$WORK/keep-ids" ||
-    case "$1" in dk.kildahl.cra.helper*|dk.kildahl.cra.clip.*) return 0 ;; *) return 1 ;; esac
+    case "$1" in
+      # 司南（fork，0.3.14）：helper 改 id cn.sinanbrowser.helper.*；旧 dk.kildahl.cra.helper* 保留兼容旧装。
+      dk.kildahl.cra.helper*|dk.kildahl.cra.clip.*|cn.sinanbrowser.helper*|cn.sinanbrowser.sinan.clip.*) return 0 ;;
+      *) return 1 ;;
+    esac
 }
 
 # 1. Code sign clones nobody has open.

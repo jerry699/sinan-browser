@@ -169,20 +169,26 @@ FW_NAME="Cra Framework"
 ENGINE_STAMP_SRC="$CRA_ENGINE_FRAMEWORKS/.cra-source"
 if [ "$IDENTITY" = "-" ] && [ -f "$ENGINE_STAMP_SRC" ] && \
    [ -d "$FINAL_APP/Contents/Frameworks/$FW_NAME.framework" ] && \
+   [ -d "$FINAL_APP/Contents/Frameworks/$FW_NAME.framework/Versions/Current/Helpers/司南 App.app" ] && \
    cmp -s "$ENGINE_STAMP_SRC" "$FINAL_APP/Contents/Resources/.engine-source" 2>/dev/null; then
   clone_tree "$FINAL_APP/Contents/Frameworks/$FW_NAME.framework" "$APP/Contents/Frameworks/$FW_NAME.framework"
   cp "$ENGINE_STAMP_SRC" "$APP/Contents/Resources/.engine-source"
   REUSE_FW=1
 else
   clone_tree "$CRA_ENGINE_FRAMEWORKS/$FW_NAME.framework" "$APP/Contents/Frameworks/$FW_NAME.framework"
+  # 司南（fork，0.3.14）：系统弹窗拿的是引擎启动 helper 时传入路径里的包目录名，而引擎二进制把
+  # 7 个字面量（基名 + 路径模板 + 4 个 Aperitif 后缀）的**长度编死在代码里**（改短会让 helper
+  # 全部启动失败，实测）。rename-helpers.py 做等长替换 + helper 目录/可执行/Info.plist 改名换
+  # CFBundleIdentifier（cn.sinanbrowser.helper.*）→ 防火墙弹窗显示「司南 App (Services)」，且
+  # 旧 ad-hoc 时代的条目（共用 dk.kildahl.cra.helper）不再撞车。幂等；异常（次数不为 1 等）失败。
+  python3 -I "$ROOT/scripts/rename-helpers.py" "$APP/Contents/Frameworks/$FW_NAME.framework"
   # Chrome's helpers name Chromium's icon in an asset catalog, which macOS prefers to their app.icns (Cra's, from
   # engine/chromium/apply.sh): without the catalog they show Cra's icon in notifications and their prompt.
   for helper in "$APP/Contents/Frameworks/$FW_NAME.framework/Versions/"*/Helpers/*.app; do
     rm -f "$helper/Contents/Resources/Assets.car"
     /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$helper/Contents/Info.plist" 2>/dev/null || true
-    # 司南 rebrand: the helpers' own display names reach the user in the notification
-    # permission prompt ("Cra Helper (Alerts)", the user's screenshot). Folder and
-    # executable names stay — Chromium's child-process launcher addresses them by path.
+    # 司南 rebrand: CFBundleName/DisplayName are what notifications/About read; the firewall prompt
+    # takes the bundle directory name, which rename-helpers.py already turned into 司南 App (…).
     /usr/libexec/PlistBuddy -c "Set :CFBundleName 司南浏览器" -c "Set :CFBundleDisplayName 司南浏览器" \
       "$helper/Contents/Info.plist" 2>/dev/null || true
       [ -f "$helper/Contents/Resources/app.icns" ] && cp resources/AppIcon.icns "$helper/Contents/Resources/app.icns"
@@ -190,6 +196,8 @@ else
   # What the next ad-hoc build compares to reuse this signed copy; never in a Developer ID build.
   if [ "$IDENTITY" = "-" ] && [ -f "$ENGINE_STAMP_SRC" ]; then cp "$ENGINE_STAMP_SRC" "$APP/Contents/Resources/.engine-source"; fi
 fi
+# 司南（fork，0.3.14）闸门：两种框架来路（复用 / 新克隆）都必须是 8 个新名 helper + 引擎字面量已换。
+python3 -I "$ROOT/scripts/rename-helpers.py" --verify-only "$APP/Contents/Frameworks/$FW_NAME.framework"
 # Sparkle's XPC services are only for sandboxed apps; Cra uses Autoupdate and Updater.app.
 if [ "$IDENTITY" = "-" ] && [ -f "$ROOT/vendor/sparkle/VERSION" ] && \
    [ -d "$FINAL_APP/Contents/Frameworks/Sparkle.framework" ] && \

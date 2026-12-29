@@ -25,9 +25,12 @@ while IFS= read -r -d '' bin; do
 d = json.loads(sys.argv[1] or "{}")
 print(" ".join(sorted(k for k, v in d.items() if k.startswith("com.apple.security.cs.") and v is True)))' "$claimed")"
   case "$bin" in
+    *" App (Renderer).app/Contents/MacOS/"* | *" App (GPU).app/Contents/MacOS/"* | \
+    *" App (Web Page Renderer).app/Contents/MacOS/"* | *" App (Graphics GPU).app/Contents/MacOS/"* | \
     *" Helper (Renderer).app/Contents/MacOS/"* | *" Helper (GPU).app/Contents/MacOS/"* | \
     *" Helper (Aperitif Renderer).app/Contents/MacOS/"* | *" Helper (Aperitif GPU).app/Contents/MacOS/"*)
       allowed="com.apple.security.cs.allow-jit"; needed="com.apple.security.cs.allow-jit" ;;
+    *" App.app/Contents/MacOS/"* | *" App (Services).app/Contents/MacOS/"* | *" App (Plugin).app/Contents/MacOS/"* | \
     *" Helper.app/Contents/MacOS/"* | *" Helper (Aperitif).app/Contents/MacOS/"* | *" Helper (Plugin).app/Contents/MacOS/"*)
       allowed="com.apple.security.cs.disable-library-validation"; needed="" ;;
     *) allowed=""; needed="" ;;

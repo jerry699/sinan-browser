@@ -152,8 +152,8 @@ HR="$T/hr/Cra.app"
 HELPERS="$HR/Contents/Frameworks/Cra Framework.framework/Versions/1.0/Helpers"
 hardened_app() {
   rm -rf "$T/hr"
-  for name in "Cra Helper" "Cra Helper (Renderer)" "Cra Helper (GPU)" "Cra Helper (Alerts)" "Cra Helper (Aperitif)" \
-              "Cra Helper (Aperitif Renderer)" "Cra Helper (Aperitif GPU)" "Cra Helper (Aperitif Alerts)"; do
+  for name in "司南 App" "司南 App (Renderer)" "司南 App (GPU)" "司南 App (Alerts)" "司南 App (Services)" \
+              "司南 App (Web Page Renderer)" "司南 App (Graphics GPU)" "司南 App (Alerts Notifier)"; do
     bundle "$HELPERS/$name.app" "$name"
     signed "$HELPERS/$name.app" "$(scripts/helper-entitlements.sh "$HELPERS/$name.app")"
   done
@@ -177,16 +177,16 @@ hr_passes || { scripts/check-hardened-runtime.sh "$HR" || true; fail "an app sig
 main_signed "$T/cefclient.entitlements"
 hr_passes && fail "an app with CEF's cefclient exceptions (DYLD variables, unsigned memory) passed"
 hardened_app
-signed "$HELPERS/Cra Helper (Renderer).app" "$T/cefclient.entitlements"
+signed "$HELPERS/司南 App (Renderer).app" "$T/cefclient.entitlements"
 hr_passes && fail "a Renderer helper with CEF's cefclient exceptions passed"
 hardened_app
-signed "$HELPERS/Cra Helper.app" resources/CraHelperJIT.entitlements
+signed "$HELPERS/司南 App.app" resources/CraHelperJIT.entitlements
 hr_passes && fail "a plain helper with JIT passed"
 hardened_app
-signed "$HELPERS/Cra Helper (Alerts).app" resources/CraHelperPlugin.entitlements
+signed "$HELPERS/司南 App (Alerts).app" resources/CraHelperPlugin.entitlements
 hr_passes && fail "an Alerts helper with library validation off passed"
 hardened_app
-signed "$HELPERS/Cra Helper (GPU).app"
+signed "$HELPERS/司南 App (GPU).app"
 hr_passes && fail "a GPU helper without JIT passed"
 
 echo "Entitlements: a release claims Touch ID and iCloud Keychain passkeys, sync, and CloudKit and push as its profile grants, or stops; no executable claims a hardened-runtime exception Chrome's doesn't"

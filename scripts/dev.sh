@@ -53,6 +53,9 @@ bootstrap() {
   echo -n "APPL????" > "$APP/Contents/PkgInfo"
   [ -f resources/AppIcon.icns ] && cp resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
   cp -cRp "$FW_SRC" "$FW" 2>/dev/null || ditto "$FW_SRC" "$FW" || return 1
+  # 司南（fork，0.3.14）：把引擎 helper 改成司南自有名字（与 scripts/build.sh 同一脚本；
+  # test-dev-app.sh 的假引擎只有 1 个 helper、无字面量，所以 --allow-partial）。
+  python3 -I "$ROOT/scripts/rename-helpers.py" "$FW" --allow-partial || return 1
   # As scripts/build.sh: Chrome's helpers take Cra's .icns, not Chromium's icon from their asset catalog, and are
   # signed before the framework. Libraries is a symlink into Versions/<version>, hence the slash.
   for helper in "$FW/Versions/"*/Helpers/*.app; do
@@ -80,14 +83,17 @@ bootstrap() {
 
 # A separately launched CraDev (or a second watch process) must be quit before its
 # bundle is changed. Match helper names too: they may briefly outlive the main app.
+# 司南（fork，0.3.14）：helper 现在叫「司南 App (…)」，与已装司南同名——按路径前缀（$APP/）
+# 认，不按进程名认，免得把正在跑的已装司南当成 CraDev。
 dev_app_running() {
-  ps -axo comm= | awk -F/ -v name="$NAME" \
-    '$NF == name || index($NF, name " Helper") == 1 { found = 1 } END { exit !found }'
+  ps -axo args= | awk -v p="$APP/Contents/" 'index($0, p) == 1 { found = 1 } END { exit !found }'
 }
 
 # The engine and the bundle need rebuilding: a missing piece, or another engine or Sparkle than the bundle has.
 needs_bootstrap() {
   [ -f "$FW/$FW_NAME" ] && [ -d "$APP/Contents/Frameworks/Sparkle.framework" ] || return 0
+  # 司南（fork，0.3.14）：旧包里还是 Cra Helper 名的 helper 时重建。
+  [ -z "$(find "$FW/Versions/" -maxdepth 3 -type d -name 'Cra Helper*.app' 2>/dev/null | head -1)" ] || return 0
   cmp -s "$ENGINE_SOURCE" "$APP/Contents/Resources/engine-source" || return 0
   cmp -s "$ROOT/vendor/sparkle/VERSION" "$APP/Contents/Resources/sparkle-version" || return 0
   return 1
