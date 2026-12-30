@@ -4748,11 +4748,12 @@ extension SidebarStore {
         learningSuppressed = true
         defer { learningSuppressed = false }
         var applied = 0
+        let today = spaces[sid]?.todayContainerID
         for s in suggestions where s.from != s.to {
             guard let fromID = byTitle[s.from] else { continue }
             let toID: UUID
             if let existing = byTitle[s.to] {
-                toID = existing.id
+                toID = existing
             } else {
                 // 目标组不在侧栏（记忆里有、组被清了）：把源组改名成规范名即可。
                 rename(fromID, to: s.to)
@@ -4766,9 +4767,9 @@ extension SidebarStore {
                 empty.children = []
                 items[fromID] = empty
             }
-            if let parentID = items[fromID]?.parent, var p = items[parentID] {
-                p.children.removeAll { $0 == fromID }
-                items[parentID] = p
+            if let today, var t = items[today] {
+                t.children.removeAll { $0 == fromID }
+                items[today] = t
             }
             items.removeValue(forKey: fromID)
             preferences[sid]?.remapGroup(old: s.from, new: s.to)
