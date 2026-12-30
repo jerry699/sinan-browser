@@ -111,8 +111,73 @@ public struct TidyPreferences: Codable, Equatable, Sendable {
 
     /// The user renamed a tab group: every lesson pointing at the old name follows the
     /// new one (the rename re-teaches the model, it doesn't fight it).
+    /// 司南（fork，0.3.14）：域规则同样跟随——否则改名后 pre-assign 仍按旧名把标签塞回旧组
+    /// （12-30 实录：remapGroup 在应用层从未被调用，改名把记忆留在了旧名上）。
     public mutating func remapGroup(old: String, new: String) {
         for i in entries.indices where entries[i].group == old { entries[i].group = new }
+        if var rules = domains, rules.contains(where: { $0.group == old }) {
+            for i in rules.indices where rules[i].group == old { rules[i].group = new }
+            domains = rules
+        }
+    }
+
+    /// 司南（fork，0.3.14 整理记忆归并）：一条归并建议——学习过的组名 `from` 与规范名 `to`
+    /// 是同一主题的近似名（共享 ≥2 表意字符开头，或词互相包含），`entries`/`pinned` 是随之
+    /// 迁移的教学条数。
+    public struct Consolidation: Equatable, Sendable {
+        public var from: String
+        public var to: String
+        public var entries: Int
+        public var pinned: Int
+        public init(from: String, to: String, entries: Int, pinned: Int) {
+            self.from = from
+            self.to = to
+            self.entries = entries
+            self.pinned = pinned
+        }
+    }
+
+    /// 归并建议：学习过的组名按"共享 ≥2 表意字符开头，或词互相包含"聚类（每对 O(n²)，组名
+    /// 数以十计）；一簇里 pinned 最多的名字是规范名，其次条目最多的，再按字典序。只有一簇
+    /// ≥2 个名字才出建议；数据不动——侧栏的落地在 store（consolidateTidyGroups），记忆的
+    /// 落地在 remapGroup。
+    public func consolidationSuggestions() -> [Consolidation] {
+        var stats: [String: (entries: Int, pinned: Int)] = [:]
+        for e in entries {
+            var s = stats[e.group, default: (0, 0)]
+            s.entries += 1
+            s.pinned += (e.pinned == true ? 1 : 0)
+            stats[e.group] = s
+        }
+        let names = stats.keys.sorted()
+        func sameWordForm(_ a: String, _ b: String) -> Bool {
+            TidyTabs.sharesCJKHead(a, b)
+                || (!TidyTabs.words(a).isEmpty && (TidyTabs.words(a).isSubset(of: TidyTabs.words(b))
+                    || TidyTabs.words(b).isSubset(of: TidyTabs.words(a))))
+        }
+        // 贪心聚类：按字典序扫，每个未归簇的名字开一簇，收编所有与簇内任一名字同词形的。
+        var clusters: [[String]] = []
+        for name in names {
+            if let i = clusters.firstIndex(where: { cluster in cluster.contains { sameWordForm(name, $0) } }) {
+                clusters[i].append(name)
+            } else {
+                clusters.append([name])
+            }
+        }
+        var out: [Consolidation] = []
+        for cluster in clusters where cluster.count >= 2 {
+            let canonical = cluster.max { a, b in
+                let sa = stats[a]!, sb = stats[b]!
+                if sa.pinned != sb.pinned { return sa.pinned < sb.pinned }
+                if sa.entries != sb.entries { return sa.entries < sb.entries }
+                return a > b
+            }!
+            for name in cluster where name != canonical {
+                let s = stats[name]!
+                out.append(Consolidation(from: name, to: canonical, entries: s.entries, pinned: s.pinned))
+            }
+        }
+        return out.sorted { ($0.to, $0.from) < ($1.to, $1.from) }
     }
 
     /// Settings ▸ Max "clear": drops every learned rule (P5 记忆治理 — viewable and

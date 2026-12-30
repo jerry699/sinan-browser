@@ -422,6 +422,12 @@ extension TidyTabsService {
             let names = TidyTabs.distinctNames(answer.proposals)
             CraLog.note("Tidy Tabs: completed \(answer.request.tabs.count) tabs, \(names) proposed groups, "
                 + "\(plan.newGroups.count) new, \(plan.joins.values.reduce(0) { $0 + $1.count }) joined")
+            // 司南（fork，0.3.14 整理记忆归并）：新组是碎片的来源（模型近似名落地成组）——整理
+            // 落地后跑一遍归并，把近似组并进规范组并跟随记忆，用户无感。
+            if !plan.newGroups.isEmpty {
+                let consolidated = store.consolidateTidyGroups(key.space)
+                if consolidated > 0 { CraLog.note("Tidy Tabs: consolidated \(consolidated) near-name groups") }
+            }
             // The fork's divider notices: an empty plan must not read as a broken broom, and an
             // automatic run announces itself — otherwise the tidying is invisible.
             if plan.newGroups.isEmpty && plan.joins.isEmpty {

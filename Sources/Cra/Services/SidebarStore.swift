@@ -1759,10 +1759,22 @@ extension SidebarStore {
     func rename(_ id: UUID, to title: String?) {
         guard var it = items[id] else { return }
         let trimmed = title?.trimmingCharacters(in: .whitespacesAndNewlines)
-        it.title = (trimmed?.isEmpty ?? true) ? nil : trimmed
+        let newTitle = (trimmed?.isEmpty ?? true) ? nil : trimmed
+        // 司南（fork，0.3.14）：先记下组改前的名字——改名后整理记忆要跟随（remapGroup）。
+        let oldGroupTitle = it.isFolder && it.isTabGroup ? it.title : nil
+        it.title = newTitle
         // A link group someone names is theirs to keep: it stays when its tabs go (LinkGroupFolder).
         if it.isLinkGroup, it.title != nil { it.linkGroup = nil; it.linkGroupSource = nil }
         items[id] = it
+        // 司南（fork，0.3.14）：组改名后整理记忆跟随（L1 标题教学 + L2 域规则都指向新名）——
+        // remapGroup 此前在应用层零调用，改名把记忆留在旧名上（12-30 发现）。
+        if let old = oldGroupTitle, let new = newTitle, old != new, let sid = spaceID(ofItem: id) {
+            if preferences[sid] == nil {
+                preferences[sid] = TidyPreferences.load(directory: Self.preferencesDirectory, spaceID: sid)
+            }
+            preferences[sid]?.remapGroup(old: old, new: new)
+            preferences[sid]?.save(to: Self.preferencesDirectory, spaceID: sid)
+        }
         touch()
     }
 
@@ -4718,6 +4730,56 @@ extension SidebarStore {
         preferences[spaceID] = nil
         try? FileManager.default.removeItem(at: Self.preferencesDirectory.appendingPathComponent("tidy-prefs-\(spaceID.uuidString).json"))
         touch()
+    }
+
+    /// 司南（fork，0.3.14 整理记忆归并）：跑一遍归并建议并把侧栏落地——近似组（与规范组共享
+    /// ≥2 表意字符开头，如"视频与娱乐"→"视频平台"）的标签搬进规范组，空壳组删除，记忆重映射
+    /// （含域规则）。目标组不在时把源组改名成规范名。返回归并的组数。学习挂钩全程压制（搬移
+    /// 是我们的决定，不是用户教学）。
+    @discardableResult
+    func consolidateTidyGroups(_ sid: UUID) -> Int {
+        if preferences[sid] == nil {
+            preferences[sid] = TidyPreferences.load(directory: Self.preferencesDirectory, spaceID: sid)
+        }
+        guard let suggestions = preferences[sid]?.consolidationSuggestions(), !suggestions.isEmpty else { return 0 }
+        let groups = tabGroups(in: sid)
+        let byTitle = Dictionary(groups.compactMap { g in g.title.map { ($0, g.id) } },
+                                 uniquingKeysWith: { first, _ in first })
+        learningSuppressed = true
+        defer { learningSuppressed = false }
+        var applied = 0
+        for s in suggestions where s.from != s.to {
+            guard let fromID = byTitle[s.from] else { continue }
+            let toID: UUID
+            if let existing = byTitle[s.to] {
+                toID = existing.id
+            } else {
+                // 目标组不在侧栏（记忆里有、组被清了）：把源组改名成规范名即可。
+                rename(fromID, to: s.to)
+                applied += 1
+                continue
+            }
+            let kids = items[fromID]?.children ?? []
+            moveItems(kids, to: toID, index: nil)
+            peekOpenTabs(in: kids)
+            if var empty = items[fromID] {
+                empty.children = []
+                items[fromID] = empty
+            }
+            if let parentID = items[fromID]?.parent, var p = items[parentID] {
+                p.children.removeAll { $0 == fromID }
+                items[parentID] = p
+            }
+            items.removeValue(forKey: fromID)
+            preferences[sid]?.remapGroup(old: s.from, new: s.to)
+            CraLog.note("Tidy memory: consolidated \"\(s.from)\" into \"\(s.to)\" (\(s.entries) lessons, \(kids.count) tabs)")
+            applied += 1
+        }
+        if applied > 0 {
+            preferences[sid]?.save(to: Self.preferencesDirectory, spaceID: sid)
+            touch()
+        }
+        return applied
     }
 
     /// One-time bootstrap of the preference memory from the groups that exist: the ⌘Z wipe
