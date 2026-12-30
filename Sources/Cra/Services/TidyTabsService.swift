@@ -548,7 +548,22 @@ extension TidyTabsService {
 
     /// The test model's groups keep the site they are named after.
     private static func askName(_ tabs: [LinkGroupNames.Tab]) async -> String? {
-        fakeModel ? nil : await TidyGroupNamesService.ask(tabs: tabs, language: LinkGroupNames.language())
+        if fakeModel { return nil }
+        if let named = await TidyGroupNamesService.ask(tabs: tabs, language: LinkGroupNames.language()) { return named }
+        return await localAskName(tabs: tabs)
+    }
+
+    /// 司南（fork，0.3.14）：Apple 的命名模型在相当一部分用户机器上不存在（<macOS 26、无
+    /// FoundationModels、未开启）——用户的 Intel 15.6 上每轮整理都记
+    /// "Tidy Group Names: model generation failed"，新组只能顶着单遍分组的宽泛名。降级到本地
+    /// Qwen：同一套 instructions/prompt，纯文本 32 token，LinkGroupNames.name 清洗。
+    private static func localAskName(tabs: [LinkGroupNames.Tab]) async -> String? {
+        guard MaxLocal.isReady else { return nil }
+        let raw = await MaxLocal.ask(instructions: LinkGroupNames.instructions(language: LinkGroupNames.language()),
+                                     prompt: LinkGroupNames.prompt(tabs: tabs))
+        guard let answer = raw.flatMap(LinkGroupNames.name) else { return nil }
+        CraLog.note("Tidy Group Names: the local model named a new group (\(answer.count) characters)")
+        return answer
     }
 
     // MARK: Test model

@@ -341,14 +341,31 @@ public enum TidyTabs {
     /// The one group Today has whose name holds every word of `name`, or whose every word `name` holds
     /// (#1929: the model called a Rust page's group "Rust" beside "Rust Programming", and the tab got a
     /// group of its own). Whole words only ("Rusty" is not "Rust"); nil when two groups fit, or none.
+    /// 司南（fork，0.3.14）：中文组名没有空格分词——每条整串各算一词，词集永不相交，模型的近似名
+    /// （"视频与娱乐" vs 已有"视频平台"）从不 join，记忆碎片化（12-30 用户实录一轮 0 joined）。
+    /// 补一条 CJK 头部规则：共享 ≥2 个表意字符的开头（视频…、社交…）也算同一词形；
+    /// 两家都吻合仍不 join（歧义不出手，与上面的单家约束一致）。英文/纯数字名不受影响。
     static func looseMatch(_ name: String, _ groups: [ExistingGroup]) -> Int? {
         let mine = words(name)
         guard !mine.isEmpty else { return nil }
         let fits = groups.indices.filter { i in
             let theirs = words(groups[i].name)
-            return !theirs.isEmpty && (mine.isSubset(of: theirs) || theirs.isSubset(of: mine))
+            if !theirs.isEmpty && (mine.isSubset(of: theirs) || theirs.isSubset(of: mine)) { return true }
+            return sharesCJKHead(name, groups[i].name)
         }
         return fits.count == 1 ? fits[0] : nil
+    }
+
+    /// 两条名字共享 ≥2 个表意字符的公共开头（双方都以它起头）时为真："视频平台"/"视频与娱乐" →
+    /// "视频"（2 字）成立；"科技"/"科学"只有 1 字不成立。
+    static func sharesCJKHead(_ a: String, _ b: String) -> Bool {
+        let common = key(a).commonPrefix(with: key(b))
+        var cjk = 0
+        for scalar in common.unicodeScalars {
+            guard (0x2E80...0x9FFF).contains(scalar.value) else { break }
+            cjk += 1
+        }
+        return cjk >= 2
     }
 
     static func words(_ name: String) -> Set<String> {

@@ -513,3 +513,36 @@ struct TidyGroupNamingTests {
         #expect(LinkGroupNames.language(preferred: []) == "English")
     }
 }
+
+/// 司南（fork，0.3.14）：中文组名没有空格分词——每条整串各算一词，词集永不相交，模型的近似名
+/// （"视频与娱乐" vs 已有"视频平台"）从不 join，记忆碎片化（12-30 用户实录 0 joined）。
+/// 共享 ≥2 个 CJK 字符的开头即视为同一词形；两家都吻合仍不 join（歧义不出手）。
+struct TidyTabsCJKJoinTests {
+    @Test func aCJKNearNameJoinsItsGroup() {
+        let platform = TidyTabs.ExistingGroup(id: UUID(), name: "视频平台")
+        let plan = TidyTabs.plan([.init(name: "视频与娱乐", tabs: [0, 3])], tabCount: 4, existingGroups: [platform])
+        #expect(plan.joins == [platform.id: [0, 3]])
+        #expect(plan.newGroups.isEmpty)
+    }
+
+    @Test func aSharedHeadOfOneCharacterDoesNotJoin() {
+        let science = TidyTabs.ExistingGroup(id: UUID(), name: "科技")
+        let plan = TidyTabs.plan([.init(name: "科学", tabs: [0])], tabCount: 1, existingGroups: [science])
+        #expect(plan.joins.isEmpty)
+        #expect(plan.newGroups.first?.name == "科学")
+    }
+
+    @Test func twoGroupsWithTheSameHeadStayUnjoined() {
+        let console = TidyTabs.ExistingGroup(id: UUID(), name: "域名控制台")
+        let payment = TidyTabs.ExistingGroup(id: UUID(), name: "域名支付成功页")
+        let plan = TidyTabs.plan([.init(name: "域名账单", tabs: [0])], tabCount: 1, existingGroups: [console, payment])
+        #expect(plan.joins.isEmpty)
+        #expect(plan.newGroups.first?.name == "域名账单")
+    }
+
+    @Test func englishNearNamesStaySplitAsBefore() {
+        let rust = TidyTabs.ExistingGroup(id: UUID(), name: "Rust Programming")
+        let plan = TidyTabs.plan([.init(name: "Rusty", tabs: [0])], tabCount: 1, existingGroups: [rust])
+        #expect(plan.joins.isEmpty, "#1929 unchanged")
+    }
+}
