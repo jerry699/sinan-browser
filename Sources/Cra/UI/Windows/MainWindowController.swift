@@ -121,6 +121,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// 失败/5 秒兜底都经 revealAfterFullScreenEntry 撤掉（三处兜底同 alpha）。已可见窗口的
     /// 进屏不用它——那会往正在用的屏幕上闪一整屏色块。
     var fullScreenEntryCover: NSWindow?
+    /// 司南（fork，0.3.14）：启动恢复全屏前把窗口帧预设成全屏帧（zoom 即 fullscreen→fullscreen，见
+    /// enterFullScreenBeforeShowing）；进入前的窗口帧记在这里，退出全屏时补回。
+    var fullScreenEntryPreFrame: NSRect?
     /// A page's notice that came while the window was still going full screen: shown once it is there.
     var pendingNoticeToast: ExclusiveAccessNotice.Toast?
     var lastSidebarVisible = true

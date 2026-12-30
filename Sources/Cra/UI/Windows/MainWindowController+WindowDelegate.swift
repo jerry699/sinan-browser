@@ -341,6 +341,12 @@ extension MainWindowController {
         (window as? CraWindow)?.showLightsAsAppKitDoes()
         updateFullscreenLayout(.didExit)
         (window as? CraWindow)?.fullScreenChanged()
+        // 司南（fork，0.3.14）：进全屏前窗口帧被预设成全屏帧的恢复路径（enterFullScreenBeforeShowing），
+        // AppKit 存的退出帧是全屏帧——把进入前的窗口帧补回来。
+        if let frame = fullScreenEntryPreFrame {
+            fullScreenEntryPreFrame = nil
+            window?.setFrame(frame, display: true)
+        }
         // Put away into the menu bar, it leaves full screen only to order out: it comes back in it. So does a last
         // window that left it only to close (#1238).
         if !isPutAway, !leavingFullScreenToClose { store.updateWindow(windowID) { $0.fullScreen = false } }
@@ -962,6 +968,12 @@ extension MainWindowController {
 
     /// Toggles full screen on a window not on screen yet that is meant to be there, so AppKit puts it straight in its
     /// full-screen Space when anything orders it in (#1318, #1467). False: nothing to do, or an entry is under way.
+    /// 司南（fork，0.3.14 四改，用户两轮实测 + 当晚两次崩溃实录）：①对隐藏窗口 toggleFullScreen，这台
+    /// 15.6 照样播进屏演出，且合成在一切应用窗之上——遮罩（含 screenSaver 层 + 跨 Space 加固）盖不住，
+    /// 用户仍见"左侧小框扩展"；②setStyleMask(.fullScreen) 绕行在未上屏窗口上抛 NSException、在 alpha=0
+    /// 上屏窗口上 SIGSEGV，AppKit 堵死。四改从动画本身下手：进屏 zoom 从窗口当前帧插值到全屏帧，
+    /// 把窗口帧预设成全屏帧再 toggle，zoom 即 fullscreen→fullscreen，肉眼不可见；进入前的窗口帧记在
+    /// fullScreenEntryPreFrame，退出全屏时补回（AppKit 保存的退出帧此时是全屏帧，不能直接用）。
     func enterFullScreenBeforeShowing() -> Bool {
         guard !isTornDown, let window, !window.isVisible, asksBeforeShowing(window) else { return false }
         CraLog.note("full screen ask: entering before the window shows")
@@ -972,6 +984,10 @@ extension MainWindowController {
         window.alphaValue = 0
         showFullScreenEntryCover(for: window)
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.revealAfterFullScreenEntry() }
+        fullScreenEntryPreFrame = window.frame
+        if let screen = window.screen ?? NSScreen.main {
+            window.setFrame(newWindowFrame(on: screen), display: false)
+        }
         window.toggleFullScreen(nil)
         return true
     }
