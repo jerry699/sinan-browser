@@ -4771,7 +4771,7 @@ extension SidebarStore {
                 t.children.removeAll { $0 == fromID }
                 items[today] = t
             }
-            items.removeValue(forKey: fromID)
+            items[fromID] = nil
             preferences[sid]?.remapGroup(old: s.from, new: s.to)
             CraLog.note("Tidy memory: consolidated \"\(s.from)\" into \"\(s.to)\" (\(s.entries) lessons, \(kids.count) tabs)")
             applied += 1
