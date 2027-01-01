@@ -107,18 +107,26 @@ def dirty_filename(t):
     return f"{base} - {random.choice(SITES)}.{'html' if random.random() < .5 else 'pdf'}"
 
 def tidy_prompt(tabs, existing, preferences):
-    lines = ["Here are my tabs, as 'id: title (site)':"]
+    """v7 起镜像生产 TidyTabs.localPrompt 的真实措辞（含 12-31 反混合句）——
+    旧版是简化变体且给每行随机加了站点装饰，与生产提示词漂移（生产不展示站点）。"""
+    lines = ["Here are my tabs, in the format 'id: title':"]
     for (i, t) in enumerate(tabs):
-        lines.append(f"{i}: {t} ({random.choice(SITES).lower()}.com)")
+        lines.append(f"{i}: {t}")
     if existing:
         lines.append("")
-        lines.append("I already have these groups; reuse a name exactly to add tabs to it: "
-                     + ", ".join(f'"{g}"' for g in existing) + ".")
+        lines.append("The person already has these groups: " + ", ".join(f'"{g}"' for g in existing)
+                     + ". When a tab clearly matches what one of these groups is about, reuse "
+                     + "that exact name for it and for tabs like it; otherwise name a new group yourself.")
     if preferences:
         lines.append("")
-        lines.append("Where I moved similar pages before (follow the same pattern when a tab clearly matches):")
+        lines.append("Where the person moved similar pages before (follow the same pattern when a tab clearly matches):")
         for title, group in preferences[:8]:
             lines.append(f'"{title}" → "{group}"')
+    lines.append("")
+    lines.append("Watching videos and shopping at a store are different topics: tabs from clearly "
+                 + "different kinds of sites get different groups, even when the tabs arrived "
+                 + "together. A group's name is the topic its tabs share, never a website's name, "
+                 + "and never two website names stitched together.")
     return "\n".join(lines)
 
 GROUPED_INSTRUCTIONS = """You sort a person's open browser tabs into topic groups. Assign EVERY tab id to exactly \\
@@ -210,7 +218,48 @@ def title_tasks(titles):
                               {"role": "user", "content": dirty},
                               {"role": "assistant", "content": clean}], {"mode": "download-name"})
 
-def build(titles, n_tabs, n_title, n_dl, n_tr, pairs):
+# ── name-link 任务（v7 新增，12-31 用户实录的对症样本）────────────────
+# 生产链路：整理产生新组后，LinkGroupNames 给组起名（tabs → 1-3 词主题名）。
+# 用户机器上这个任务此前零训练覆盖，且提示词每行带 (host)——小模型于是把站点名
+# 拼起来当组名（"哔哩哔哩小米商城"）。样本镜像生产 prompt（含 host 装饰）与
+# 生产指令 + 反拼接句；硬案例 = 标题里嵌着两个不同站点名，正确答案仍是主题词。
+NAME_HOSTS = ["www.bilibili.com", "www.mi.com", "mall.jd.com", "www.zhihu.com",
+              "pan.baidu.com", "www.taobao.com", "mp.weixin.qq.com", "v.youku.com"]
+NAME_INSTRUCTIONS = ("You name a folder of browser tabs. The person opened these tabs one from another, so they share a topic, task, "
+                     "trip or project. Give the folder a short name for what they share, in one to three words, like \"Toaster Shopping\", "
+                     "\"Lisbon Trip\" or \"Swift Concurrency\". Name it by topic, not by website. Write the name in Chinese.\n\n"
+                     "The name is one topic the tabs share, in 1-3 words. It is never a website's name, and never two website "
+                     "names stitched together: tabs from different kinds of sites (videos, shopping, consoles) can still share a "
+                     "topic, or belong in separate groups, but the name is always one shared thing.")
+
+def name_link_tasks(titles):
+    """同主题的 3-6 条标题 → 1-3 词中文主题名。每行镜像生产格式带 (host)；
+    部分样本把两个不同站点的 host 混进同一组（用户实录的拼接名陷阱）。"""
+    by_cat = {}
+    for t, c in titles:
+        by_cat.setdefault(c, []).append(t)
+    cats = [c for c in by_cat if len(by_cat[c]) >= 4]
+    if len(cats) < 2:
+        return ("name-link", [], {"mode": "name-link", "skipped": True})
+    cat = random.choice(cats)
+    n = random.randint(3, min(6, len(by_cat[cat])))
+    picked = random.sample(by_cat[cat], n)
+    # 同义池复用 sample_tasks 的 SYN：同主题多样组名（样本内一致）
+    syn = {"education": ["教育", "学习"], "entertainment": ["娱乐", "影视"], "fashion": ["时尚", "穿搭"],
+           "finance": ["财经", "理财"], "game": ["游戏", "电竞"], "home": ["家居", "家装"],
+           "politic": ["时政", "资讯"], "society": ["社会", "民生"], "sport": ["体育", "赛事"],
+           "stock": ["股票", "证券"]}.get(cat, [cat])
+    name = random.choice(syn)
+    hosts = random.sample(NAME_HOSTS, n) if random.random() < 0.5 else [random.choice(NAME_HOSTS)] * n
+    lines = [f"{i}: {t} ({h})" for i, (t, h) in enumerate(zip(picked, hosts))]
+    prompt = "Tabs:\n" + "\n".join(lines)
+    return ("name-link", [{"role": "system", "content": NAME_INSTRUCTIONS},
+                          {"role": "user", "content": prompt},
+                          {"role": "assistant", "content": name}],
+            {"mode": "name-link", "cat": cat, "hosts": len(set(hosts))})
+
+
+def build(titles, n_tabs, n_title, n_dl, n_tr, pairs, n_name):
     out = []
     for _ in range(n_tabs):
         try: out.append(sample_tasks(titles))
@@ -219,6 +268,9 @@ def build(titles, n_tabs, n_title, n_dl, n_tr, pairs):
         out.append(title_tasks(titles))
     for _ in range(n_dl):
         out.append(title_tasks(titles))
+    for _ in range(n_name):
+        try: out.append(name_link_tasks(titles))
+        except (ValueError, IndexError): pass
     for _ in range(n_tr):
         en, zh = random.choice(pairs)
         direction = random.random() < 0.5
@@ -237,11 +289,12 @@ def main():
     ap.add_argument("--n-title", type=int, default=600)
     ap.add_argument("--n-dl", type=int, default=600)
     ap.add_argument("--n-tr", type=int, default=600)
+    ap.add_argument("--n-name", type=int, default=600, help="name-link 任务样本数（v7 新增：组起名反站点名拼接）")
     args = ap.parse_args()
 
     titles = load_thucnews_titles()
     pairs = load_translation_pairs(args.n_tr)
-    samples = build(titles, args.n_tabs, args.n_title, args.n_dl, args.n_tr, pairs)
+    samples = build(titles, args.n_tabs, args.n_title, args.n_dl, args.n_tr, pairs, args.n_name)
 
     outdir = pathlib.Path.home() / "Projects/cra" / args.out
     outdir.mkdir(parents=True, exist_ok=True)

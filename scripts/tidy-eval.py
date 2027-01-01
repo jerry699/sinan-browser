@@ -21,7 +21,12 @@ import sys
 import time
 
 HELPER = "/Applications/司南.app/Contents/MacOS/CraInferenceHelper"
-MODEL = os.path.expanduser("~/Library/Application Support/司南/Models/Qwen3-1.7B-Q4_K_M.gguf")
+# 司南（fork）：生产 tidy 用的是 2B（MaxLocal.canTidyTabs）——评测基线也应指向它；
+# CRA_EVAL_MODEL 可覆盖（0.3.14，12-31 新增 C/D 两组失败案例评测）。
+MODEL = os.environ.get("CRA_EVAL_MODEL") or os.path.expanduser(
+    "~/Library/Application Support/司南/Models/Qwen3.5-2B-Q4_K_M.gguf")
+if not os.path.exists(MODEL):
+    MODEL = os.path.expanduser("~/Library/Application Support/司南/Models/Qwen3-1.7B-Q4_K_M.gguf")
 
 # ---- 合成评测集（ground truth = 应该同组的下标集合；-1 = 孤儿，允许自成一组） ----
 SETS = [
@@ -51,6 +56,27 @@ SETS = [
             "微博热搜榜",
         ],
         "truth": [{0, 1, 2, "前端"}, {3, 4, "工作"}, {5, 6, "出行"}, {7, "八卦", "热点"}],
+    },
+    # 司南（fork，v7，12-31 用户实录的两个失败案例）：①混排（B站视频 + 商城页）被并成
+    # 一组"哔哩哔哩小米商城"；②同站同主题的组被以站名命名。
+    {
+        "name": "C 混排：视频+商城",
+        "tabs": [
+            "大暴雨里骑单车！泰国的天气是忽云又忽雨——30天骑到新加坡day8_哔哩哔哩",
+            "它也跟我们顺道去新加坡吗？——30天骑到新加坡day3_哔哩哔哩",
+            "骑行 vlog：曼谷到合艾的公路旅行",
+            "小米15 Ultra 首发……",
+        ],
+        "truth": [{0, 1, 2, "骑行"}, {3, "购物", "数码"}],
+    },
+    {
+        "name": "D 单站同主题（站名不是组名）",
+        "tabs": [
+            "【4K】北海道冬季自驾 day1_哔哩哔哩",
+            "北海道雪地温泉体验分享_哔哩哔哩",
+            "函馆朝市的海鲜饭太鲜了！_哔哩哔哩",
+        ],
+        "truth": [{0, 1, 2, "旅行"}],
     },
 ]
 
