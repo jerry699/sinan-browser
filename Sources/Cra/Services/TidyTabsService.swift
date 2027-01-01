@@ -563,9 +563,16 @@ extension TidyTabsService {
     /// FoundationModels、未开启）——用户的 Intel 15.6 上每轮整理都记
     /// "Tidy Group Names: model generation failed"，新组只能顶着单遍分组的宽泛名。降级到本地
     /// Qwen：同一套 instructions/prompt，纯文本 32 token，LinkGroupNames.name 清洗。
+    /// 用户实录（12-31）：混排标签的组被起名"哔哩哔哩小米商城"（两个站点名拼接）——指令里
+    /// 明确禁止站点名与拼接。
     private static func localAskName(tabs: [LinkGroupNames.Tab]) async -> String? {
         guard MaxLocal.isReady else { return nil }
-        let raw = await MaxLocal.ask(instructions: LinkGroupNames.instructions(language: LinkGroupNames.language()),
+        let instructions = LinkGroupNames.instructions(language: LinkGroupNames.language())
+            + "\n\nThe name is one topic the tabs share, in 1-3 words. It is never a website's "
+            + "name, and never two website names stitched together: tabs from different kinds of "
+            + "sites (videos, shopping, consoles) can still share a topic, or belong in separate "
+            + "groups, but the name is always one shared thing."
+        let raw = await MaxLocal.ask(instructions: instructions,
                                      prompt: LinkGroupNames.prompt(tabs: tabs))
         guard let answer = raw.flatMap(LinkGroupNames.name) else { return nil }
         CraLog.note("Tidy Group Names: the local model named a new group (\(answer.count) characters)")

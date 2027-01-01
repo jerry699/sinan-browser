@@ -254,6 +254,9 @@ public enum TidyTabs {
     /// offered as a target the answer degenerates into a catch-all group, which
     /// `droppingCatchAll` filters. Only the local tier gets this (the per-tab tiers are
     /// unmeasured with it).
+    /// 司南（fork，0.3.14，用户实录 12-31："哔哩哔哩小米商城"）：小模型在中文混排标签上会把
+    /// 站点名拼起来当主题（B站视频+商城页 → 一组"哔哩哔哩小米商城"）。加一条反混合、反站名句。
+    /// 提示词变化需用 scripts/tidy-eval.py 复测后再随版（12-23 的测量不含此句）。
     public static func localPrompt(tabs: [Tab], preferences: [TitleGroup],
                                    existingGroupNames: [String]) -> String {
         var lines = [prompt(tabs: tabs, preferences: preferences)]
@@ -264,6 +267,11 @@ public enum TidyTabs {
                          + ". When a tab clearly matches what one of these groups is about, reuse "
                          + "that exact name for it and for tabs like it; otherwise name a new group yourself.")
         }
+        lines.append("")
+        lines.append("Watching videos and shopping at a store are different topics: tabs from clearly "
+                     + "different kinds of sites get different groups, even when the tabs arrived "
+                     + "together. A group's name is the topic its tabs share, never a website's name, "
+                     + "and never two website names stitched together.")
         return lines.joined(separator: "\n")
     }
 
